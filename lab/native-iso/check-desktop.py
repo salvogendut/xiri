@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install a blank Indy, import a pinned donor on target and check two xdm desktops."""
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -16,6 +17,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from xiri_lab import Guest, load_probe, sha256
+from xiri_lab.vino import FRAME_BYTES, verify_frames
 
 
 def load(name, relative):
@@ -106,11 +108,22 @@ def prepare(guest, release, filesystem):
     return receipt
 
 
-def desktop(guest, output, password):
+def desktop(guest, output, password, *, check_vino=False):
     q = saver.desktop
     q.greeter(guest)
     guest.command('test -f /var/run/xiri-pty-ready && /etc/rc.d/xiri_famd status && /etc/rc.d/rpcbind status')
     saver.login_catalog(guest, q.greeter, q.login)
+    captured = {}
+    if check_vino:
+        guest.command("su -f xiritest -c 'umask 077; dir=$(mktemp -d) && cd \"$dir\" && "
+                      f"dd if=/dev/video0 of=stream bs={FRAME_BYTES} count=4 && "
+                      f"dd if=/dev/video0 of=reopened bs={FRAME_BYTES} count=1 && "
+                      'cat stream reopened > sequence && pwd\' >/tmp/vino-capture-dir')
+        guest.command('frames="$(cat /tmp/vino-capture-dir)/sequence"; '
+                      f'test "$(stat -f %z "$frames")" = {5 * FRAME_BYTES} && '
+                      # The optional scratch disk is the sole second disk in this boot.
+                      'dd if="$frames" of=/dev/rsd1c bs=512 seek=2048 conv=notrunc && sync')
+        captured['vino_sha256'] = guest.read_text('sha256 -q "$frames"').strip()
     tree = guest.read_text('xwininfo -root -tree')
     windows = ['Icon Catalog:', 'Toolchest', 'winterm', 'xclock']
     if not all(w in tree for w in windows):
@@ -126,7 +139,8 @@ def desktop(guest, output, password):
         guest.monitor(key)
         time.sleep(.4)
     guest.wait_for("pgrep -u native -f '^/usr/X11R7/bin/ctwm( |$)' >/dev/null", 150)
-    return dict(windows=windows, dimensions=dimensions, winterm=handoff, saver=animation, native_ctwm=True)
+    return dict(windows=windows, dimensions=dimensions, winterm=handoff, saver=animation,
+                native_ctwm=True, **captured)
 
 
 def check_game(guest, output):
@@ -178,9 +192,9 @@ def run(args, work):
     with disk.open('xb') as stream:
         stream.truncate(6 * 1024**3)
     password = secrets.token_hex(6)
-    install = native.open_lab(probe, work / 'install', cpu, disk, args.serial_prom, args.iso.resolve())
+    install = native.open_lab(probe, work / 'install', cpu, disk, args.serial_prom, args.iso.resolve(), cd_id=6)
     try:
-        native.installer(install, password)
+        native.installer(install, password, cd_id=6)
     finally:
         install.close()
     prom = install.directory / 'nvram.bin'
@@ -193,11 +207,24 @@ def run(args, work):
     finally:
         prep.close()
     boot = native.open_lab(probe, work / 'desktop', cpu, disk, prom)
+    if args.check_vino:
+        scratch = work / 'vino-scratch.raw'
+        boot.config_text += ('[vino]\nsource = "test_pattern"\nstandard = "ntsc"\n'
+                             '[scsi.2]\nscratch = true\nsize_mb = 16\noverlay = false\n'
+                             f'path = {json.dumps(str(scratch))}\n')
     try:
-        result = desktop(cold_root(boot), args.output.resolve(), password)
+        result = desktop(cold_root(boot), args.output.resolve(), password, check_vino=args.check_vino)
         poweroff(boot)
     finally:
         boot.close()
+    if args.check_vino:
+        with scratch.open('rb') as stream:
+            stream.seek(2048 * 512)
+            frames = [stream.read(FRAME_BYTES) for _ in range(5)]
+        if hashlib.sha256(b''.join(frames)).hexdigest() != result['vino_sha256']:
+            raise ValueError('VINO scratch transfer differs from the guest capture')
+        result['vino'] = verify_frames(frames)
+        (args.output / 'indycam.uyvy').write_bytes(frames[0])
     if args.software_cd:
         games = native.open_lab(probe, work / 'software', cpu, disk, prom, args.software_cd.resolve())
         games.config_text += f'[scsi.5]\ncdrom = true\npath = {json.dumps(str(args.freeware_cd.resolve()))}\n'
@@ -206,8 +233,9 @@ def run(args, work):
             poweroff(games)
         finally:
             games.close()
-    result.update(release=args.release, cpu=cpu, receipt=receipt, installer_sha256=sha256(args.iso),
-                  donor_sha256=sha256(args.donor), iris_sha256=sha256(probe.IRIS))
+    result.update(release=args.release, cpu=cpu, receipt=receipt, clean_poweroff=True,
+                  installer_sha256=sha256(args.iso), donor_sha256=sha256(args.donor),
+                  iris_sha256=sha256(probe.IRIS))
     (args.output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
 
 
@@ -216,6 +244,8 @@ if __name__ == '__main__':
     for name in ('iso', 'donor', 'emulator', 'serial-prom', 'output'):
         parser.add_argument('--' + name, required=True, type=Path)
     parser.add_argument('--release', choices=['6.5.22f', '6.5.22m', '6.5.30f'], required=True)
+    parser.add_argument('--check-vino', action='store_true',
+                        help='exercise native IndyCam capture in the installed desktop session')
     parser.add_argument('--makefs', type=Path, help='NetBSD nbmakefs for donors on a second FFS disk')
     parser.add_argument('--donor-sha256', help='expected CHD hash for an independently installed donor')
     parser.add_argument('--software-cd', type=Path, help='release-specific installer supplement')

@@ -1,0 +1,380 @@
+{
+  "schema": 1,
+  "status": "booted",
+  "release": "6.5.22f",
+  "cpu": "r4400",
+  "vino_source": "test_pattern",
+  "clean_shutdown": false,
+  "chd_sha256": "b4fff76ffa0ca00c0a90da1c94a3eb41f5f6ba4cb13c0af258b4acca4ad95c41",
+  "nvram_source_sha256": "276522469736c2363da6b6e279a847857f861cc253cc49fcd31d07c6dd247987",
+  "iris": "/var/home/salvogendut/Dev/xiri/.work/emulators/iris-xiri-0c0e77bb/accelerated/iris",
+  "iris_sha256": "8ed664fd44a09349f9fa4f6fc50fc09ef5e786a4ffa111b3f6a53c271b73a5c0",
+  "ci_sha256": "9d0d9325edc75a17f2609048a5a22eb70dc72141dca43970b26f6105dd0f2890",
+  "login_golden_sha256": "138f52dfdaf6ff63929f347a051593164fb75466486011d802777337248ea5ca",
+  "script_sha256": "c6d3e6d477066614c06a204e8c60328db4fdda46ec5b5d4decad6cdf94ca46f5",
+  "started_utc": "2026-11-28T14:44:13Z",
+  "commands": [
+    {
+      "arguments": [
+        "start"
+      ],
+      "status": 0,
+      "stdout": "started\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "screenshot",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/prom.png"
+      ],
+      "status": 0,
+      "stdout": "screenshot: {\"bytes\":3938404,\"fresh\":true,\"head\":0,\"height\":1024,\"path\":\"/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/prom.png\",\"width\":1282}\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "serial-wait",
+        "login:",
+        "--timeout",
+        "30"
+      ],
+      "status": 5,
+      "stdout": "",
+      "stderr": "iris-ci: wait-serial: wait-serial: timeout after 30000ms waiting for \"login:\"\n"
+    },
+    {
+      "arguments": [
+        "serial-send",
+        ""
+      ],
+      "status": 0,
+      "stdout": "sent\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "serial-wait",
+        "login:",
+        "--timeout",
+        "30"
+      ],
+      "status": 5,
+      "stdout": "",
+      "stderr": "iris-ci: wait-serial: wait-serial: timeout after 30000ms waiting for \"login:\"\n"
+    },
+    {
+      "arguments": [
+        "serial-send",
+        ""
+      ],
+      "status": 0,
+      "stdout": "sent\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "serial-wait",
+        "login:",
+        "--timeout",
+        "30"
+      ],
+      "status": 0,
+      "stdout": "\n\n\nIRIS console login:",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "login",
+        "root"
+      ],
+      "status": 0,
+      "stdout": "",
+      "stderr": "login: shell ready\n"
+    },
+    {
+      "arguments": [
+        "put",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd01.sh",
+        "--to",
+        "/tmp/xiri-vino-cmd01.sh"
+      ],
+      "status": 0,
+      "stdout": "$statuIRIS 3# s\necho IRIS-CI-RC18ec3cIRIS 5# bdbb3a425e2223dd''=$status\n",
+      "stderr": "put: 49 bytes staged in scratch\nput: /var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd01.sh \u2192 /tmp/xiri-vino-cmd01.sh (49 bytes)\n"
+    },
+    {
+      "arguments": [
+        "run",
+        "/bin/sh /tmp/xiri-vino-cmd01.sh",
+        "--timeout",
+        "40"
+      ],
+      "status": 0,
+      "stdout": "echo IRIS-CI-RC6.5 6.5.22f\n18ec3cbdc99d19912223f6''=$status\nCPU: MIPS R4400 Processor Chip Revision: 5.0\nFPU: MIPS R4000 Floating Point Coprocessor Revision: 0.0\n1 150 MHZ IP22 Processor\nMain memory size: 128 Mbytes\nSecondary unified instruction/data cache size: 128 Kbytes on Processor 0\nInstruction cache size: 16 Kbytes\nData cache size: 16 Kbytes\nIntegral SCSI controller 0: Version WD33C93A\n  Disk drive: unit 1 on SCSI controller 0\n  Disk drive: unit 2 on SCSI controller 0\nOn-board serial ports: 2\nOn-board bi-directional parallel port\nGraphics board: Indy 24-bit\nIntegral Ethernet: ec0, version 1\nIntegral ISDN: Basic Rate Interface unit 0, revision 1.0\nVino video: unit 0, revision 0, IndyCam connected\ng\nFilesystem             Type  kbytes     use     avail  %use Mounted on\n/dev/root               xfs  4056384  1175356  2881028  29  /\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "screen-wait",
+        "/var/home/salvogendut/Dev/xiri/.work/donors/irix-6.5.22f-original-media/login-golden.png",
+        "--timeout",
+        "180",
+        "--actual",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/login.png",
+        "--diff",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/login-diff.png",
+        "--max-pixels",
+        "512"
+      ],
+      "status": 0,
+      "stdout": "screen matches /var/home/salvogendut/Dev/xiri/.work/donors/irix-6.5.22f-original-media/login-golden.png (44 pixels differ)\n",
+      "stderr": "screen-wait: 504084 pixels differ\n"
+    },
+    {
+      "arguments": [
+        "put",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd02.sh",
+        "--to",
+        "/tmp/xiri-vino-cmd02.sh"
+      ],
+      "status": 0,
+      "stdout": "echo IRIS-CIRIS 10# I-RC18ec3cbec9c85071222447''=$status\necho IRIS-CIIRIS 12# -RC18ec3cbed94f52fc222447''=$status\n",
+      "stderr": "put: 64 bytes staged in scratch\nput: /var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd02.sh \u2192 /tmp/xiri-vino-cmd02.sh (64 bytes)\n"
+    },
+    {
+      "arguments": [
+        "run",
+        "/bin/sh /tmp/xiri-vino-cmd02.sh",
+        "--timeout",
+        "30"
+      ],
+      "status": 0,
+      "stdout": "    root       1217       1190  0 06:45:33 ?       0:01 /usr/bin/X11/Xsgi -bs -nobitscale -c -pseudomap 4sight -solidroot sgilightblue \n    root       1296       1268  0 06:45:40 ?       0:00 /usr/bin/X11/4Dwm -launch -xrm *SG_UseBackgrounds: True\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "screenshot",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/desktop.png"
+      ],
+      "status": 0,
+      "stdout": "screenshot: {\"bytes\":3938404,\"fresh\":true,\"head\":0,\"height\":1024,\"path\":\"/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/desktop.png\",\"width\":1282}\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "put",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd03.sh",
+        "--to",
+        "/tmp/xiri-vino-cmd03.sh"
+      ],
+      "status": 0,
+      "stdout": "echo IRIS-CI-RC18ec3cc139eIRIS 19# 65d7d2224c7''=$status\n",
+      "stderr": "put: 126 bytes staged in scratch\nput: /var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd03.sh \u2192 /tmp/xiri-vino-cmd03.sh (126 bytes)\n"
+    },
+    {
+      "arguments": [
+        "run",
+        "/bin/sh /tmp/xiri-vino-cmd03.sh",
+        "--timeout",
+        "40"
+      ],
+      "status": 0,
+      "stdout": "/usr/sbin/vlinfo\n/usr/sbin/vidtomem\n/usr/sbin/videoin\n===VLINFO===\nIllegal option -- a\nusage: vlinfo: [-li] [-s <server name>] [-n <node name>] [-c <control name>]\nname of server: \nnumber of devices on server:    1\n\ndevice: vino 0\n        extensions = EXT_camera\n        nodes = 5\n        VINO Device Controls, type = Device, kind = 0, number = 0\n        Digital Video Input, type = Source, kind = Video, number = 0\n        Analog Video Input, type = Source, kind = Video, number = 1\n        Memory Drain 0, type = Drain, kind = Memory, number = 0\n        Memory Drain 1, type = Drain, kind = Memory, number = 1\n\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "put",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd04.sh",
+        "--to",
+        "/tmp/xiri-vino-cmd04.sh"
+      ],
+      "status": 0,
+      "stdout": "echo IRIS-CI-RC18IRIS 24# ec3cc35e06fd55222533''=$status\necho IRIS-CI-RC18ecIRIS 26# 3cc36cd95c64222533''=$status\n",
+      "stderr": "put: 87 bytes staged in scratch\nput: /var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd04.sh \u2192 /tmp/xiri-vino-cmd04.sh (87 bytes)\n"
+    },
+    {
+      "arguments": [
+        "run",
+        "/bin/sh /tmp/xiri-vino-cmd04.sh",
+        "--timeout",
+        "30"
+      ],
+      "status": 0,
+      "stdout": "    root       1378        195  0 06:45:55 ?       0:00 videod\n===\n-rwxr-xr-x    1 root     sys       227172 Nov  5 16:41 /usr/etc/videod\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "put",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd05.sh",
+        "--to",
+        "/tmp/xiri-vino-cmd05.sh"
+      ],
+      "status": 0,
+      "stdout": "echo IRIS-CI-RC18ec3cc3afIRIS 33# 123896222550''=$status\n",
+      "stderr": "put: 466 bytes staged in scratch\nput: /var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd05.sh \u2192 /tmp/xiri-vino-cmd05.sh (466 bytes)\n"
+    },
+    {
+      "arguments": [
+        "run",
+        "/bin/sh /tmp/xiri-vino-cmd05.sh",
+        "--timeout",
+        "70"
+      ],
+      "status": 0,
+      "stdout": "/tmp/vino-a rc=0\nvidtomem: saved image to file /tmp/vino-a-00000.rgb\n/tmp/vino-b rc=0\nvidtomem: saved image to file /tmp/vino-b-00000.rgb\n===FILES===\n-rw-------    1 root     sys       294020 Nov 28 06:46 /tmp/vino-a-00000.rgb\n-rw-------    1 root     sys       295430 Nov 28 06:46 /tmp/vino-b-00000.rgb\n===FILE===\n/tmp/vino-a-00000.rgb:  SGI imagelib image (640 x 480)\n/tmp/vino-b-00000.rgb:  SGI imagelib image (640 x 480)\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "put",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd06.sh",
+        "--to",
+        "/tmp/xiri-vino-cmd06.sh"
+      ],
+      "status": 0,
+      "stdout": "echo IRIS-CI-RC18ec3ccIRIS 38# 4480e777722256d''=$status\necho IRIS-CI-RC18ec3cc4IRIS 40# 56c307da22256d''=$status\n",
+      "stderr": "put: 52 bytes staged in scratch\nput: /var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd06.sh \u2192 /tmp/xiri-vino-cmd06.sh (52 bytes)\n"
+    },
+    {
+      "arguments": [
+        "run",
+        "/bin/sh /tmp/xiri-vino-cmd06.sh",
+        "--timeout",
+        "15"
+      ],
+      "status": 0,
+      "stdout": "/tmp/vino-a-00000.rgb\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "get",
+        "/tmp/vino-a-00000.rgb",
+        "--to",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/vino-a.rgb"
+      ],
+      "status": 2,
+      "stdout": "",
+      "stderr": "iris-ci: iris error: couldn't parse byte count from `wc -c < /tmp/vino-a-00000.rgb`: \"echo        294020\\n IRIS-CI-RC18ec3cc4b16e82bf22258f''=$status\"\n"
+    },
+    {
+      "arguments": [
+        "put",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd07.sh",
+        "--to",
+        "/tmp/xiri-vino-cmd07.sh"
+      ],
+      "status": 0,
+      "stdout": "ecIRIS 50# ho IRIS-CI-RC18ec3cc4d141dad62225c3''=$status\nechoIRIS 52#  IRIS-CI-RC18ec3cc4dfe8b4d12225c3''=$status\n",
+      "stderr": "put: 52 bytes staged in scratch\nput: /var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd07.sh \u2192 /tmp/xiri-vino-cmd07.sh (52 bytes)\n"
+    },
+    {
+      "arguments": [
+        "run",
+        "/bin/sh /tmp/xiri-vino-cmd07.sh",
+        "--timeout",
+        "15"
+      ],
+      "status": 0,
+      "stdout": "/tmp/vino-b-00000.rgb\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "get",
+        "/tmp/vino-b-00000.rgb",
+        "--to",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/vino-b.rgb"
+      ],
+      "status": 2,
+      "stdout": "",
+      "stderr": "iris-ci: iris error: couldn't parse byte count from `wc -c < /tmp/vino-b-00000.rgb`: \"echo IRIS-CI-        295430\\nRC18ec3cc53dfb146c222603''=$status\"\n"
+    },
+    {
+      "arguments": [
+        "put",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd08.sh",
+        "--to",
+        "/tmp/xiri-vino-cmd08.sh"
+      ],
+      "status": 0,
+      "stdout": "echo IIRIS 62# RIS-CI-RC18ec3cc55dd8f9c722261f''=$status\necho IIRIS 64# RIS-CI-RC18ec3cc56fcef7a222261f''=$status\n",
+      "stderr": "put: 421 bytes staged in scratch\nput: /var/home/salvogendut/Dev/xiri/.work/vino-reference-final/cmd08.sh \u2192 /tmp/xiri-vino-cmd08.sh (421 bytes)\n"
+    },
+    {
+      "arguments": [
+        "run",
+        "/bin/sh /tmp/xiri-vino-cmd08.sh",
+        "--timeout",
+        "60"
+      ],
+      "status": 0,
+      "stdout": "videoin_pid=1419\n===CLIENTS===\nIRIS  xwsh -name winterm -name winterm -name startconsole -iconic -console\nIRIS  clock\nIRIS  xwsh -name winterm -name winterm\nIRIS  /usr/sbin/iconcatalog ControlPanels\n===WININFO===\n           0x4c00003 \"video input\": ()  768x576+0+0  +32+32\n===ALIVE===\n    root       1421          1  0 06:46:08 ttyd1   0:00 /usr/sbin/videoin\n===LOG===\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "screenshot",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/videoin.png"
+      ],
+      "status": 0,
+      "stdout": "screenshot: {\"bytes\":3938404,\"fresh\":true,\"head\":0,\"height\":1024,\"path\":\"/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/videoin.png\",\"width\":1282}\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "screenshot",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/videoin-2.png"
+      ],
+      "status": 0,
+      "stdout": "screenshot: {\"bytes\":3938404,\"fresh\":true,\"head\":0,\"height\":1024,\"path\":\"/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/videoin-2.png\",\"width\":1282}\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "serial-send",
+        "sync; shutdown -p -g0 -y"
+      ],
+      "status": 0,
+      "stdout": "sent\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "screenshot",
+        "/var/home/salvogendut/Dev/xiri/.work/vino-reference-final/shutdown.png"
+      ],
+      "status": 1,
+      "stdout": "",
+      "stderr": "iris-ci: connect /tmp/xiri-vino-ci-ez7qf621/iris.sock: No such file or directory (os error 2)\n"
+    }
+  ],
+  "observations": {
+    "prom_start_system": true,
+    "identity": "echo IRIS-CI-RC6.5 6.5.22f\n18ec3cbdc99d19912223f6''=$status\nCPU: MIPS R4400 Processor Chip Revision: 5.0\nFPU: MIPS R4000 Floating Point Coprocessor Revision: 0.0\n1 150 MHZ IP22 Processor\nMain memory size: 128 Mbytes\nSecondary unified instruction/data cache size: 128 Kbytes on Processor 0\nInstruction cache size: 16 Kbytes\nData cache size: 16 Kbytes\nIntegral SCSI controller 0: Version WD33C93A\n  Disk drive: unit 1 on SCSI controller 0\n  Disk drive: unit 2 on SCSI controller 0\nOn-board serial ports: 2\nOn-board bi-directional parallel port\nGraphics board: Indy 24-bit\nIntegral Ethernet: ec0, version 1\nIntegral ISDN: Basic Rate Interface unit 0, revision 1.0\nVino video: unit 0, revision 0, IndyCam connected\ng\nFilesystem             Type  kbytes     use     avail  %use Mounted on\n/dev/root               xfs  4056384  1175356  2881028  29  /\n",
+    "hinv_vino": "Vino video: unit 0, revision 0, IndyCam connected",
+    "graphical_login_verified": true,
+    "desktop_processes": "    root       1217       1190  0 06:45:33 ?       0:01 /usr/bin/X11/Xsgi -bs -nobitscale -c -pseudomap 4sight -solidroot sgilightblue \n    root       1296       1268  0 06:45:40 ?       0:00 /usr/bin/X11/4Dwm -launch -xrm *SG_UseBackgrounds: True\n",
+    "vlinfo": "/usr/sbin/vlinfo\n/usr/sbin/vidtomem\n/usr/sbin/videoin\n===VLINFO===\nIllegal option -- a\nusage: vlinfo: [-li] [-s <server name>] [-n <node name>] [-c <control name>]\nname of server: \nnumber of devices on server:    1\n\ndevice: vino 0\n        extensions = EXT_camera\n        nodes = 5\n        VINO Device Controls, type = Device, kind = 0, number = 0\n        Digital Video Input, type = Source, kind = Video, number = 0\n        Analog Video Input, type = Source, kind = Video, number = 1\n        Memory Drain 0, type = Drain, kind = Memory, number = 0\n        Memory Drain 1, type = Drain, kind = Memory, number = 1\n\n",
+    "videod_before": "    root       1378        195  0 06:45:55 ?       0:00 videod\n===\n-rwxr-xr-x    1 root     sys       227172 Nov  5 16:41 /usr/etc/videod\n",
+    "vidtomem": "/tmp/vino-a rc=0\nvidtomem: saved image to file /tmp/vino-a-00000.rgb\n/tmp/vino-b rc=0\nvidtomem: saved image to file /tmp/vino-b-00000.rgb\n===FILES===\n-rw-------    1 root     sys       294020 Nov 28 06:46 /tmp/vino-a-00000.rgb\n-rw-------    1 root     sys       295430 Nov 28 06:46 /tmp/vino-b-00000.rgb\n===FILE===\n/tmp/vino-a-00000.rgb:  SGI imagelib image (640 x 480)\n/tmp/vino-b-00000.rgb:  SGI imagelib image (640 x 480)\n",
+    "stills_pulled": [],
+    "videoin_launch": "videoin_pid=1419\n===CLIENTS===\nIRIS  xwsh -name winterm -name winterm -name startconsole -iconic -console\nIRIS  clock\nIRIS  xwsh -name winterm -name winterm\nIRIS  /usr/sbin/iconcatalog ControlPanels\n===WININFO===\n           0x4c00003 \"video input\": ()  768x576+0+0  +32+32\n===ALIVE===\n    root       1421          1  0 06:46:08 ttyd1   0:00 /usr/sbin/videoin\n===LOG===\n",
+    "videoin_mapped_window": true
+  },
+  "config_sha256": "67804d7013358241669f104e034e0632424e58bfca245665489f3b74edaef425",
+  "pid": 2236845,
+  "shutdown_needs_visual_check": true,
+  "emulator_stopped": true,
+  "emulator_exit": 0,
+  "source_chd_unchanged": true,
+  "source_nvram_unchanged": true,
+  "artifacts": {
+    "desktop.png": "31620de8aaace5838b2bc62a7e755c3984f1a8333aab1d6ff03b2d0f82e49693",
+    "videoin.png": "fa9649924de4f3250822d4b03256e24484ec65120f538c3a8ee9808d2b71dce8",
+    "videoin-2.png": "fa9649924de4f3250822d4b03256e24484ec65120f538c3a8ee9808d2b71dce8"
+  }
+}

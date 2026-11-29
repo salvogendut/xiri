@@ -1,0 +1,139 @@
+{
+  "iso": "xiribsd-11.99.11-02-2026-11-29.iso",
+  "size": 357150720,
+  "iso_sha256": "662c110ab5ececd24687c77282041c724e67f63cb13ba0b6774481d611137112",
+  "base_iso_sha256": "1cf1601db1c2da46a3c5b5195e0ebc98d397f236ed9fb34fd7c0cfe9ed27f07f",
+  "kernel": {
+    "system": "NetBSD-xiri",
+    "commit": "7cec0e84f3d18ebaf6ad397b05dc94ad8144d7a7",
+    "kernel_sha256": "a49f775e630bafb1b7a86cbb121354479a2344daf886869d4c5ebbace2740afe",
+    "netbsd_boot_sha256": "a7de1af3a184ea5ffca6b99ca4c197458cfb87543167d6c7cd215fbc567619e9",
+    "module_sha256": "6470fb250ac1cc9d90006629f0ff8a305e4d036fd722c032287dc29887c0ef8f"
+  },
+  "emulator": {
+    "commit": "355b1de21fe858908a6d7520b8adf4769c05578f",
+    "upstream": "9c0d4bf8c5f63aa2c98f8d5ea16009a8603e4043",
+    "features": [
+      "jitv2",
+      "rex-jit"
+    ],
+    "toolchain": "nightly-2026-10-28",
+    "cargo_lock_sha256": "1586a1f789ae7910b0990a138c2fbc431e1cd0f9c066bf3a453b9c82d6be18f7",
+    "iris_sha256": "03e18c9db5ad149477badebd07f62776a8cbc941c8cf2aeb641b9368ba9ff702",
+    "iris_ci_sha256": "5fa7c2647073fcb0d6affd4b4e2e56ad71b00f8206e3140ba6046bd2a868ff82",
+    "test_filters": {
+      "vino": 15,
+      "dev::serial_host::tests": 21,
+      "dev::hal2::tests": 4,
+      "live_forward_rebind_reuses_ports": 1,
+      "host_io": 4
+    }
+  },
+  "blank_disk_bytes": 6442450944,
+  "installer_scsi_id": 6,
+  "disk_scsi_id": 1,
+  "host_tests_passed": 108,
+  "guests": {
+    "6.5.22f": {
+      "release": "6.5.22f",
+      "cpu": "r4400",
+      "receipt": "6.5.22f 0490ae2e55c887e8952910071dba043e7d39b047c722f28635079afe6e5b5ac8 5eb259e3059932c4710e4fabd24fd3a02d1a481c5a6d1a9942f72b6d8650a960",
+      "windows": [
+        "Icon Catalog:",
+        "Toolchest",
+        "winterm",
+        "xclock"
+      ],
+      "dimensions": "1280x1024",
+      "native_ctwm": true,
+      "clean_poweroff": true,
+      "donor_sha256": "b4fff76ffa0ca00c0a90da1c94a3eb41f5f6ba4cb13c0af258b4acca4ad95c41",
+      "vino_sha256": "1b6d67ddd5f25805bcb22766a24fb89f0f537f4630506b310f744822ce519668",
+      "vino": {
+        "frame_bytes": 614400,
+        "colour_bar_rows": [
+          320,
+          320,
+          320,
+          320,
+          320
+        ],
+        "changed_ramp_pixels": [
+          92708,
+          92708,
+          92708,
+          93324
+        ]
+      }
+    },
+    "6.5.30f": {
+      "release": "6.5.30f",
+      "cpu": "r5000",
+      "receipt": "6.5.30f 0490ae2e55c887e8952910071dba043e7d39b047c722f28635079afe6e5b5ac8 1c85f4668fbbf5743fa5b98ea911e601a73645de848eeff88577a871acb38f1f",
+      "windows": [
+        "Icon Catalog:",
+        "Toolchest",
+        "winterm",
+        "xclock"
+      ],
+      "dimensions": "1280x1024",
+      "native_ctwm": true,
+      "clean_poweroff": true,
+      "donor_sha256": "339f74457dfbb06813681ab5db2ccfdd29d394e8a02dfcdcd6c6ac7c22a836db"
+    }
+  },
+  "earlier_32bit_control": {
+    "frame_bytes": 614400,
+    "colour_bar_rows": [
+      320,
+      320
+    ],
+    "changed_ramp_pixels": [
+      93324
+    ]
+  },
+  "original_irix": {
+    "release": "6.5.22f",
+    "moving_stills": true,
+    "mapped_window": "768x576",
+    "screenshot_pair_identical": true,
+    "soft_poweroff": true
+  },
+  "before_fix_22f": {
+    "top_bar_rows_out_of_320": [
+      30,
+      30,
+      30,
+      30,
+      30
+    ],
+    "changed_luma_samples_in_ramp": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "frame_bytes": 614400,
+    "sha256_4frames": "ebd446422c135dfe6ea05348ab385b5576d0ee0ab0a615bee8822729ebc18874",
+    "sha256_reopen": "5d90f2282a06f2d2a475b0e43ccf0cf05e0610db3c8c299c0c10f5c2fadda3df"
+  },
+  "diagnostic_22f": {
+    "top_bar_rows_out_of_320": [
+      320,
+      320,
+      320,
+      320,
+      320
+    ],
+    "changed_luma_samples_in_ramp": [
+      93310,
+      93310,
+      93310,
+      93930
+    ],
+    "frame_bytes": 614400,
+    "sha256_4frames": "ad4e242b17aafee3802ef7972a2f4163394da906e28ca36b1da11985b96bd59c",
+    "sha256_reopen": "41fe63cb5f6bdc93c5d78bdc1df48d7121db87a701c8c66ebbb8d55e846a73d0"
+  },
+  "installed_frame_png_sha256": "36ebf5bc8ad86dba7a5aed983a2db91cbc429445f19275231c2bce501d83d45e"
+}

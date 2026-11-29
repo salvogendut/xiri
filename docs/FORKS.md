@@ -133,6 +133,12 @@ test filters passed (90, 5 and 5 respectively, with four snapshot tests
 ignored). All six snapshot schema tests passed.
 [IRIS merge](https://github.com/salvogendut/iris/commit/01c50a40)
 
+The November 29 IndyCam cycle integrated IRIS upstream `9c0d4bf8` in
+`b3b9e2d5`, including upstream's NAT listener fix, serial host I/O and HAL2
+DMA changes. IRIS `355b1de2` includes the VINO pause/resume and interrupt
+fixes. NetBSD-xiri `7cec0e84f3d` supplies the Indy kernel for installer
+revision 02. [Camera tests and source revisions](results/2026-11-29-xiribsd-vino-review.md)
+
 The November 28 dated installer cycle merged upstream `82fc2616` into
 IRIS `xiri` at `0c0e77bb`. All 23 HPC3 tests passed, including the new
 SCSI controller reset test. Installer qualification uses the pinned

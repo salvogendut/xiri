@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from xiri_lab import Guest, load_probe, sha256
 
 
-def open_lab(probe, directory, cpu, disk, prom, cd=None):
+def open_lab(probe, directory, cpu, disk, prom, cd=None, *, cd_id=4):
     directory.mkdir()
     shutil.copyfile(prom, directory / 'nvram.bin')
     config = ('ci = true\nno_audio = true\nbanks = [128,128,0,0]\n'
@@ -25,7 +25,7 @@ def open_lab(probe, directory, cpu, disk, prom, cd=None):
               '[graphics]\nboard = "newport"\n[scsi.1]\noverlay = false\n'
               f'path = {json.dumps(str(disk))}\n')
     if cd:
-        config += f'[scsi.4]\ncdrom = true\npath = {json.dumps(str(cd))}\n'
+        config += f'[scsi.{cd_id}]\ncdrom = true\npath = {json.dumps(str(cd))}\n'
     return probe.Lab(SimpleNamespace(mode='ci', debugger=False), directory, config_text=config,
                      working_directory=directory, scsi1_from_config=True)
 
@@ -38,7 +38,7 @@ def enter(lab, text=''):
     lab.send('')
 
 
-def installer(lab, password):
+def installer(lab, password, *, cd_id=4):
     lab.start(boot=False)
     menu = lab.wait(r'press <Esc>|Option\?', 120)
     if 'Esc' in menu.group():
@@ -46,7 +46,7 @@ def installer(lab, password):
         lab.wait(r'Option\?', 40)
     enter(lab, '5')
     lab.wait('>> ', 30)
-    enter(lab, 'boot -f scsi(0)cdrom(4)rdisk(0)partition(8)ip2xboot')
+    enter(lab, f'boot -f scsi(0)cdrom({cd_id})rdisk(0)partition(8)ip2xboot')
 
     def choose(pattern, text='', timeout=120):
         lab.wait(pattern, timeout)

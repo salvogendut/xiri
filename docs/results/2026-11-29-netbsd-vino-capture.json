@@ -1,0 +1,40 @@
+{
+  "date": "2026-11-29",
+  "step": "handover step 2 - native NetBSD VINO capture",
+  "status": "captured",
+  "md5_match": true,
+  "host_md5": {
+    "frame1": "af249f79bd4c8c012c63c61c7197c18d",
+    "frame2": "fe4e9187ab1176ac8bb7461e3547019d"
+  },
+  "guest": {
+    "vino_dmesg": "(command failed: iris-ci ('run', \"dmesg | grep -iE 'vino|video' || echo none\", '--shell', 'sh', '--timeout', '60'): iris-ci: wait-serial: wait-serial: timeout after 60000ms waiting for \"IRIS-CI-RC18ec73520b2b9df929043f=\"\n)",
+    "uname": "NetBSD xiri-indy 11.0 NetBSD 11.0 (XIRI_INDY_20261030) #20: Sun Nov 29 07:18:44 UTC 2026  salvogendut@toolbx:/var/home/salvogendut/Dev/xiri/.work/netbsd-build/obj/sys/arch/sgimips/compile/XIRI_INDY sgimips\nxiri-indy# \n",
+    "capture": "1+0 records in\n1+0 records out\n614400 bytes transferred in 0.050 secs (12288000 bytes/sec)\n1+0 records in\n1+0 records out\n614400 bytes transferred in 0.046 secs (13356521 bytes/sec)\n-rw-r--r--  1 root  wheel  614400 Nov 29 07:26 /tmp/frame1.uyvy\n-rw-r--r--  1 root  wheel  614400 Nov 29 07:26 /tmp/frame2.uyvy\n2334329265 614400 /tmp/frame1.uyvy\n4273285360 614400 /tmp/frame2.uyvy\nxiri-indy# \n",
+    "guest_md5": "MD5 (/tmp/frame1.uyvy) = af249f79bd4c8c012c63c61c7197c18d\nMD5 (/tmp/frame2.uyvy) = fe4e9187ab1176ac8bb7461e3547019d\nxiri-indy# \n"
+  },
+  "frame": {
+    "width": 640,
+    "height": 480,
+    "format": "UYVY",
+    "bytes": 614400
+  },
+  "bars_frame1": [
+    "255,255,255",
+    "255,255,0",
+    "1,255,255",
+    "0,255,1",
+    "255,0,254",
+    "254,0,0",
+    "0,0,255",
+    "0,0,0"
+  ],
+  "motion_pixels_differ_gt8": "1248/307200 (0.41%)",
+  "kernel": ".work/netbsd-11.0/tftp/netbsd-XIRI_INDY-VINO",
+  "netbsd_xiri_commits": [
+    "7df5c3c0857",
+    "a51c3eb97b3"
+  ],
+  "emulator": "iris xiri d9df29db (level-triggered VINO IRQ) on adac5cdd, built --features jitv2,rex-jit",
+  "verified_rerun": "scripts/probe-netbsd-vino.py with --boot-file netbsd-XIRI_INDY-VINO: captured, md5_match=true"
+}
