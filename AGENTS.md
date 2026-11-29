@@ -5,16 +5,18 @@ IRIS is checked out at `../iris`; the NetBSD checkout is `../NetBSD-xiri`
 and its origin is `salvogendut/NetBSD-xiri`. The older `../NetBSD-nixbench`
 path remains a compatibility symlink.
 
-Make routine changes on `xiri`. When needed, create a temporary topic branch,
-merge it into that project's `xiri` branch at the end of the work cycle, and
-remove the completed topic branch after the merge is pushed. Use names such
-as `topic/<name>`; Git cannot keep `xiri` and `xiri/<name>` branches together.
+All changes to Xiri `main` and to either fork's `xiri` branch go through pull
+requests. Fetch the target branch from `origin` and start a `topic/<name>`
+branch from that revision. Commit and test there. Push only the topic branch
+and open a PR against the target branch in that repository. After the PR
+merges, update the local target with a fast-forward and remove the completed
+topic branch.
 
 Check IRIS `upstream/main` at the start of each development cycle and once per
 active day during longer cycles. Fetch from `https://github.com/techomancer/iris.git`,
-review new commits, and integrate them into the IRIS `xiri` branch. Use a
-temporary topic branch when needed, preserve our fork changes when resolving
-conflicts, and run the affected build/regression checks before pushing.
+review new commits, and merge them on a topic branch based on `origin/xiri`.
+Preserve our fork changes when resolving conflicts, run the affected build
+and regression checks, and submit the integration as a PR to the fork's `xiri`.
 Record the checked upstream revision, integration result and validation in
 the project documentation. These checks happen during active work, not through
 an unattended background job.

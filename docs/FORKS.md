@@ -1,11 +1,12 @@
 # Fork development
 
-Use `xiri` as the integration branch in each fork:
+Use these pull request targets for Xiri development.
 
-| Project | Remote | Local development checkout | Default branch |
+| Project | Remote | Local development checkout | Pull request base |
 | --- | --- | --- | --- |
-| IRIS | [salvogendut/iris, xiri](https://github.com/salvogendut/iris/tree/xiri) | `../iris` | `main` |
-| NetBSD | [salvogendut/NetBSD-xiri, xiri](https://github.com/salvogendut/NetBSD-xiri/tree/xiri) | `../NetBSD-xiri` | `trunk` |
+| Xiri | [salvogendut/xiri](https://github.com/salvogendut/xiri) | `.` | `main` |
+| IRIS | [salvogendut/iris](https://github.com/salvogendut/iris/tree/xiri) | `../iris` | `xiri` |
+| NetBSD | [salvogendut/NetBSD-xiri](https://github.com/salvogendut/NetBSD-xiri/tree/xiri) | `../NetBSD-xiri` | `xiri` |
 
 The NetBSD checkout is now `../NetBSD-xiri`; `../NetBSD-nixbench` is a
 compatibility symlink to it, preserving older reproduction commands.
@@ -16,25 +17,21 @@ changes in IRIS. The default branches remain available for upstream tracking.
 
 ## Continue development
 
-Inspect `git worktree list` before switching branches. If another active
-worktree owns `xiri`, leave it unchanged and create a topic from the latest
-`origin/xiri` for independent work. Publish the validated integration with a
-normal fast-forward push; the owning task can advance its checkout when ready.
+Start each change on a topic branch from the latest remote PR base. If the
+checkout is busy, use a separate worktree for the topic. For example, to
+submit an IRIS change, run the following from the Xiri checkout.
 
 ```sh
-git -C ../iris switch xiri
-git -C ../iris pull --ff-only origin xiri
-git -C ../NetBSD-xiri switch xiri
-git -C ../NetBSD-xiri pull --ff-only origin xiri
+git -C ../iris fetch origin xiri
+git -C ../iris switch --no-track -c topic/indy-camera origin/xiri
+# Make the change, commit it, and run the affected tests.
+git -C ../iris push -u origin topic/indy-camera
+gh pr create --repo salvogendut/iris --base xiri --head topic/indy-camera --fill
 ```
 
-Make routine changes on `xiri`. When a topic branch is needed, create it from
-that project's `xiri`, merge it back into `xiri` at the end of the work cycle,
-and remove the completed topic branch after the merge is pushed. Use a prefix
-such as `topic/`: Git cannot keep `xiri` and `xiri/<name>` branches together.
-Within these two forks, the default branches are not development targets for
-Xiri changes. The separate `salvogendut/xiri` lab/documentation repository
-continues on `main`; it is not one of the two forks in this table.
+Include the validation results in the PR. Push follow-up commits to the same
+topic branch. Once the PR merges, fast-forward the local base and remove the
+completed topic branch.
 
 When upstream supplies an equivalent feature, use its implementation and remove
 the redundant fork code, tooling and documentation. Compare behavior and tests
@@ -1107,16 +1104,16 @@ of active repository work; no unattended scheduler is installed.
 
 ```sh
 git -C ../iris fetch --no-tags upstream main
-git -C ../iris log --oneline xiri..upstream/main
-git -C ../iris diff --stat xiri...upstream/main
+git -C ../iris fetch origin xiri
+git -C ../iris log --oneline origin/xiri..upstream/main
+git -C ../iris diff --stat origin/xiri...upstream/main
 ```
 
-Review and merge new upstream commits into `xiri`, using a temporary
-`topic/upstream-<date>` branch when needed. Resolve conflicts while preserving
-the fork's NetBSD and frontend changes. Run the affected build and regression
-checks, record the exact upstream revision and results, then finish the usual
-merge/push/topic-cleanup cycle. Diagnose failed checks before publishing;
-record any unresolved blocker instead of presenting an untested merge as ready.
+When there are new upstream commits, create `topic/upstream-<date>` from
+`origin/xiri` and merge `upstream/main` into the topic. Resolve conflicts
+while preserving the fork's NetBSD and frontend changes. Run the affected
+build and regression checks. Record the upstream revision and results in the
+IRIS PR targeting `xiri` and in the Xiri integration journal.
 Existing guest pins remain unchanged until a separate runtime qualification
 accepts a replacement.
 
