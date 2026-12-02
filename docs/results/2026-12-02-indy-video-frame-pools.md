@@ -79,3 +79,57 @@ The follow-up module at NetBSD `c85cb27a3a4` implements both queue sizes. Each S
 The R4400 ran all sixteen checks as `xiritest`. The unmodified SGI Video In client now passed buffer creation and printed `videoin(begin transfer): VL: Buffer allocation failed`. SGI `vidtomem` printed path ID 4194306, followed by `VL: Bad server passed as parameter`. Both exited 1. The R5000 again logged into the O2-derived 4Dwm desktop. The tested module SHA-256 was `bc40569f865d2247ff60b71968b35ebc6a6be360e7dcb40561972278a3002706`.
 
 The selected service model keeps one boot-time SGI service for local users. A frame pool or FIFO belongs to its creating user. The server needs to identify the local peer for a request before receiving access to that peer’s frames. A bare numeric pool ID is insufficient.
+
+## Boot-time service and two local users
+
+On the R4400, the original 6.5.22f `videod` runs as `_xirivideo`. The
+native supervisor gives it one root-opened service descriptor. For each
+registration the kernel reads the effective UID from the connected Unix
+socket. The adapter checks pool and FIFO ownership before the SGI library
+can reuse a cached handle. It is enabled for the measured donor executable
+with SHA-256 `4dee9248ab6d2ea567947f26aa3ab8c19a7e774c53505e1170a0949c184f03ce`.
+
+Two users held separate pools open at the same time. An unprivileged test
+server with the same inherited descriptor checked each requested ID and
+then tried to attach to the pool. Both client ABIs were exercised.
+
+| Login | Pool owner | ID check | Attach |
+| --- | --- | --- | --- |
+| xiritest (n32) | xiritest | passed | passed |
+| native (o32) | xiritest | EACCES | EINVAL |
+| native (o32) | native | passed | passed |
+| xiritest (n32) | native | EACCES | EINVAL |
+
+The ordinary DMS descriptor denied service operations on every request.
+The root-owned service node had mode 0600 and neither login had read access. To repeat, run
+`camera-n32 pool-hold` as one user and `camera-o32 pool-hold` as the other.
+As root, create a temporary socket directory owned by `_xirivideo` with
+mode 0755, and start this four-request probe. Supply an unused pathname
+in that directory as `$socket`.
+
+```sh
+(umask 000; exec chroot -u _xirivideo -g _xirivideo / \
+    /var/tmp/camera-n32 peer-server "$socket" 9<>/var/run/xiri-video-peer)
+```
+
+Using a separate terminal for each user, run `camera-n32 peer-own SOCKET MY_ID`
+and `camera-n32 peer-deny SOCKET OTHER_ID` as the first user, and the same two
+commands with `camera-o32` as the second. Keep both pools open until all four
+requests have returned zero. The server then exits.
+
+With the actual SGI service running, the original `vidtomem` acquired a
+path and attached the server FIFO under both logins. Its new diagnostic
+was `VL: Bad Ioctl`. A trace of `videod` showed that the event-mask ioctl
+`0x76690009` and transfer-start ioctl `0x76690002` both returned
+`ENOSYS`. On original IRIX both succeeded. Original 640×480 SGI stills
+mapped four bytes per pixel in A, B, G, R order. The hardware supplies
+UYVY. The vendor path still needs format conversion, a completed frame in
+the requesting user's queue and the corresponding VINO event. A successful
+test must reopen and compare the two SGI stills, observe a moving Video In
+window, and save and reopen a Media Recorder movie.
+
+The matching module was built from NetBSD `4abb63d89a6` and has SHA-256
+`9be511a5464525bf4d9fd6564d09012e5317377806bd3420dbac712d6f3cf178`.
+The 6.5.22f desktop cold-booted with the dedicated account and the SGI server responded to `vlinfo` both before and after a service restart. The O2-derived 6.5.30f desktop started with this module and kept the
+Indy service and service node absent. These are regression checks on private
+disk overlays. The 6.5.22f run used IRIS’s synthetic NTSC camera. [NetBSD pull request](https://github.com/salvogendut/NetBSD-xiri/pull/4)

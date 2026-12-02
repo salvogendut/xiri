@@ -106,7 +106,8 @@ def prerequisites(sysroot, payload, programs, resources):
             continue
         elf = parse(p)
         if name in ('/usr/local/libexec/xiri/recorder-audio.so',
-                    '/usr/local/libexec/xiri/videod-local.so'):
+                    '/usr/local/libexec/xiri/videod-local.so',
+                    '/usr/local/libexec/xiri/videod-peer.so'):
             if (elf['abi'] != 'n32' or elf['type'] != 3 or
                     elf['interpreter'] or elf['needed']):
                 raise ValueError('Expected a freestanding IRIX n32 library: '+name)

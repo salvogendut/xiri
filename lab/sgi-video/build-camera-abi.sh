@@ -12,7 +12,7 @@ for name in o32 n32; do
     esac
     "$prefix-as" -EB -mabi="$abi" -mips3 -msoft-float -G0 \
         -o "$out/start-$name.o" "$src/../irix-hdsp/start.S"
-    for source in camera-abi.c dm-pool.c ../irix-mmap-local/call.S; do
+    for source in camera-abi.c dm-pool.c dm-peer.c ../irix-mmap-local/call.S; do
         object=$(basename "$source")
         "$prefix-gcc" -EB -mabi="$abi" -mips3 -msoft-float -mno-abicalls -fno-pic \
             -G0 -O2 -ffreestanding -fno-builtin -fno-stack-protector \
@@ -21,7 +21,7 @@ for name in o32 n32; do
     done
     exe=$out/camera-$name
     "$prefix-ld" -EB -m "$ld" --build-id=none -T "$src/../irix-o32/probe.ld" \
-        -o "$exe" "$out/start-$name.o" "$out/camera-abi.c-$name.o" "$out/dm-pool.c-$name.o" "$out/call.S-$name.o"
+        -o "$exe" "$out/start-$name.o" "$out/camera-abi.c-$name.o" "$out/dm-pool.c-$name.o" "$out/dm-peer.c-$name.o" "$out/call.S-$name.o"
     python3 - "$exe" "$flags" <<'PY'
 from pathlib import Path
 import struct

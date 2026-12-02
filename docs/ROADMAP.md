@@ -39,8 +39,10 @@ their desktop preferences. [Fresh-install results](results/2026-11-27-xiriprep-d
    the recorder's audio-only menu. On the 6.5.22f Indy, native capture delivers
    moving frames. The desktop displays the SGI camera icon when an IndyCam is
    attached, and the original Video Panel controls its gain. Both SGI ABIs can
-   now map a frame captured from native VINO in a digital-media pool. The
-   vendor clients still need their frame queue and capture notifications. The 6.5.30f O2 donor uses a different interface.
+   now map a frame captured from native VINO in a digital-media pool. Each local
+   account can attach to its own pool and queue through the boot-time SGI
+   server. The remaining vendor capture work starts at the VINO event mask
+   and transfer-start ioctls, followed by delivery of frame notifications. The 6.5.30f O2 donor uses a different interface.
    [Camera icon and panel](results/2026-12-02-indy-camera-desktop.md) ·
    [Original IRIX frame-buffer trace](results/2026-12-02-indy-video-frame-pools.md)
    [Indy capture review](results/2026-11-29-xiribsd-vino-review.md) Media Recorder's adjustable

@@ -124,7 +124,15 @@ On the 6.5.22f Indy, `xiri_devices` creates the VINO control node at
 `/emul/irix/dev/vino` and, with the frame-pool module loaded, the SGI
 shared-buffer device at `/emul/irix/dev/dms`. Both inherit the owner, group
 and access mode of `/dev/video0`. After boot
-clears temporary files, `xiri_videod` starts the donor's server as `nobody`.
+clears temporary files, `xiri_videod` starts the original SGI server. On
+the qualified 6.5.22f donor with the matching module it runs as
+`_xirivideo`, a dedicated account with a disabled login shell. Root opens
+`/var/run/xiri-video-peer` (mode 0600) for that process. The
+`videod-peer.so` adapter uses the credentials of each connecting Unix
+socket to register buffers for that user. Desktop users need no extra
+group membership for this service. Older modules and unrecognized builds
+of the donor server retain the local control-panel path under `nobody`.
+
 Desktop clients connect through `/tmp/.vs-unix/vs0`. The service loads
 `videod-local.so` for this process to limit it to Unix sockets. Check
 `/etc/rc.d/xiri_videod status` and run `/emul/irix/usr/sbin/vlinfo` from

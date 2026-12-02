@@ -45,6 +45,7 @@ def runtime_files():
     paths += ['/usr/local/libexec/xiri/stop-sessions', '/usr/local/libexec/xiri/cdromd',
               '/usr/local/libexec/xiri/cd-player.sh', '/usr/local/libexec/xiri/recorder-microphone',
               '/usr/local/libexec/xiri/recorder-audio.so', '/usr/local/libexec/xiri/videod-local.so',
+              '/usr/local/libexec/xiri/videod-peer.so',
               '/usr/local/share/xiri/microphone']
     services = ('xiri_devices','xiri_famd','xiri_sessions','xiri_cdrom','xiri_videod')
     paths += ['/etc/rc.d/'+s for s in services]

@@ -73,7 +73,11 @@ The December 2 frame-pool tests rechecked IRIS upstream at `00124b267a99`,
 already included in the tested fork build `b5fff198`. That emulator ran
 the original IRIX preview and the XiriBSD camera probes. [Frame-pool tests](results/2026-12-02-indy-video-frame-pools.md)
 
-The matching NetBSD camera changes are on `topic/indycam-inventory` at
+The follow-up NetBSD topic `topic/indy-private-video` at `4abb63d89a6`
+adds private SGI media pools and queues. Two local users exercised the
+service on the R4400 Indy. [NetBSD pull request](https://github.com/salvogendut/NetBSD-xiri/pull/4) · [Service results](results/2026-12-02-indy-video-frame-pools.md#boot-time-service-and-two-local-users)
+
+The installer’s earlier NetBSD camera changes are on `topic/indycam-inventory` at
 `ddc216c453e`, proposed for the fork's `xiri` branch. That revision builds
 the kernel and module for the December 2 Indy installer. [NetBSD pull request](https://github.com/salvogendut/NetBSD-xiri/pull/2) · [Installer qualification](results/2026-12-02-indy-installer.md)
 
