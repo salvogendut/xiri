@@ -155,7 +155,42 @@ def camera_controls(guest):
     return dict(initial=initial, readbacks=readbacks, restored=restored)
 
 
-def desktop(guest, output, password, *, check_vino=False, check_camera_icon=False):
+def video_panel(guest, output):
+    """Query the local SGI server and open the control panel as the desktop user."""
+    guest.command('vpid=$(cat /var/run/xiri_videod.pid) && /etc/rc.d/xiri_videod status && '
+                  'test "$(ps -p "$vpid" -o user= | tr -d " ")" = nobody && '
+                  'test -S /tmp/.vs-unix/vs0 && '
+                  'netstat -an -f local | grep -q "/tmp/.vs-unix/vs0" && '
+                  'netstat -an -f inet >/tmp/xiri-videod.inet && '
+                  'netstat -an -f inet6 >>/tmp/xiri-videod.inet && '
+                  '! grep -Eq "[.:]8000[[:space:]].*LISTEN" /tmp/xiri-videod.inet')
+    info = guest.read_text("su -f xiritest -c 'env DISPLAY=:0 /emul/irix/usr/sbin/vlinfo'")
+    if 'device: vino 0' not in info or 'Digital Video Input' not in info:
+        raise ValueError(f'SGI Video Library did not enumerate the Indy: {info}')
+    guest.command("""su -f xiritest -c "env DISPLAY='$DISPLAY' XAUTHORITY='$XAUTHORITY' """
+                  """/emul/irix/usr/sbin/videopanel" >/tmp/xiri-videopanel.log 2>&1 </dev/null & panel_launcher=$!""")
+    # The failing launcher also creates two 1x1 vcp windows and an information dialog.
+    # Select a named control panel, then ask X for its actual map state.
+    select = """xwininfo -root -tree | awk '/"Video Panel / && /"Video Panel" "Vcp"/ {print $1; exit}'"""
+    guest.wait_for('win=$(' + select + ') && test -n "$win" && '
+                   'xwininfo -id "$win" | grep -q "Map State: IsViewable"', 120)
+    window = guest.read_text('win=$(' + select + '); xprop -id "$win" WM_NAME WM_CLASS').strip()
+    guest.lab.ci('screenshot', str(output / 'video-panel.png'))
+    guest.command('xkill -id $(' + select + ') && xdpyinfo >/dev/null')
+    return dict(device='vino 0', uid='nobody', socket='/tmp/.vs-unix/vs0',
+                panel=window, screenshot_sha256=sha256(output / 'video-panel.png'))
+
+
+def inactive_video_service(guest, *, donor_has_videod):
+    guest.command('test -x /etc/rc.d/xiri_videod && '
+                  '! /etc/rc.d/xiri_videod status && ! pgrep -x videod && '
+                  'test ! -e /var/run/xiri_videod.pid && test ! -e /tmp/.vs-unix/vs0')
+    donor_program = '/emul/irix/usr/etc/videod'
+    guest.command(('test -x ' if donor_has_videod else 'test ! -e ') + donor_program)
+    return dict(donor_executable=donor_has_videod, running=False, local_socket=False)
+
+
+def desktop(guest, output, password, *, check_vino=False, check_camera_icon=False, check_no_videod=False):
     q = saver.desktop
     q.greeter(guest)
     guest.command('test -f /var/run/xiri-pty-ready && /etc/rc.d/xiri_famd status && /etc/rc.d/rpcbind status')
@@ -164,6 +199,9 @@ def desktop(guest, output, password, *, check_vino=False, check_camera_icon=Fals
     if check_camera_icon:
         captured['camera_icon'] = camera_icon(guest, connected=True)
         captured['camera_controls'] = camera_controls(guest)
+        captured['video_panel'] = video_panel(guest, output)
+    if check_no_videod:
+        captured['video_service'] = inactive_video_service(guest, donor_has_videod=False)
     if check_vino:
         guest.command("su -f xiritest -c 'umask 077; dir=$(mktemp -d) && cd \"$dir\" && "
                       f"dd if=/dev/video0 of=stream bs={FRAME_BYTES} count=4 && "
@@ -264,7 +302,8 @@ def run(args, work):
                              f'path = {json.dumps(str(scratch))}\n')
     try:
         result = desktop(cold_root(boot), args.output.resolve(), password,
-                         check_vino=args.check_vino, check_camera_icon=args.check_camera_icon)
+                         check_vino=args.check_vino, check_camera_icon=args.check_camera_icon,
+                         check_no_videod=args.release == '6.5.30f')
         poweroff(boot)
     finally:
         boot.close()
@@ -284,6 +323,7 @@ def run(args, work):
             guest = cold_root(absent)
             saver.login_catalog(guest, saver.desktop.greeter, saver.desktop.login)
             result['camera_icon_disconnected'] = camera_icon(guest, connected=False)
+            result['video_service_disconnected'] = inactive_video_service(guest, donor_has_videod=True)
             absent.ci('screenshot', str(args.output.resolve() / 'camera-absent.png'))
             poweroff(absent)
         finally:
