@@ -37,7 +37,7 @@ their desktop preferences. [Fresh-install results](results/2026-11-27-xiriprep-d
    SGI Media Recorder, saves an AIFF in the user's home and replays the
    measured tone through SGI `sfplay`. The 6.5.30f microphone action uses
    the recorder's audio-only menu. Native IndyCam capture now delivers moving frames to the desktop user.
-   The 6.5.22f Indy still needs the SGI Video Library service for `videoin`.
+   The 6.5.22f desktop displays the [SGI camera icon](results/2026-12-02-indy-camera-desktop.md) when the digital camera is attached. SGI capture clients also need the Video Library service.
    Its 6.5.30f O2 counterpart uses a different video interface.
    [Indy capture review](results/2026-11-29-xiribsd-vino-review.md) Media Recorder's adjustable
    screen selector also needs real overlay drawing on Newport/Xorg.

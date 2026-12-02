@@ -173,6 +173,15 @@ the installer reports that and continues preparing the desktop. Recording
 requires the capture-capable Indy kernel, module and IRIS
 binary. [Record and play a sample](results/2026-11-27-indy-microphone.md)
 
+For the original-media **6.5.22f Indy** profile, the camera supplement
+imports the SGI video server (`/usr/etc/videod`), its VINO defaults and n32
+board library, and `genDeviceIcons`, `vlinfo` and `vidtomem` from
+`/usr/sbin`. All six files come from the owner's disk and retain their
+IRIX paths under `/emul/irix`. Running the updated `xiriprep` a second time
+checks existing copies and preserves conflicting local files. The 6.5.30f
+O2 donor uses its own video hardware and skips this supplement.
+[File list, modes and SHA256 checksums](../packaging/xiriprep/plans/6.5.22f.video)
+
 The optional browser, freeware and additional audio applications have
 separate installation procedures.
 [Desktop software](IRIX-SOFTWARE.md)

@@ -122,7 +122,7 @@ def run(args):
             if desktop.sha256(args.donor) != record['donor_sha256']:
                 raise ValueError('Wrong donor for this release')
             pkg = desktop.ROOT / 'packaging/xiriprep'
-            files.update({'donor.chd': args.donor.resolve(), 'install-audio.sh': pkg/'install-audio.sh',
+            files.update({'donor.chd': args.donor.resolve(), 'install-audio.sh': pkg/'install-supplement.sh',
                           'release.audio': pkg/'plans'/(record['release']+'.audio'),
                           'xiri_devices': desktop.ROOT/'runtime/rc.d/xiri_devices'})
         subprocess.run(['genisoimage', '-quiet', '-R', '-o', cd, '-graft-points',

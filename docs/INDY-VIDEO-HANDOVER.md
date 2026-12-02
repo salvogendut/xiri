@@ -2,9 +2,9 @@
 
 The November 29 review records the native Indy capture fix and the first SGI client failure. Continue the VINO work with the 6.5.22f Indy donor. The 6.5.30f donor is an O2. [Findings and frame measurements](results/2026-11-29-xiribsd-vino-review.md)
 
-**Assignment.** Get the SGI **Video In** application (`videoin`) working for an ordinary 4Dwm user on an emulated Indy. Start with IRIS's moving test pattern. Success means the user can open Video In from **Icon Catalog → MediaTools**, see a changing preview, and save frames with the expected colours and dimensions on both IRIX donor releases. Test a host camera after the pattern passes.
+**Assignment.** Get the SGI **Video In** application (`videoin`) working for an ordinary 4Dwm user on an emulated Indy. Start with IRIS's moving test pattern. Success means the user can open Video In from **Icon Catalog → MediaTools**, see a changing preview, and save frames with the expected colours and dimensions on the 6.5.22f Indy donor. The separate 6.5.30f O2 donor uses different video hardware. Test a host camera after the pattern passes.
 
-**First deliverable.** Capture two frames on an original IRIX 6.5.22f Indy, save a PNG of the Video In window, and record whether the preview keeps updating. The November 28 installer and microphone work is complete. The project has yet to qualify video capture on XiriBSD.
+**First deliverable.** Capture two frames on an original IRIX 6.5.22f Indy, save a PNG of the Video In window, and record whether the preview keeps updating. The November 28 installer and microphone work is complete. The November 29 retest also qualified native capture on XiriBSD.
 
 ## Starting point as of November 28, 2026
 
@@ -55,7 +55,7 @@ Install `.work/images/xiribsd-11.99.11-01-2026-11-28.iso` on two blank Indy disk
 
 Trace how SGI's VL client discovers the video service, enumerates VINO and requests frames. Compare with original IRIX. If SGI still capture works and the preview fails, investigate the display path separately. The existing Media Recorder microphone workaround applies only to audio. [Media Recorder overlay findings](results/2026-11-28-indy-recorder-overlays.md)
 
-On each release, log in as `xiritest`, open Video In from MediaTools, observe motion inside its window, save and reopen two frames, then close and relaunch the application. Keep a PNG, the frame measurements, the emulator/kernel/module revisions and the outcome for each release. If the original Video In exposes saving through a companion tool, record the actual UI workflow and use the same one on Xiri. Try the host camera once the synthetic input passes, and report that result separately.
+On the 6.5.22f Indy, log in as `xiritest`, open Video In from MediaTools, observe motion inside its window, save and reopen two frames, then close and relaunch the application. Keep a PNG, the frame measurements, the emulator/kernel/module revisions and the outcome for this donor. If the original Video In exposes saving through a companion tool, record the actual UI workflow and use the same one on Xiri. Try the host camera once the synthetic input passes, and report that result separately.
 
 ## Working conventions
 

@@ -98,9 +98,14 @@ case $profile in
         # A previously prepared desktop can be presented with a different
         # donor of the same release. Match its installed profile first.
         if [ "$(sha256 -q /emul/irix/usr/bin/X11/toolchest)" = "$toolchest_hash" ]; then
-            /bin/sh /usr/local/libexec/xiri/install-audio.sh "$source_image" \
+            /bin/sh /usr/local/libexec/xiri/install-supplement.sh "$source_image" \
                 "/usr/local/share/xiri/plans/$release.audio" ||
                 printf '%s\n' 'xiriprep: optional audio clients incomplete; continuing desktop setup' >&2
+            if [ "$profile" = 6.5.22f.plan ]; then
+                /bin/sh /usr/local/libexec/xiri/install-supplement.sh "$source_image" \
+                    "/usr/local/share/xiri/plans/$release.video" ||
+                    printf '%s\n' 'xiriprep: optional Indy video files incomplete; continuing desktop setup' >&2
+            fi
         fi ;;
 esac
 if [ "$create" = yes ]; then

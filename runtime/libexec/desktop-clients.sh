@@ -73,6 +73,22 @@ if audiocfg list >"$job/audio-inventory" 2>"$job/device-icons.err"; then
         ln -s "$marker" "$mic"
     fi
 fi
+# Use the Indy's specific camera rule. The donor also has a catch-all
+# for video boards that would add a camera to an Indy with an empty jack.
+genicons=/emul/irix/usr/sbin/genDeviceIcons
+if test -x "$genicons" && test -f /emul/irix/usr/lib32/dmedia/video/vino.so; then
+    rules=/emul/irix/var/X11/xdm/DefaultDeviceList
+    if awk '$1 == 12 && $2 == 3 && $3 == "0x10" && $4 == "camera" {print; found=1}
+            END {exit !found}' "$rules" >"$job/camera-rule" &&
+        "$genicons" "$job/camera-rule" >"$job/camera-icons" 2>"$job/camera-icons.err"; then
+        if test -s "$job/camera-icons" || test -f "$hosticons/XiriCameraDB"; then
+            /emul/irix/usr/sbin/bgicons -icondir "$hosticons/Icons" \
+                -icondb "$hosticons/XiriCameraDB" <"$job/camera-icons" \
+                >>"$job/bgicons.out" 2>>"$job/camera-icons.err" ||
+                echo 'Could not update the IndyCam desktop icon.' >&2
+        fi
+    fi
+fi
 # Keep each vendor logout entry and place the workstation action alongside it.
 sed '/f\.exec.*\/usr\/bin\/X11\/endsession/ {
     s|/usr/bin/X11/endsession|/usr/local/bin/xiri-logout|
