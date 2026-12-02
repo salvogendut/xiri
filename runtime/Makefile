@@ -35,12 +35,14 @@ $(BUILDDIR)/cdromd: libexec/cdromd.c
 	$(CC) $(CFLAGS) $(WARN) libexec/cdromd.c -o $@ -lutil
 $(BUILDDIR)/recorder-audio.so: libexec/recorder-audio.c
 $(BUILDDIR)/videod-local.so: libexec/videod-local.c
-$(BUILDDIR)/videod-peer.so: libexec/videod-peer.c
+$(BUILDDIR)/videod-peer.so: libexec/videod-peer.c libexec/videod-capture.c libexec/videod-capture.h
 $(BUILDDIR)/recorder-audio.so $(BUILDDIR)/videod-local.so $(BUILDDIR)/videod-peer.so: libexec/irix-n32.ld
 	mkdir -p $(BUILDDIR)
-	name=$$(basename "$@" .so); $(CC) $(CFLAGS) $(WARN) -EB -mabi=n32 -march=mips3 -mabicalls -G0 -fPIC \
+	name=$$(basename "$@" .so); extra=; \
+	    if [ "$$name" = videod-peer ]; then extra=libexec/videod-capture.c; fi; \
+	    $(CC) $(CFLAGS) $(WARN) -EB -mabi=n32 -march=mips3 -mabicalls -G0 -fPIC \
 	    -ffreestanding -fno-stack-protector -shared -nostdlib -Wl,-m,elf32btsmip,--oformat,elf32-ntradbigmips \
-	    -Wl,--build-id=none,-T,libexec/irix-n32.ld,-soname,$$name.so libexec/$$name.c -o $@
+	    -Wl,--build-id=none,-T,libexec/irix-n32.ld,-soname,$$name.so libexec/$$name.c $$extra -o $@
 install: all
 	BUILDDIR=$(BUILDDIR) sh ./install.sh
 clean:

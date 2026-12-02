@@ -1,6 +1,7 @@
 /* Private extension for the IRIX 6.5.22f Indy video server. The native
  * supervisor supplies fd 9. Request identity comes from the kernel's
  * LOCAL_PEEREID for the client socket, including buffered VL requests. */
+#include "videod-capture.h"
 typedef unsigned int word;
 struct client {
     word index, resource_base;
@@ -13,7 +14,14 @@ extern int ProcRegister(struct client *);
 extern int _accept(int, void *, int *);
 extern int _ioctl(int, unsigned long, void *);
 extern int fcntl(int, int, ...);
-extern int close(int);
+extern int _close(int);
+
+int
+close(int fd)
+{
+    capture_closed(fd);
+    return _close(fd);
+}
 
 enum { SERVICE = 9, FOR_PEER = 0x78640001, CHECK_ID = 0x78640002 };
 static handler saved[256];
@@ -78,6 +86,15 @@ int
 ioctl(int fd, unsigned long op, void *arg)
 {
     switch (op) {
+    case 0x76690002:
+        return capture_start(fd, peer, arg, peer_op);
+    case 0x7669000a:
+        return capture_events(fd, arg);
+    case 0x76690003:
+        return capture_wait(fd);
+    case 0x76690004:
+        return capture_stop(fd, peer);
+
     case 0x64660001: case 0x64660002: /* create/attach pool */
     case 0x64660201: case 0x64660202: /* create/attach FIFO */
     case 0x64660302: case 0x64660303: /* register/remove poll */

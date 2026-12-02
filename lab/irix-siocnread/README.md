@@ -79,12 +79,14 @@ before pointer validation. Regular files/directories return `ENOTTY` (25);
 FIFO and `/dev/null` return `EINVAL` (22). Unaligned output works. A page-crossing
 copy writes the accessible prefix and then returns `EFAULT` (14).
 
-The adapter accepts only `0x4004730a`. Other commands retain `ENOSYS` (89),
+The pinned kernels from this experiment accept only `0x4004730a`. Other commands there retain `ENOSYS` (89),
 including the tested alternate `0x4004667f` encoding that IRIX accepts, unknown
 commands with invalid descriptors, and TCGETA. The comparator explicitly checks
 these bounded policy differences; it does not mask fields or count them as exact
 IRIX matches. AF_UNIX, datagrams, listening sockets, resets, urgent data, local
 shutdown, concurrent changes and large queues remain outside qualification.
+
+The current module also supports `0x4004667f` on local stream sockets used by the SGI video client. The `socket-bytes` mode of the [camera ABI probe](../sgi-video/camera-abi.c) checks its queued-byte count before and after a partial read.
 
 Build the two kernels sequentially:
 

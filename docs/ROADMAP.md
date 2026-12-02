@@ -41,8 +41,9 @@ their desktop preferences. [Fresh-install results](results/2026-11-27-xiriprep-d
    attached, and the original Video Panel controls its gain. Both SGI ABIs can
    now map a frame captured from native VINO in a digital-media pool. Each local
    account can attach to its own pool and queue through the boot-time SGI
-   server. The remaining vendor capture work starts at the VINO event mask
-   and transfer-start ioctls, followed by delivery of frame notifications. The 6.5.30f O2 donor uses a different interface.
+   server. SGI `vidtomem` has written two 640×480 images. The next desktop checks
+   are a moving Video In preview and a saved movie in Media Recorder.
+   [Still-capture results](results/2026-12-02-indy-sgi-stills.md) The 6.5.30f O2 donor uses a different interface.
    [Camera icon and panel](results/2026-12-02-indy-camera-desktop.md) ·
    [Original IRIX frame-buffer trace](results/2026-12-02-indy-video-frame-pools.md)
    [Indy capture review](results/2026-11-29-xiribsd-vino-review.md) Media Recorder's adjustable

@@ -158,7 +158,9 @@ def camera_controls(guest):
 def video_panel(guest, output):
     """Query the local SGI server and open the control panel as the desktop user."""
     guest.command('vpid=$(cat /var/run/xiri_videod.pid) && /etc/rc.d/xiri_videod status && '
-                  'test "$(ps -p "$vpid" -o user= | tr -d " ")" = nobody && '
+                  'owner=$(stat -f %Su /tmp/.vs-unix/vs0) && '
+                  'case "$owner" in nobody|_xirivideo) true;; *) false;; esac && '
+                  'test "$(ps -p "$vpid" -o user= | tr -d " ")" = "$owner" && '
                   'test -S /tmp/.vs-unix/vs0 && '
                   'netstat -an -f local | grep -q "/tmp/.vs-unix/vs0" && '
                   'netstat -an -f inet >/tmp/xiri-videod.inet && '
@@ -177,7 +179,8 @@ def video_panel(guest, output):
     window = guest.read_text('win=$(' + select + '); xprop -id "$win" WM_NAME WM_CLASS').strip()
     guest.lab.ci('screenshot', str(output / 'video-panel.png'))
     guest.command('xkill -id $(' + select + ') && xdpyinfo >/dev/null')
-    return dict(device='vino 0', uid='nobody', socket='/tmp/.vs-unix/vs0',
+    return dict(device='vino 0', uid=guest.read_text('stat -f %Su /tmp/.vs-unix/vs0').strip(),
+                socket='/tmp/.vs-unix/vs0',
                 panel=window, screenshot_sha256=sha256(output / 'video-panel.png'))
 
 

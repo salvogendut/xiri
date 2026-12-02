@@ -69,6 +69,10 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
+The Indy still-capture cycle rechecked upstream `00124b267a99`. The tested
+IRIS build `b5fff198` already contains it. The original SGI still client
+ran on the R4400 with NetBSD topic `4dd1feef31c`. [IRIS integration PR](https://github.com/salvogendut/iris/pull/3) · [Capture results](results/2026-12-02-indy-sgi-stills.md)
+
 The December 2 frame-pool tests rechecked IRIS upstream at `00124b267a99`,
 already included in the tested fork build `b5fff198`. That emulator ran
 the original IRIX preview and the XiriBSD camera probes. [Frame-pool tests](results/2026-12-02-indy-video-frame-pools.md)

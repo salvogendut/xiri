@@ -97,12 +97,112 @@ connections(int fd)
     return trap3(CLOSE, fd, 0, 0) != 0 ? 18 : 0;
 }
 
+/* libdmedia asks for nanoseconds since boot and an optional paired
+ * 32-bit timeval. Check the footprint as well as an advancing clock. */
+static int
+media_time(void)
+{
+    struct { unsigned long long ust; u32 guard[2]; } first = { 0, { 11, 12 } };
+    struct { u32 sec, usec, guard; } wall = { 0, 0, 13 };
+    unsigned long long next;
+    if (trap3(1040, 130, (long)&first.ust, (long)&wall) ||
+        first.ust == 0 || !wall.sec || wall.usec >= 1000000 ||
+        first.guard[0] != 11 || first.guard[1] != 12 || wall.guard != 13)
+        return 87;
+    if (trap3(1087, 0, 0, 25) < 0 ||
+        trap3(1040, 130, (long)&next, 0) || next <= first.ust ||
+        trap3(1040, 130, 0, 0) != -14)
+        return 88;
+    return 0;
+}
+
+/* libvl queries bytes waiting on its local stream after a board event. */
+static int
+socket_bytes(void)
+{
+    struct reply { u32 value, second, error; } result;
+    extern void probe_call(u32, const u32 *, struct reply *);
+    int pair[2], available = -1;
+    const u32 args[8] = { 1, 2, 0, (u32)pair };
+    char byte;
+    probe_call(1155, args, &result);
+    if (result.error || trap3(1004, pair[0], (long)"VL", 2) != 2 ||
+        device_ioctl(pair[1], 0x4004667f, &available) || available != 2 ||
+        trap3(1003, pair[1], (long)&byte, 1) != 1 || byte != 'V' ||
+        device_ioctl(pair[1], 0x4004667f, &available) || available != 1)
+        return 101;
+    trap3(CLOSE, pair[0], 0, 0);
+    return trap3(CLOSE, pair[1], 0, 0) ? 102 : 0;
+}
+
+static int
+idle_events(int fd)
+{
+    const u32 masks[] = { 0x40, 0x140, 0x80000000U, 0xffffffffU };
+    u32 e[3] = { 7, 8, 9 };
+    if (device_ioctl(fd, 0x7669000a, e) || e[1] || e[2] != 9)
+        return 89;
+    u32 original = e[0];
+    for (unsigned i = 0; i < sizeof(masks) / sizeof(*masks); i++) {
+        e[0] = masks[i];
+        e[1] = 17;
+        if (device_ioctl(fd, 0x76690009, e) || e[0] != masks[i] || e[1] != 17)
+            return 90;
+        e[0] = 0;
+        if (device_ioctl(fd, 0x7669000a, e) || e[0] != masks[i] || e[1] || e[2] != 9)
+            return 91;
+    }
+    trap3(CLOSE, fd, 0, 0);
+    fd = trap3(OPEN, (long)"/dev/vino", 0, 0);
+    if (fd < 0 || device_ioctl(fd, 0x7669000a, e) || e[0] != 0xffffffffU || e[1])
+        return 92;
+    e[0] = original;
+    if (device_ioctl(fd, 0x76690009, e))
+        return 93;
+    return trap3(CLOSE, fd, 0, 0) ? 94 : 0;
+}
+
+/* Xiri's adapter arms this route before starting the native camera.
+ * The board fd should wake only after the video device captures a frame. */
+static int
+capture_event(int ctl)
+{
+    struct { int fd; short events, revents; } ready = { ctl, 1, 0 };
+    u32 e[2] = { 0, 0 }, original, mask = 0x140;
+    unsigned char pixels[4096];
+    int drain = 0, video;
+    if (device_ioctl(ctl, 0x7669000a, e))
+        return 95;
+    original = e[0];
+    if (!connect_camera(ctl, 2, 0, 0) || device_ioctl(ctl, 0x76690009, &mask) ||
+        device_ioctl(ctl, 0x78760001, &drain) || trap3(1087, (long)&ready, 1, 0))
+        return 96;
+    video = trap3(OPEN, (long)"/dev/video0", 0, 0);
+    if (video < 0)
+        return 97;
+    for (unsigned bytes = 0; bytes < 640 * 480 * 2; bytes += sizeof(pixels))
+        if (trap3(1003, video, (long)pixels, sizeof(pixels)) != sizeof(pixels))
+            return 97;
+    if (trap3(1087, (long)&ready, 1, 2000) != 1 || ready.revents != 1 ||
+        device_ioctl(ctl, 0x7669000a, e) || e[0] != mask || e[1] != 0x40)
+        return 98;
+    drain = -1;
+    if (device_ioctl(ctl, 0x78760001, &drain) || device_ioctl(ctl, 0x76690009, &original))
+        return 99;
+    trap3(CLOSE, video, 0, 0);
+    return trap3(CLOSE, ctl, 0, 0) ? 100 : 0;
+}
+
 int
 run(int argc, char **argv)
 {
     int error = vectors();
     if (error)
         return error;
+    if (argc == 2 && equal(argv[1], "socket-bytes"))
+        return socket_bytes();
+    if (argc == 2 && equal(argv[1], "ust"))
+        return media_time();
     if (argc == 3 && equal(argv[1], "peer-server"))
         return test_dm_peer(argv[2], 0, 0);
     if (argc == 4 && (equal(argv[1], "peer-own") || equal(argv[1], "peer-deny")))
@@ -119,12 +219,17 @@ run(int argc, char **argv)
         equal(argv[1], "capture-pool")))
         return test_dm_pool(equal(argv[1], "pool-lifetime"), equal(argv[1], "capture-pool"));
     if (argc != 2 || !(equal(argv[1], "board") || equal(argv[1], "control") ||
-        equal(argv[1], "readonly") || equal(argv[1], "connection")))
+        equal(argv[1], "readonly") || equal(argv[1], "events") ||
+        equal(argv[1], "capture-event") || equal(argv[1], "connection")))
         return 4;
     int fd = trap3(OPEN, (long)"/dev/vino", 0, 0);
     if (fd < 0)
         return 5;
 
+    if (equal(argv[1], "capture-event"))
+        return capture_event(fd);
+    if (equal(argv[1], "events"))
+        return idle_events(fd);
     if (equal(argv[1], "connection"))
         return connections(fd);
 

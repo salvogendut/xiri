@@ -1,6 +1,10 @@
 # Handover — Indy video capture on XiriBSD
 
-On December 2 the emulated 6.5.22f Indy displayed SGI's camera icon, opened the original Video Panel from Icon Catalog and applied its digital gain control to VINO. Original IRIX produced two different SGI RGB frames through `vidtomem`. On XiriBSD, both SGI ABIs now negotiate the camera path and share frames captured from native VINO through `/dev/dms`. Both ABIs also pass a frame through the SGI queue within one user account. Video In reaches transfer startup. Two different logins can now register private buffers through the boot-time service. Both reach the same missing VINO event-mask and transfer-start calls. Wire those calls to native capture and notify the requesting client when its own FIFO contains a frame. The 6.5.30f reference donor came from an O2. [Desktop results](results/2026-12-02-indy-camera-desktop.md) · [Capture commands, observations and next implementation check](results/2026-12-02-indy-video-frame-pools.md)
+SGI `vidtomem` has now written two RGB stills on the 6.5.22f XiriBSD Indy.
+Use the paired-image measurements and desktop retest below when continuing
+with SGI Video In and movie recording. [Still-capture checkpoint](results/2026-12-02-indy-sgi-stills.md)
+
+The emulated 6.5.22f Indy displays SGI’s camera icon, opens Video Panel from Icon Catalog and applies its digital gain control to VINO. Each local account has private media pools and FIFOs. The remaining user-visible work is continuous preview and movie recording. The 6.5.30f reference donor came from an O2. [Desktop results](results/2026-12-02-indy-camera-desktop.md) · [Capture ABI and workers](results/2026-12-02-indy-video-frame-pools.md)
 
 **Assignment.** Get the SGI **Video In** application (`videoin`) working for an ordinary 4Dwm user on an emulated Indy. Start with IRIS's moving test pattern. Success means the user can open Video In from **Icon Catalog → MediaTools**, see a changing preview, and save frames with the expected colours and dimensions on the 6.5.22f Indy donor. The separate 6.5.30f O2 donor uses different video hardware. Test a host camera after the pattern passes.
 
