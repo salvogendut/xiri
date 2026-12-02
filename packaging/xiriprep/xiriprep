@@ -105,6 +105,9 @@ case $profile in
                 /bin/sh /usr/local/libexec/xiri/install-supplement.sh "$source_image" \
                     "/usr/local/share/xiri/plans/$release.video" ||
                     printf '%s\n' 'xiriprep: optional Indy video files incomplete; continuing desktop setup' >&2
+                /bin/sh /usr/local/libexec/xiri/install-supplement.sh "$source_image" \
+                    "/usr/local/share/xiri/plans/$release.recorder" ||
+                    printf '%s\n' 'xiriprep: optional Media Recorder artwork unavailable' >&2
             fi
         fi ;;
 esac

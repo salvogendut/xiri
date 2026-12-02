@@ -206,7 +206,7 @@ test_dm_fifo(unsigned extra)
     enum {
         FIFO_CREATE = 0x64660201, FIFO_ATTACH = 0x64660202,
         ENQUEUE = 0x64660204, DEQUEUE = 0x64660205,
-        GET_USER = 0x64660206, SET_USER = 0x64660207
+        GET_USER = 0x64660206, SET_USER = 0x64660207, NFILLED = 0x64660208
     };
     word params[14] = { 4, FRAME, 4096, 1 };
     word block[16], info[16];
@@ -256,9 +256,15 @@ test_dm_fifo(unsigned extra)
     entry[0] = HEADER;
     entry[4] = block[0];
     entry[words - 1] = 0x123456;
-    if (ready(watcher, 1) != 0 || request(consumer, DEQUEUE, output) != -16 ||
+    if (ready(watcher, 1) != 0 || request(consumer, NFILLED, 0) != 0 ||
+        request(consumer, DEQUEUE, output) != -16 ||
         request(producer, ENQUEUE, entry) || ready(watcher, 1) != 1 ||
-        ready(consumer, 1) != 1 || trap3(IOCTL, pool, RELEASE, block[0]))
+        ready(consumer, 1) != 1 || request(consumer, NFILLED, 0) != 0)
+        return 57;
+    /* A queued record can contain zero, one or several samples. */
+    entry[3] = 2;
+    if (request(producer, ENQUEUE, entry) || request(consumer, NFILLED, 0) != 2 ||
+        trap3(IOCTL, pool, RELEASE, block[0]))
         return 57;
     if (request(consumer, DEQUEUE, output))
         return 58;
@@ -268,7 +274,10 @@ test_dm_fifo(unsigned extra)
         return 62;
     if (info[5] != FRAME)
         return 64;
-    if (ready(watcher, 1) != 0)
+    if (request(consumer, NFILLED, 0) != 2 ||
+        trap3(IOCTL, consumer, RELEASE, received[4]) ||
+        request(consumer, DEQUEUE, output) || received[3] != 2 ||
+        request(producer, NFILLED, 0) != 0 || ready(watcher, 1) != 0)
         return 63;
     data = map_memory(consumer, SELECT_BLOCK, received[4], FRAME);
     if (!data || data[0] != 45 || data[FRAME - 1] != 63)

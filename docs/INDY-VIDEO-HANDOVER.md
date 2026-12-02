@@ -1,6 +1,6 @@
 # Handover — Indy video capture on XiriBSD
 
-SGI Video In now shows live synthetic and physical IndyCam input on the 6.5.22f XiriBSD desktop. Icon Catalog and Video Panel both launched the original application. The next acceptance test is a Media Recorder movie with multiple decoded frames. Compare the 640×240 preview and 320×240 recording requests on the two guests. The O2-derived 6.5.30f donor has its own video interface. [Live preview and movie observations](results/2026-12-02-indy-live-preview.md) · [Still-capture checkpoint](results/2026-12-02-indy-sgi-stills.md)
+SGI Video In now shows live synthetic and physical IndyCam input on the 6.5.22f XiriBSD desktop. Icon Catalog and Video Panel both launched the original application. The next acceptance test is a Media Recorder movie with multiple decoded frames. Trace the recording worker after SGI registers its six-buffer recording queue. Original IRIX reaches a second `vlBeginTransfer` for the 320×240 recording path. The XiriBSD field experiment reported an engine setup error before that call. The O2-derived 6.5.30f donor has its own video interface. [Live preview and movie observations](results/2026-12-02-indy-live-preview.md) · [Still-capture checkpoint](results/2026-12-02-indy-sgi-stills.md)
 
 ## Starting point as of November 28, 2026
 

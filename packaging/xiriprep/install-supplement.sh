@@ -11,6 +11,7 @@ matches() {
 }
 case $plan in
     *.audio) dirs="usr usr/lib32 usr/lib32/dmedia usr/lib32/dmedia/audioconverters usr/sbin" ;;
+    *.recorder) dirs="usr usr/lib usr/lib/dmedia" ;;
     *.video) dirs="usr usr/etc usr/etc/video usr/lib32 usr/lib32/dmedia usr/lib32/dmedia/video usr/sbin" ;;
     *) echo "Unknown donor supplement: $plan" >&2; exit 2 ;;
 esac

@@ -29,6 +29,7 @@ RECIPE = ('scripts/build-xiribsd-iso.py', 'scripts/xiri_lab/native_sources.py',
           'packaging/xiriprep/plans/6.5.22f-ip28.patch', 'packaging/xiriprep/plans/6.5.30f-ip30.patch',
           'packaging/xiriprep/plans/6.5.22m.patch', 'packaging/xiriprep/plans/6.5.22f.audio',
           'packaging/xiriprep/plans/6.5.30f.audio', 'packaging/xiriprep/plans/6.5.22f.video',
+          'packaging/xiriprep/plans/6.5.22f.recorder',
           'scripts/build-native-fam.py', 'scripts/xiri_lab/native_package.py', 'lab/native-fam/source.json', 'runtime/install.sh', 'runtime/Makefile',
           *(str(p.relative_to(ROOT)) for d in ('bin', 'sbin', 'rc.d', 'etc', 'libexec')
             for p in sorted((ROOT / 'runtime' / d).glob('*')) if p.is_file()),

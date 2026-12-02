@@ -220,7 +220,8 @@ run(int argc, char **argv)
         return test_dm_pool(equal(argv[1], "pool-lifetime"), equal(argv[1], "capture-pool"));
     if (argc != 2 || !(equal(argv[1], "board") || equal(argv[1], "control") ||
         equal(argv[1], "readonly") || equal(argv[1], "events") ||
-        equal(argv[1], "capture-event") || equal(argv[1], "connection")))
+        equal(argv[1], "capture-event") || equal(argv[1], "connection") ||
+        equal(argv[1], "source-switch")))
         return 4;
     int fd = trap3(OPEN, (long)"/dev/vino", 0, 0);
     if (fd < 0)
@@ -232,6 +233,11 @@ run(int argc, char **argv)
         return idle_events(fd);
     if (equal(argv[1], "connection"))
         return connections(fd);
+    if (equal(argv[1], "source-switch")) {
+        /* SGI Media Recorder selects the attached IndyCam before recording. */
+        struct control input = { .id = 15, .value = 0, .node = 0 };
+        return device_ioctl(fd, SET, &input) ? 14 : 0;
+    }
 
     struct board_info info;
     unsigned char *p = (unsigned char *)&info;

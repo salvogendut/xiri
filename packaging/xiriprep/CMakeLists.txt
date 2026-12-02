@@ -62,7 +62,7 @@ file(COPY "${libchdr_SOURCE_DIR}/" DESTINATION "${bundle}/libchdr" PATTERN ".git
 file(COPY CMakeLists.txt donor-read.c xiriprep select-desktop.sh install-shared.sh install-supplement.sh DESTINATION "${bundle}/xiri/packaging/xiriprep")
 file(COPY plans DESTINATION "${bundle}/xiri/packaging/xiriprep")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-  plans/6.5.22f.plan plans/6.5.30f.plan plans/6.5.22f.audio plans/6.5.30f.audio plans/6.5.22f.video
+  plans/6.5.22f.plan plans/6.5.30f.plan plans/6.5.22f.audio plans/6.5.30f.audio plans/6.5.22f.video plans/6.5.22f.recorder
   donor-read.c xiriprep select-desktop.sh install-shared.sh install-supplement.sh ../../scripts/setup-xiri-user.sh)
 file(COPY ../../scripts/setup-xiri-user.sh DESTINATION "${bundle}/xiri/scripts")
 foreach(release 6.5.22f 6.5.30f)
