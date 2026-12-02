@@ -11,3 +11,9 @@ On an emulated R4400 Indy with a 6.5.22f donor, logging in at xdm as `xiritest` 
 | XiriBSD with the 6.5.30f O2 donor | Two runs of `xiriprep` and an ordinary 4Dwm login passed. The importer skipped the Indy VINO server and board library. |
 
 The 6.5.22f desktop uses the Indy-specific rule from the donor's `/var/X11/xdm/DefaultDeviceList`. SGI’s `genDeviceIcons` reads the compatibility module's inventory and passes its result to `bgicons`. The latter maintains `XiriCameraDB` in the user's host icon directory. The generated link retains the original device model and the donor's Media Recorder action. [Session script](../../runtime/libexec/desktop-clients.sh) · [Donor file list](../../packaging/xiriprep/plans/6.5.22f.video)
+
+## Video Panel
+
+Double-clicking **Icon Catalog → ControlPanels → videopanel** as `xiritest` opened the SGI panel with IndyCam selected. Its **Signal Controls** changed the gain reported by the native driver. [Panel and desktop screenshot](2026-12-02-xiribsd-video-panel.png) · [Control measurements and SGI ABI checks](2026-12-02-xiribsd-video-panel.md)
+
+The test used IRIS's NTSC pattern. Manual red and blue balance, saturation and analog decoder controls remain unsupported. SGI Media Recorder movie capture and the Video In preview still need the digital-media buffer pool used by the donor. [Original IRIX capture trace](2026-12-02-indy-video-frame-pools.md)

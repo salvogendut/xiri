@@ -36,9 +36,13 @@ their desktop preferences. [Fresh-install results](results/2026-11-27-xiriprep-d
    simultaneous playback. On both releases the desktop microphone opens
    SGI Media Recorder, saves an AIFF in the user's home and replays the
    measured tone through SGI `sfplay`. The 6.5.30f microphone action uses
-   the recorder's audio-only menu. Native IndyCam capture now delivers moving frames to the desktop user.
-   The 6.5.22f desktop displays the [SGI camera icon](results/2026-12-02-indy-camera-desktop.md) when the digital camera is attached. SGI capture clients also need the Video Library service.
-   Its 6.5.30f O2 counterpart uses a different video interface.
+   the recorder's audio-only menu. On the 6.5.22f Indy, native capture delivers
+   moving frames. The desktop displays the SGI camera icon when an IndyCam is
+   attached, and the original Video Panel controls its gain. The next step is
+   delivering frames to SGI clients through shared digital-media buffers and
+   completion notifications. The 6.5.30f O2 donor uses a different interface.
+   [Camera icon and panel](results/2026-12-02-indy-camera-desktop.md) ·
+   [Original IRIX frame-buffer trace](results/2026-12-02-indy-video-frame-pools.md)
    [Indy capture review](results/2026-11-29-xiribsd-vino-review.md) Media Recorder's adjustable
    screen selector also needs real overlay drawing on Newport/Xorg.
    For DAT, try `datman` and `datplayer` with a scratch tape.

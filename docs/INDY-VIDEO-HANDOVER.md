@@ -1,10 +1,10 @@
 # Handover — Indy video capture on XiriBSD
 
-The November 29 review records the native Indy capture fix and the first SGI client failure. Continue the VINO work with the 6.5.22f Indy donor. The 6.5.30f donor is an O2. [Findings and frame measurements](results/2026-11-29-xiribsd-vino-review.md)
+On December 2 the emulated 6.5.22f Indy displayed SGI's camera icon, opened the original Video Panel from Icon Catalog and applied its digital gain control to VINO. Original IRIX produced two different SGI RGB frames through `vidtomem`. The outstanding work is to deliver frames to SGI clients on XiriBSD through `/dev/dms` and VINO completion events. The 6.5.30f reference donor came from an O2. [Desktop results](results/2026-12-02-indy-camera-desktop.md) · [Capture commands, observations and next implementation check](results/2026-12-02-indy-video-frame-pools.md)
 
 **Assignment.** Get the SGI **Video In** application (`videoin`) working for an ordinary 4Dwm user on an emulated Indy. Start with IRIS's moving test pattern. Success means the user can open Video In from **Icon Catalog → MediaTools**, see a changing preview, and save frames with the expected colours and dimensions on the 6.5.22f Indy donor. The separate 6.5.30f O2 donor uses different video hardware. Test a host camera after the pattern passes.
 
-**First deliverable.** Capture two frames on an original IRIX 6.5.22f Indy, save a PNG of the Video In window, and record whether the preview keeps updating. The November 28 installer and microphone work is complete. The November 29 retest also qualified native capture on XiriBSD.
+**Next deliverable.** Use the two-frame `vidtomem` command from the original IRIX comparison on XiriBSD. Verify equal dimensions, stable colour bars and motion in the ramp, then test the Video In preview and save a PNG. [Two-frame reference](results/2026-12-02-indy-video-frame-pools.md)
 
 ## Starting point as of November 28, 2026
 
