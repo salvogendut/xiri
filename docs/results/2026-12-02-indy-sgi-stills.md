@@ -39,6 +39,8 @@ The tested `videod-peer.so` has SHA-256 `202b4264649c92ede509b2a0001158d2ae93b14
 
 ## Desktop preview
 
+The subsequent desktop build qualified live preview. [Video In results](2026-12-02-indy-live-preview.md)
+
 An experimental continuous transfer opened SGI Video In's 640×476 window. Two screenshots of its interior showed zero changed pixels. A later attempt lost the X connection before the service queued a frame. Original IRIX showed a moving ramp in the same window. The adapter accepts finite 640×480 ABGR requests. Continuous preview and Media Recorder movie capture remain open. Next, trace the first continuous queue registration and the X visual selected by Video In on both systems. [Original IRIX desktop comparison](2026-12-02-indy-video-frame-pools.md)
 
 On the final cold boot the still client again saved both frames and exited zero. Video In reported `videoin(begin transfer): VL: Bad Ioctl` and exited 1. The SGI video service still answered `vlinfo` and Icon Catalog remained open.

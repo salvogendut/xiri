@@ -66,3 +66,18 @@ TYPE XiriCDROMOther
     ICON {
         include("/emul/irix/usr/lib/filetype/devices/iconlib/cdrom.loaded.fti");
     }
+
+# Video Panel and the catalogue use the same release-aware launcher.
+TYPE XiriVideoInExecutable
+    MATCH tag == 0x00010403;
+    LEGEND Video Input Window
+    SUPERTYPE GenericWindowedExecutable
+    CMD OPEN /usr/local/bin/videoin
+    CMD ALTOPEN launch -c /usr/local/bin/videoin
+    ICON {
+        if (opened) {
+            include("/emul/irix/usr/lib/filetype/system/iconlib/video.in.open.fti");
+        } else {
+            include("/emul/irix/usr/lib/filetype/system/iconlib/video.in.closed.fti");
+        }
+    }

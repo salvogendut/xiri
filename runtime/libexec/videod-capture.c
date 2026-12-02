@@ -22,7 +22,7 @@ enum {
 };
 struct transfer {
     int control, client, camera, pool, fifo;
-    word limit, delivered;
+    word limit, delivered, height;
     int watching, completion[2];
     unsigned char *pixels;
 };
@@ -92,13 +92,14 @@ capture_start(int control, int client, const word *args, peer_request attach)
         return -1;
     if (!(board[0] & FRAME_READY))
         return fail(122);
-    /* Qualify full-size digital ABGR stills. Video In uses a distinct
-     * continuous 640x476 request and its display path is still under test. */
-    if (args[0] != 0 || args[1] != 0 || args[9] == 0 ||
-        args[10] != WIDTH * HEIGHT * 4 || args[16] != WIDTH - 1 ||
-        args[17] != WIDTH * 4 || args[22] != 0x200)
-        return fail(122); /* IRIX EOPNOTSUPP */
+    /* Digital NTSC stills use all 480 lines. Video In requests the
+     * active field pair, 476 lines with the same width and packing. */
     t.limit = args[9];
+    t.height = t.limit ? HEIGHT : 476;
+    if (args[0] != 0 || args[1] != 0 ||
+        args[10] != WIDTH * t.height * 4 || args[16] != WIDTH - 1 ||
+        args[17] != WIDTH * 4 || args[22] != 0x200)
+        return fail(122);
     params[6] = args[24];
     queue[0] = args[23];
     t.pool = private_open("/dev/dms", 2);
@@ -168,7 +169,7 @@ static int
 publish(struct transfer *t)
 {
     word block[16] = { 0 }, select_block[2], record[(128+264)/4] = { 0 };
-    unsigned length = HEIGHT * WIDTH * 4;
+    unsigned length = t->height * WIDTH * 4;
     struct timeval32 tv;
     unsigned long long ust;
     int count = _read(t->camera, t->pixels, NATIVE_BYTES);
@@ -186,7 +187,8 @@ publish(struct transfer *t)
     if (_ioctl(t->pool, MAP_BLOCK, select_block) == 0) {
         void *map = _mmap(0, length, 3, 1, t->pool, 0);
         if (map != (void *)-1) {
-            convert(t->pixels, map, WIDTH * HEIGHT);
+            convert(t->pixels + (HEIGHT - t->height) * WIDTH * 2,
+                map, WIDTH * t->height);
             result = _munmap(map, length);
         }
     }
@@ -200,7 +202,7 @@ publish(struct transfer *t)
         record[4] = block[0];
         record[6] = record[38] = (word)(ust >> 32);
         record[7] = record[39] = (word)ust;
-        record[9] = seq == t->limit ? 0x8001 : 1;
+        record[9] = t->limit && seq == t->limit ? 0x8001 : 1;
         record[10] = 128;
         record[32] = 0x00100002;
         record[33] = (word)tv.sec;
@@ -238,7 +240,7 @@ capture_events(int fd, word *events)
             return fail(5);
         if (fifo.revents & 1)
             return 0;
-        if (active.delivered == active.limit) {
+        if (active.limit && active.delivered == active.limit) {
             stop_camera(&active);
             return 0;
         }
@@ -266,6 +268,10 @@ capture_wait(int control)
     char byte;
     if (active.control != control)
         return fail(22);
+    /* The original server calls this synchronously for a continuous path.
+     * Returning permits its own event loop to deliver the first frame. */
+    if (!active.limit)
+        return 0;
     int fd = fcntl(active.completion[0], 0, 0); /* F_DUPFD */
     if (fd < 0)
         return -1;

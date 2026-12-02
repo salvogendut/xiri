@@ -1,14 +1,6 @@
 # Handover — Indy video capture on XiriBSD
 
-SGI `vidtomem` has now written two RGB stills on the 6.5.22f XiriBSD Indy.
-Use the paired-image measurements and desktop retest below when continuing
-with SGI Video In and movie recording. [Still-capture checkpoint](results/2026-12-02-indy-sgi-stills.md)
-
-The emulated 6.5.22f Indy displays SGI’s camera icon, opens Video Panel from Icon Catalog and applies its digital gain control to VINO. Each local account has private media pools and FIFOs. The remaining user-visible work is continuous preview and movie recording. The 6.5.30f reference donor came from an O2. [Desktop results](results/2026-12-02-indy-camera-desktop.md) · [Capture ABI and workers](results/2026-12-02-indy-video-frame-pools.md)
-
-**Assignment.** Get the SGI **Video In** application (`videoin`) working for an ordinary 4Dwm user on an emulated Indy. Start with IRIS's moving test pattern. Success means the user can open Video In from **Icon Catalog → MediaTools**, see a changing preview, and save frames with the expected colours and dimensions on the 6.5.22f Indy donor. The separate 6.5.30f O2 donor uses different video hardware. Test a host camera after the pattern passes.
-
-**Next deliverable.** Use the two-frame `vidtomem` command from the original IRIX comparison on XiriBSD. Verify equal dimensions, stable colour bars and motion in the ramp, then test the Video In preview and save a PNG. [Two-frame reference](results/2026-12-02-indy-video-frame-pools.md)
+SGI Video In now shows live synthetic and physical IndyCam input on the 6.5.22f XiriBSD desktop. Icon Catalog and Video Panel both launched the original application. The next acceptance test is a Media Recorder movie with multiple decoded frames. Compare the 640×240 preview and 320×240 recording requests on the two guests. The O2-derived 6.5.30f donor has its own video interface. [Live preview and movie observations](results/2026-12-02-indy-live-preview.md) · [Still-capture checkpoint](results/2026-12-02-indy-sgi-stills.md)
 
 ## Starting point as of November 28, 2026
 

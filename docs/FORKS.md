@@ -69,6 +69,8 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
+The live-preview cycle rechecked upstream `00124b267a99`. IRIS `b5fff198` already contains it and ran the original and XiriBSD guests, including the C922 check. [Live preview results](results/2026-12-02-indy-live-preview.md)
+
 The Indy still-capture cycle rechecked upstream `00124b267a99`. The tested
 IRIS build `b5fff198` already contains it. The original SGI still client
 ran on the R4400 with NetBSD topic `4dd1feef31c`. [IRIS integration PR](https://github.com/salvogendut/iris/pull/3) · [Capture results](results/2026-12-02-indy-sgi-stills.md)
