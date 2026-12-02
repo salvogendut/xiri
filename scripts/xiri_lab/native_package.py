@@ -105,6 +105,12 @@ def prerequisites(sysroot, payload, programs, resources):
         if p.read_bytes()[:4] != b'\x7fELF':
             continue
         elf = parse(p)
+        if name in ('/usr/local/libexec/xiri/recorder-audio.so',
+                    '/usr/local/libexec/xiri/videod-local.so'):
+            if (elf['abi'] != 'n32' or elf['type'] != 3 or
+                    elf['interpreter'] or elf['needed']):
+                raise ValueError('Expected a freestanding IRIX n32 library: '+name)
+            continue
         if elf['abi'] != 'o32':
             raise ValueError('Expected native o32 userland: '+name)
         for interpreter in elf['interpreter']:
@@ -240,6 +246,7 @@ def build(profile_path, inputs_path, compiler, sets, output):
                               'xiri_famd':'xiri_famd=YES\n#xiri_famd_logfile="/var/log/xiri-fam.log"\n',
                               'xiri_sessions':'xiri_sessions=YES\n',
                               'xiri_cdrom':'xiri_cdrom=YES\n',
+                              'xiri_videod':'xiri_videod=YES\n',
                               'xdm':'xdm=YES\nxdm_flags="-server /etc/xiri/xdm/Xservers -resources /etc/xiri/xdm/Xresources"\n'}.items():
                 (examples/'rc.conf.d'/name).write_text(text);(examples/'rc.conf.d'/name).chmod(0o444)
             (examples/'modules.conf').write_text('compat_irix_o32\n');(examples/'modules.conf').chmod(0o444)

@@ -63,11 +63,23 @@ xiri_cdrom_device()
         ln -s "/..$raw" "$aliases/$name"
     fi
 }
+xiri_video_device()
+{
+    local dev=/emul/irix/dev node=/emul/irix/dev/vino
+    [ -x /emul/irix/usr/etc/videod ] && [ -c /dev/video0 ] || return 0
+    sysctl -n kern.drivers | grep -q ' vinoctl]' || return 0
+    [ -d "$dev" ] && [ ! -L "$dev" ] && [ ! -L "$node" ] || return 1
+    [ ! -e "$node" ] || [ -c "$node" ] || return 1
+    # Match the administrator's video(4) access policy on the same board.
+    mknod -r -u "$(stat -f %u /dev/video0)" -g "$(stat -f %g /dev/video0)" \
+        -m "$(stat -f %Lp /dev/video0)" "$node" c vinoctl 0
+}
 xiri_devices_start()
 {
     /usr/local/sbin/xiri-sync-users || return 1
     xiri_semaphore_device || return 1
     xiri_audio_devices || return 1
+    xiri_video_device || warn "Could not prepare the IRIX VINO control device"
     xiri_cdrom_device || warn "Could not prepare the IRIX CD-ROM device alias"
     # Run before login/PTY allocation. A service restart must not remount PTYs.
     test ! -f /var/run/xiri-pty-ready || return 0

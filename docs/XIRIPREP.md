@@ -182,6 +182,12 @@ checks existing copies and preserves conflicting local files. The 6.5.30f
 O2 donor uses its own video hardware and skips this supplement.
 [File list, modes and SHA256 checksums](../packaging/xiriprep/plans/6.5.22f.video)
 
+After rebooting with an IndyCam attached, the desktop's `camera` icon uses
+SGI's original device artwork. Run `/emul/irix/usr/sbin/vlinfo` as the desktop
+user to check the video server connection. On the reference Indy it reports
+one `vino` device with the `EXT_camera` extension and five nodes.
+[Service configuration](../runtime/README.md#build-and-install) · [Guest results](results/2026-12-02-indy-camera-desktop.md)
+
 The optional browser, freeware and additional audio applications have
 separate installation procedures.
 [Desktop software](IRIX-SOFTWARE.md)

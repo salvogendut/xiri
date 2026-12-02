@@ -15,7 +15,7 @@ class RuntimeInstallTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.build = self.root/'build'
         self.build.mkdir()
-        for name in ['session-guard', 'x11-check', 'shell-handoff', 'save-session', 'stop-sessions', 'drop-bridge', 'desktop-sound', 'cdromd', 'recorder-audio.so']:
+        for name in ['session-guard', 'x11-check', 'shell-handoff', 'save-session', 'stop-sessions', 'drop-bridge', 'desktop-sound', 'cdromd', 'recorder-audio.so', 'videod-local.so']:
             (self.build/name).write_bytes(b'fixture executable\n')
         self.stage = self.root/'stage'
 
@@ -54,6 +54,8 @@ class RuntimeInstallTests(unittest.TestCase):
         self.assertEqual((self.stage/'etc/rc.conf.d/xiri_famd').read_text(), 'xiri_famd=YES\n')
         rpc = self.stage/'etc/rc.conf.d/rpcbind'
         self.assertIn('rpcbind_flags="-h 127.0.0.1"', rpc.read_text())
+        self.assertTrue(os.access(self.stage/'etc/rc.d/xiri_videod', os.X_OK))
+        self.assertEqual((self.stage/'etc/rc.conf.d/xiri_videod').read_text(), 'xiri_videod=YES\n')
         cdrom = self.stage/'etc/rc.conf.d/xiri_cdrom'
         self.assertEqual(cdrom.read_text(), 'xiri_cdrom=YES\n')
         self.assertTrue(os.access(self.stage/'etc/rc.d/xiri_cdrom', os.X_OK))
@@ -63,7 +65,7 @@ class RuntimeInstallTests(unittest.TestCase):
         self.assertEqual((self.stage/'usr/local/share/xiri/microphone').read_text().strip(), 'XiriMicrophone')
         self.assertTrue(os.access(self.stage/'usr/local/libexec/xiri/cd-player.sh', os.X_OK))
         self.assertEqual((self.stage/'etc/rc.conf.d/xiri_sessions').read_text(), 'xiri_sessions=YES\n')
-        files = [rpc, cdrom, self.stage/'etc/rc.conf.d/xiri_famd', self.stage/'etc/rc.conf.d/xiri_sessions', self.stage/'etc/xiri/fam.conf',
+        files = [rpc, cdrom, self.stage/'etc/rc.conf.d/xiri_videod', self.stage/'etc/rc.conf.d/xiri_famd', self.stage/'etc/rc.conf.d/xiri_sessions', self.stage/'etc/xiri/fam.conf',
                  self.stage/'etc/xiri/session.conf', self.stage/'etc/xiri/Xresources']
         for path in files:
             path.write_text('# local policy\n')
