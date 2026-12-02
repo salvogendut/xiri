@@ -65,14 +65,24 @@ xiri_cdrom_device()
 }
 xiri_video_device()
 {
-    local dev=/emul/irix/dev node=/emul/irix/dev/vino
+    local dev=/emul/irix/dev node driver drivers
     [ -x /emul/irix/usr/etc/videod ] && [ -c /dev/video0 ] || return 0
-    sysctl -n kern.drivers | grep -q ' vinoctl]' || return 0
-    [ -d "$dev" ] && [ ! -L "$dev" ] && [ ! -L "$node" ] || return 1
-    [ ! -e "$node" ] || [ -c "$node" ] || return 1
-    # Match the administrator's video(4) access policy on the same board.
-    mknod -r -u "$(stat -f %u /dev/video0)" -g "$(stat -f %g /dev/video0)" \
-        -m "$(stat -f %Lp /dev/video0)" "$node" c vinoctl 0
+    [ -d "$dev" ] && [ ! -L "$dev" ] || return 1
+    drivers=$(sysctl -n kern.drivers) || return 1
+    for driver in vinoctl xiridms; do
+        case "$drivers" in
+            *" $driver]"*) ;;
+            *) continue ;;
+        esac
+        case "$driver" in
+            vinoctl) node=$dev/vino ;;
+            xiridms) node=$dev/dms ;;
+        esac
+        [ ! -L "$node" ] && { [ ! -e "$node" ] || [ -c "$node" ]; } || return 1
+        # Apply the local video(4) access policy to both SGI entry points.
+        mknod -r -u "$(stat -f %u /dev/video0)" -g "$(stat -f %g /dev/video0)" \
+            -m "$(stat -f %Lp /dev/video0)" "$node" c "$driver" 0 || return 1
+    done
 }
 xiri_devices_start()
 {
@@ -83,7 +93,7 @@ xiri_devices_start()
     mkdir -p -m 755 /emul/irix/dev || return 1
     xiri_semaphore_device || return 1
     xiri_audio_devices || return 1
-    xiri_video_device || warn "Could not prepare the IRIX VINO control device"
+    xiri_video_device || warn "Could not prepare the IRIX video devices"
     xiri_cdrom_device || warn "Could not prepare the IRIX CD-ROM device alias"
     # Run before login/PTY allocation. A service restart must not remount PTYs.
     test ! -f /var/run/xiri-pty-ready || return 0

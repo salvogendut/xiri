@@ -7,18 +7,21 @@ src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 mkdir -p "$out"
 for name in o32 n32; do
     case $name in
-        o32) abi=32; ld=elf32btsmip; flags=0x20000101 ;;
-        n32) abi=n32; ld=elf32btsmipn32; flags=0x20000021 ;;
+        o32) abi=32; n32=0; ld=elf32btsmip; flags=0x20000101 ;;
+        n32) abi=n32; n32=1; ld=elf32btsmipn32; flags=0x20000021 ;;
     esac
     "$prefix-as" -EB -mabi="$abi" -mips3 -msoft-float -G0 \
         -o "$out/start-$name.o" "$src/../irix-hdsp/start.S"
-    "$prefix-gcc" -EB -mabi="$abi" -mips3 -msoft-float -mno-abicalls -fno-pic \
-        -G0 -O2 -ffreestanding -fno-builtin -fno-stack-protector \
-        -fno-tree-loop-distribute-patterns -Wall -Wextra -Werror \
-        -c "$src/camera-abi.c" -o "$out/camera-$name.o"
+    for source in camera-abi.c dm-pool.c ../irix-mmap-local/call.S; do
+        object=$(basename "$source")
+        "$prefix-gcc" -EB -mabi="$abi" -mips3 -msoft-float -mno-abicalls -fno-pic \
+            -G0 -O2 -ffreestanding -fno-builtin -fno-stack-protector \
+            -fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -DN32="$n32" -DINDIRECT=0 \
+            -c "$src/$source" -o "$out/$object-$name.o"
+    done
     exe=$out/camera-$name
     "$prefix-ld" -EB -m "$ld" --build-id=none -T "$src/../irix-o32/probe.ld" \
-        -o "$exe" "$out/start-$name.o" "$out/camera-$name.o"
+        -o "$exe" "$out/start-$name.o" "$out/camera-abi.c-$name.o" "$out/dm-pool.c-$name.o" "$out/call.S-$name.o"
     python3 - "$exe" "$flags" <<'PY'
 from pathlib import Path
 import struct

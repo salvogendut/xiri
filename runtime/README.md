@@ -121,7 +121,9 @@ Each open creates a separate pollable queue, including for an ordinary
 desktop user. [Media Recorder and the semaphore check](../docs/results/2026-11-28-indy-mediarecorder.md#desktop-retest)
 
 On the 6.5.22f Indy, `xiri_devices` creates the VINO control node at
-`/emul/irix/dev/vino` with the access mode of `/dev/video0`. After boot
+`/emul/irix/dev/vino` and, with the frame-pool module loaded, the SGI
+shared-buffer device at `/emul/irix/dev/dms`. Both inherit the owner, group
+and access mode of `/dev/video0`. After boot
 clears temporary files, `xiri_videod` starts the donor's server as `nobody`.
 Desktop clients connect through `/tmp/.vs-unix/vs0`. The service loads
 `videod-local.so` for this process to limit it to Unix sockets. Check
