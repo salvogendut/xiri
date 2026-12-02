@@ -77,6 +77,10 @@ xiri_video_device()
 xiri_devices_start()
 {
     /usr/local/sbin/xiri-sync-users || return 1
+    # A fresh donor import contains no device directory. Create it before
+    # the first control node, even when the optional HDSP aliases are skipped.
+    [ -d /emul/irix ] && [ ! -L /emul/irix/dev ] || return 1
+    mkdir -p -m 755 /emul/irix/dev || return 1
     xiri_semaphore_device || return 1
     xiri_audio_devices || return 1
     xiri_video_device || warn "Could not prepare the IRIX VINO control device"
