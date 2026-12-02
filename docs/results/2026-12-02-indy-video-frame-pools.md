@@ -68,8 +68,14 @@ The kernel and module were built from NetBSD commit `8bc56a3dd33`. [NetBSD chang
 
 The tested kernel ELF32 SHA-256 was `cb300237f953d9d80ed519b22e4f9cad400042474f5580c8e4f188c0c5e00513`. The module SHA-256 was `af674d5113b7624bb432fa74b408d880c2cca1c9a1bd687bbda61f214efaf4b7`. These checks used private overlays of the revision 03 reference images.
 
-## Frame handoff still required by the SGI applications
+## SGI queue and desktop retest
 
 Original IRIX creates a server FIFO with 100 entries of 264 bytes for the still client. Video In also creates a four-entry FIFO with 128-byte entries. On original IRIX, requests `0x64660201` and `0202` created and attached a FIFO. Requests `0206` and `0207` got and set 160 bytes of FIFO user data. Enqueue (`0204`) made both the FIFO and a registered watcher readable. Dequeue (`0205`) emptied it and a second dequeue returned IRIX `EBUSY`. The dequeue argument contained two 64-bit user addresses, including in n32.
 
 The VINO transfer setup (`0x76690002`) used 27 words, including pool and FIFO IDs. The two-frame still request used a 2,560-byte stride and 1,228,800 bytes per frame. The continuous Video In request used 640 × 476 × 4 bytes. The next implementation must associate the authenticated client with the service's FIFO, pass frame ownership and metadata, and wake the client after capture. Verify pixel order, close and reopen using two decoded SGI stills, then check the Video In window and a movie saved and reopened by Media Recorder. [Video handover](../INDY-VIDEO-HANDOVER.md)
+
+The follow-up module at NetBSD `c85cb27a3a4` implements both queue sizes. Each SGI record contains a 128-byte header in addition to the requested payload. Original IRIX and XiriBSD therefore copied 256 bytes for a 128-byte payload and 392 bytes for a 264-byte payload. The producer released its frame immediately after enqueue. The consumer dequeued the frame, mapped it through the FIFO descriptor, verified the first and last bytes, and released it. The watcher became readable on enqueue and cleared on dequeue. Both ABIs passed both queue sizes on both operating systems. Repeat with `camera-o32 fifo`, `camera-o32 fifo-large` and their n32 counterparts.
+
+The R4400 ran all sixteen checks as `xiritest`. The unmodified SGI Video In client now passed buffer creation and printed `videoin(begin transfer): VL: Buffer allocation failed`. SGI `vidtomem` printed path ID 4194306, followed by `VL: Bad server passed as parameter`. Both exited 1. The R5000 again logged into the O2-derived 4Dwm desktop. The tested module SHA-256 was `bc40569f865d2247ff60b71968b35ebc6a6be360e7dcb40561972278a3002706`.
+
+The selected service model keeps one boot-time SGI service for local users. A frame pool or FIFO belongs to its creating user. The server needs to identify the local peer for a request before receiving access to that peer’s frames. A bare numeric pool ID is insufficient.

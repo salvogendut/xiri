@@ -10,6 +10,7 @@ struct query { u32 board; void *buffer; u32 length; };
 struct board_info { char name[16]; u32 size, unit, flags, version; };
 struct control { int id, value, node; };
 
+extern int test_dm_fifo(unsigned);
 extern int hold_dm_pool(void);
 extern int check_dm_owner(const char *, int);
 extern int test_dm_pool(int, int);
@@ -101,6 +102,10 @@ run(int argc, char **argv)
     int error = vectors();
     if (error)
         return error;
+    if (argc == 2 && equal(argv[1], "fifo"))
+        return test_dm_fifo(128);
+    if (argc == 2 && equal(argv[1], "fifo-large"))
+        return test_dm_fifo(264);
     if (argc == 2 && equal(argv[1], "pool-hold"))
         return hold_dm_pool();
     if (argc == 3 && (equal(argv[1], "pool-own") || equal(argv[1], "pool-deny")))

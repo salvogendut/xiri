@@ -81,11 +81,11 @@ map_memory(int fd, word select, word id, word length)
 }
 
 static int
-writable(int fd)
+ready(int fd, short events)
 {
-    struct { int fd; short events, revents; } p = { fd, 4, 0 };
+    struct { int fd; short events, revents; } p = { fd, events, 0 };
     int result = trap3(1087, (long)&p, 1, 0);
-    return result == 1 && p.revents == 4 ? 1 : result == 0 ? 0 : -1;
+    return result == 1 && p.revents == events ? 1 : result == 0 ? 0 : -1;
 }
 
 /* Read two native UYVY frames directly into the producer's shared
@@ -146,7 +146,7 @@ test_dm_pool(int lifetime, int capture)
         return 22;
     watch[0] = pool[6];
     watch[1] = FRAME * 4;
-    if (request(watcher, ADD_POLL, watch) || writable(watcher) != 1)
+    if (request(watcher, ADD_POLL, watch) || ready(watcher, 4) != 1)
         return 37;
     if (request(producer, ALLOC, block) || block[0] >> 16 != pool[6] ||
         block[1] != pages || block[5] != FRAME)
@@ -154,7 +154,7 @@ test_dm_pool(int lifetime, int capture)
     other[0] = block[0];
     if (request(consumer, ATTACH_BLOCK, other) || other[2] != block[2])
         return 24;
-    if (writable(watcher) != 0 || writable(producer) != 1)
+    if (ready(watcher, 4) != 0 || ready(producer, 4) != 1)
         return 38;
     a = map_memory(producer, SELECT_BLOCK, block[0], FRAME);
     b = map_memory(consumer, SELECT_BLOCK, block[0], FRAME);
@@ -180,8 +180,8 @@ test_dm_pool(int lifetime, int capture)
         trap3(IOCTL, consumer, RELEASE, block[0]) ||
         trap3(IOCTL, producer, RELEASE, block[0]))
         return 28;
-    if (writable(watcher) != 1 || request(watcher, DEL_POLL, watch) ||
-        writable(watcher) != 0)
+    if (ready(watcher, 4) != 1 || request(watcher, DEL_POLL, watch) ||
+        ready(watcher, 4) != 0)
         return 39;
     trap3(CLOSE, watcher, 0, 0);
     other[0] = (pool[6] << 16) | pool[0];  /* outside this pool */
@@ -195,4 +195,87 @@ test_dm_pool(int lifetime, int capture)
     if (consumer < 0 || request(consumer, ATTACH, attached) == 0)
         return 30;
     return trap3(CLOSE, consumer, 0, 0) != 0 ? 31 : 0;
+}
+
+
+/* Trace the real frame reference from dmFifoEnq to dmFifoDeq. IRIX stores
+ * two zero-extended addresses in the dequeue argument on both 32-bit ABIs. */
+int
+test_dm_fifo(unsigned extra)
+{
+    enum {
+        FIFO_CREATE = 0x64660201, FIFO_ATTACH = 0x64660202,
+        ENQUEUE = 0x64660204, DEQUEUE = 0x64660205,
+        GET_USER = 0x64660206, SET_USER = 0x64660207
+    };
+    word params[14] = { 4, FRAME, 4096, 1 };
+    word block[16], info[16];
+    word fifo[10] = { 0, 4 }, peer[10] = { 0 }, watch[2];
+    enum { HEADER = 128, MAX_EXTRA = 264, WORDS = (HEADER + MAX_EXTRA) / 4 };
+    word entry[WORDS], received[WORDS + 1], user[40], echo[40];
+    unsigned words = (HEADER + extra) / sizeof(word);
+    unsigned long long output[2] = { (word)info, (word)received };
+    volatile unsigned char *data;
+    int pool = open_dms(), producer = open_dms(), consumer = open_dms();
+    int watcher = open_dms();
+
+    for (unsigned i = 0; i < 16; i++)
+        block[i] = info[i] = 0;
+    fifo[2] = extra;
+    if (pool < 0 || producer < 0 || consumer < 0 || watcher < 0)
+        return 50;
+    if (request(pool, CREATE, params) || request(pool, ALLOC, block) ||
+        request(producer, FIFO_CREATE, fifo))
+        return 51;
+    peer[0] = watch[0] = fifo[0];
+    watch[1] = 0;
+    if (request(consumer, FIFO_ATTACH, peer) || peer[1] != 4 ||
+        peer[2] != extra || request(watcher, ADD_POLL, watch))
+        return 52;
+    for (unsigned i = 0; i < 40; i++) {
+        user[i] = i + 37;
+        echo[i] = 0;
+    }
+    if (request(producer, SET_USER, user) || request(consumer, GET_USER, echo))
+        return 53;
+    for (unsigned i = 0; i < 40; i++)
+        if (echo[i] != user[i])
+            return 54;
+    data = map_memory(pool, SELECT_BLOCK, block[0], FRAME);
+    if (!data)
+        return 55;
+    data[0] = 45;
+    data[FRAME - 1] = 63;
+    if (trap3(MUNMAP, (long)data, FRAME, 0))
+        return 56;
+    for (unsigned i = 0; i < words; i++) {
+        entry[i] = 0;
+        received[i] = 0;
+    }
+    received[words] = 0x55555555;
+    entry[0] = HEADER;
+    entry[4] = block[0];
+    entry[words - 1] = 0x123456;
+    if (ready(watcher, 1) != 0 || request(consumer, DEQUEUE, output) != -16 ||
+        request(producer, ENQUEUE, entry) || ready(watcher, 1) != 1 ||
+        ready(consumer, 1) != 1 || trap3(IOCTL, pool, RELEASE, block[0]))
+        return 57;
+    if (request(consumer, DEQUEUE, output))
+        return 58;
+    if (received[4] != block[0] || info[0] != block[0])
+        return 61;
+    if (received[words - 1] != 0x123456 || received[words] != 0x55555555)
+        return 62;
+    if (info[5] != FRAME)
+        return 64;
+    if (ready(watcher, 1) != 0)
+        return 63;
+    data = map_memory(consumer, SELECT_BLOCK, received[4], FRAME);
+    if (!data || data[0] != 45 || data[FRAME - 1] != 63)
+        return 59;
+    if (trap3(MUNMAP, (long)data, FRAME, 0) ||
+        trap3(IOCTL, consumer, RELEASE, received[4]) ||
+        request(watcher, DEL_POLL, watch))
+        return 60;
+    return 0;
 }
