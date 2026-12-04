@@ -394,6 +394,11 @@ Xmahjongg is launched on demand. See the
 ### Saved application sessions
 
 The original `4Dwm -launch` owns the application list, geometry and desk files.
+On a local 6.5.22f Indy, login changes the saved bare Media Recorder command
+to `/usr/local/bin/mediarecorder` before 4Dwm reads it. This lets a restored
+camera window use the same X11 renderer as the desktop icon. SGI saves only
+the executable name, so it chooses the input and recording task again on launch.
+
 The runtime no longer forces `SG_manageSession` or `SG_autoSave` off. The
 original Window Settings panel selects **Continuously** or **Explicitly**;
 **Set Home Session** records the explicit choice. The current TCP display

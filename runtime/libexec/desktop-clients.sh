@@ -133,7 +133,17 @@ display_screen=${DISPLAY#*:}
 case "$display_screen" in *.*) ;; *) display_screen=$display_screen.0;; esac
 saved="$HOME/.desktop-$display_host/$display_screen/4Dwmsession"
 restore=no
-test ! -f "$saved" || restore=yes
+if test -f "$saved"; then
+    restore=yes
+    # SGI's recorder advertises its executable alone in WM_COMMAND. On
+    # Newport a direct restart bypasses the launcher's local X11 renderer.
+    recorder_command='^[[:blank:]]*command[[:blank:]]*"/emul/irix/usr/sbin/mediarecorder[[:blank:]]*"[[:blank:]]*$'
+    if test ! -L "$saved" && grep -q "$recorder_command" "$saved" &&
+        /usr/local/bin/mediarecorder --xiri-indy-raster; then
+        sed -i -e "\|$recorder_command|s|/emul/irix/usr/sbin/mediarecorder|/usr/local/bin/mediarecorder|" \
+            "$saved" || echo 'Could not update the saved Indy recorder command.' >&2
+    fi
+fi
 printf 'mode=%s file=%s\n' "$restore" "$saved" >"$job/restore"
 observe wm /emul/irix/usr/bin/X11/4Dwm -launch -display "$DISPLAY" \
     -xrm "*configFile: $job/4Dwmrc" \

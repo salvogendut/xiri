@@ -158,3 +158,27 @@ lab/sgi-video/check-sound-movie.py --min-fps 12 microphone.mov
 The check fully decodes both tracks, counts distinct video images and divides decoded frames by video track duration. The 12 frames/s threshold separates the recorded regression from the original IRIX controls in these tests. The QuickTime nominal frame rate can still read as 29.97 for a movie with only two actual samples per second.
 
 The candidate used NetBSD `fcc39d75080` and the previously qualified kernel. The kernel SHA-256 is `6999ffebfad7a310a34908d1b886b4f9d33658ba049fc73d7c0f36269a6e55a5` and the module SHA-256 is `4fa26cdc0e6c5dee2c1c83f3593ff512391d764161e7859337577d5b05ca9731`. The Camera export SHA-256 is `015e62ebd4ce658ce95e3d5201977fd0c911fe8ceb7a69b05f363faebd01947f` and the Microphone export SHA-256 is `4046caf4061370afadad490e6d7834e20121063175b58590def8bac5159c9b9d`.
+
+## Media Recorder after a saved 4Dwm login
+
+On the emulated 6.5.22f Indy, log in as `xiritest`, open **Camera**, leave the recorder open, log out with session saving enabled, then log back in through xdm. One Media Recorder window returned. Its IndyCam preview showed the eight bars in the same order as the original IRIX control. The moving lower third changed 24,960 pixels between XiriBSD screenshots and 24,926 on IRIX. The reference recorder was set explicitly to IndyCam. Its default after restore was Y/C. [Restored recorder after Stop](2026-12-04-restored-indycam.png)
+
+Clicking Record and Stop after a cold boot and login saved a 7.207-second, 320×240 RPZA movie. FFmpeg decoded 213 frames, 184 distinct, at 29.55 frames/s. The two 44.1 kHz PCM channels contained 315,957 sample frames and each reproduced the 660 Hz test tone. Xorg kept PID 1947 through capture, export and the subsequent Play attempt. These checks used synthetic video and audio in IRIS `d4617493`.
+
+| Check | Finding |
+| --- | --- |
+| 4Dwm restart command | SGI saves only the executable path on both systems. On XiriBSD the vendor path bypassed the local renderer. The baseline movie decoded, then Xorg exited with signal 11. The updated desktop redirects the saved bare command through the same launcher as Camera. |
+| Live preview | Both fresh and restored windows originally showed a blank pane. Xt uses `select()` to wait for a queued frame. NetBSD asks for `POLLRDNORM` on a read set. The previous digital-media FIFO accepted only `POLLIN`, leaving the recorder asleep with a frame already queued. Both attached FIFOs and watcher descriptors now wake for the requested read events. [NetBSD PR 14](https://github.com/salvogendut/NetBSD-xiri/pull/14) |
+| ABI controls | The o32 and n32 probes checked empty, populated and drained FIFOs with 128- and 264-byte payloads. All four passed on original IRIX. On the preceding XiriBSD module all four failed at the populated read set. Both XiriBSD donor lines passed with the updated module. The O2-derived 6.5.30f control used a temporary FIFO device private to the test account. Its VINO node and Indy video service were absent. |
+| Play in the SGI recorder | Selecting the exported movie and pressing Play showed “Error while opening port for movie playback.” The loader requested `/usr/lib32/dmedia/movie/mvrenderGL.so`. The prepared guest lacked that directory. The workstation decoded the same movie successfully. |
+
+For a repeatable preview check, capture two desktop PNGs one second apart on each system with the pointer outside the image. Take immediate screenshots while the pattern moves. Pass the top-left pixel of each **320×240 raster** to the comparison. The origins below are from this run.
+
+```sh
+python3 lab/sgi-video/compare-preview.py --recorder \
+    --irix-origin 102 120 --xiri-origin 36 64 \
+    irix-a.png irix-b.png xiri-a.png xiri-b.png
+python3 lab/sgi-video/check-sound-movie.py --min-fps 12 restored.mov
+```
+
+The boot kernel SHA-256 was `6999ffebfad7a310a34908d1b886b4f9d33658ba049fc73d7c0f36269a6e55a5`, the module was `63ebc20969e9dff025f017a45ec1bdd54923d65ee85d68caeca82e9857500f1b` and the exported movie was `17efb1648d1b969741da7b1e63e67d6d68a58ac09b74810f695852ddbea4dbd1`.
