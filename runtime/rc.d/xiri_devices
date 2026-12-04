@@ -17,6 +17,14 @@ xiri_semaphore_device()
     mknod -r -m 666 "$node" c xiriusema 0
 }
 
+xiri_media_clock()
+{
+    local node=/emul/irix/dev/mmem
+    sysctl -n kern.drivers | grep -q ' xiridms]' || return 0
+    [ ! -L "$node" ] && { [ ! -e "$node" ] || [ -c "$node" ]; } || return 1
+    mknod -r -m 444 "$node" c xiridms 2
+}
+
 xiri_audio_devices()
 {
     [ -c /dev/audioctl0 ] && [ "$(audioctl -d /dev/audioctl0 -n name)" = HAL2 ] || return 0
@@ -92,6 +100,7 @@ xiri_devices_start()
     [ -d /emul/irix ] && [ ! -L /emul/irix/dev ] || return 1
     mkdir -p -m 755 /emul/irix/dev || return 1
     xiri_semaphore_device || return 1
+    xiri_media_clock || return 1
     xiri_audio_devices || return 1
     xiri_video_device || warn "Could not prepare the IRIX video devices"
     xiri_cdrom_device || warn "Could not prepare the IRIX CD-ROM device alias"

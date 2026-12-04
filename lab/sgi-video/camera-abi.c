@@ -15,6 +15,8 @@ extern int test_dm_fifo(unsigned);
 extern int hold_dm_pool(void);
 extern int check_dm_owner(const char *, int);
 extern int test_dm_pool(int, int);
+struct reply { u32 value, second, error; };
+extern void probe_call(u32, const u32 *, struct reply *);
 extern int trap3(int, long, long, long);
 
 static int
@@ -116,12 +118,77 @@ media_time(void)
     return 0;
 }
 
+/* The XiriBSD software counter is readable after close. Its mapping is
+ * permanently read-only and cannot address other pages. */
+static int
+recorder_clock(void)
+{
+    struct reply r;
+    u32 period = 0;
+    int page = trap3(1056, 14, 0, 0);
+    int offset = trap3(1040, 13, (long)&period, 0);
+    int fd = trap3(OPEN, (long)"/dev/mmem", 0, 0);
+    if (fd < 0 || page <= 0 || offset < 0 || offset > page - 4 ||
+        (offset & 3) || period != 1000000 || trap3(1040, 165, 0, 0) != 32)
+        return 101;
+    u32 args[6] = { 0, page, 3, 2, fd, 0 };
+    probe_call(1134, args, &r);
+    if (!r.error)
+        return 102;
+    args[2] = 5;
+    probe_call(1134, args, &r);
+    if (!r.error)
+        return 103;
+    args[2] = 1;
+    args[5] = page;
+    probe_call(1134, args, &r);
+    if (!r.error)
+        return 104;
+    args[5] = 0;
+    probe_call(1134, args, &r);
+    if (r.error || trap3(CLOSE, fd, 0, 0))
+        return 105;
+    volatile u32 *counter = (volatile u32 *)(r.value + offset);
+    u32 first = *counter;
+    if (trap3(1136, r.value, page, 3) == 0 || trap3(1087, 0, 0, 100) < 0)
+        return 106;
+    u32 elapsed = *counter - first;
+    return elapsed && elapsed < 30000000 && !trap3(1135, r.value, page, 0) ? 0 : 107;
+}
+
+/* Probe a new private scratch path supplied by the caller on FFS. */
+static int
+recorder_scratch(const char *path)
+{
+    struct { u32 alignment, minimum, maximum, guard; } limits = { 0, 0, 0, 7 };
+    char storage[1023];
+    char *block = (char *)(((u32)storage + 511) & ~511U);
+    int fd = trap3(OPEN, (long)path, 0x8502, 0600); /* O_EXCL|O_CREAT|O_DIRECT|O_RDWR */
+    if (fd < 0)
+        return 108;
+    int result = 109;
+    if (trap3(1062, fd, 30, (long)&limits) || limits.guard != 7 ||
+        limits.alignment != 512 || limits.minimum != 512 || limits.maximum < 512 ||
+        !(trap3(1062, fd, 3, 0) & 0x8000))
+        goto out;
+    block[0] = 31;
+    if (trap3(1004, fd, (long)block, 512) != 512 ||
+        trap3(1019, fd, 0, 0) || trap3(1003, fd, (long)block, 512) != 512 ||
+        block[0] != 31 || trap3(1062, fd, 4, 0) || (trap3(1062, fd, 3, 0) & 0x8000) ||
+        trap3(1062, fd, 4, 0x8000) || !(trap3(1062, fd, 3, 0) & 0x8000))
+        goto out;
+    result = 0;
+out:
+    trap3(CLOSE, fd, 0, 0);
+    trap3(1010, (long)path, 0, 0);
+    return result;
+}
+
 /* libvl queries bytes waiting on its local stream after a board event. */
 static int
 socket_bytes(void)
 {
-    struct reply { u32 value, second, error; } result;
-    extern void probe_call(u32, const u32 *, struct reply *);
+    struct reply result;
     int pair[2], available = -1;
     const u32 args[8] = { 1, 2, 0, (u32)pair };
     char byte;
@@ -201,6 +268,10 @@ run(int argc, char **argv)
         return error;
     if (argc == 2 && equal(argv[1], "socket-bytes"))
         return socket_bytes();
+    if (argc == 2 && equal(argv[1], "recorder-clock"))
+        return recorder_clock();
+    if (argc == 3 && equal(argv[1], "recorder-scratch"))
+        return recorder_scratch(argv[2]);
     if (argc == 2 && equal(argv[1], "ust"))
         return media_time();
     if (argc == 3 && equal(argv[1], "peer-server"))
