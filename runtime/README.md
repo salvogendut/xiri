@@ -148,9 +148,12 @@ SGI File Manager. [Setup, screenshots and replay checks](../docs/results/2026-11
 
 For a local 6.5.22f Indy display, `/usr/local/bin/mediarecorder` launches the
 original SGI recorder with the Xlib raster used for Video In. The launcher
-checks the executable fingerprint and the VINO device. The microphone action
-uses the same launcher when switching between audio and movie input.
-[IndyCam recorder results](../docs/results/2026-12-04-indy-recorder.md#nested-workers-and-movie-output)
+checks the executable fingerprint and the VINO device. The desktop Camera action uses this
+launcher and selects **Movie / IndyCam / General**. From the microphone icon,
+select **Movie from Connected Source → IndyCam** to use the same recorder.
+With the matching audio module, Record and Stop save a QuickTime movie with
+stereo sound at the default HAL2 hardware clock.
+[IndyCam recordings and tested versions](../docs/results/2026-12-04-indy-recorder.md#indycam-with-stereo-sound)
 
 FAM appends to `/var/log/xiri-fam.log` by default. Set `xiri_famd_logfile`
 in `/etc/rc.conf.d/xiri_famd` to use another file at the next service start.

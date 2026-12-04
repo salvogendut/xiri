@@ -67,7 +67,9 @@ Use a fresh port for each invocation. Exit status zero means the acquired
 port returned advancing stereo frame counts, a plausible frame rate and
 the latched nanosecond timestamp on the subsequent position query. The test
 also arms a zero-threshold waiter and checks direction-specific readiness
-after increasing the threshold. These tests exercise the audio port independently of SGI's movie recorder.
+after increasing the threshold. On input it then leaves the ring full and
+checks that the write cursor stays put while the converter counter advances.
+These tests exercise the audio port independently of SGI's movie recorder.
 
 For the native sample-rate converter, build `native-capture-backlog.c` with
 the NetBSD C compiler and run it as a user with read access to `/dev/audio0`.

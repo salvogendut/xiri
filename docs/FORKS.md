@@ -29,9 +29,12 @@ git -C ../iris push -u origin topic/indy-camera
 gh pr create --repo salvogendut/iris --base xiri --head topic/indy-camera --fill
 ```
 
-Include the validation results in the PR. Push follow-up commits to the same
-topic branch. Once the PR merges, fast-forward the local base and remove the
-completed topic branch.
+Include the validation results in the PR. If a repository also requires PRs
+for updates to an existing topic branch, publish the follow-up on a fresh
+topic from the fetched integration base, include the prerequisite commits and
+link the earlier PR. NetBSD applied this rule to the Indy capture-counter
+follow-up. Once a PR merges, fast-forward the local base and remove its
+completed topic branch. [NetBSD follow-up](https://github.com/salvogendut/NetBSD-xiri/pull/12)
 
 When upstream supplies an equivalent feature, use its implementation and remove
 the redundant fork code, tooling and documentation. Compare behavior and tests

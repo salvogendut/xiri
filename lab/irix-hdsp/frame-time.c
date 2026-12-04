@@ -77,5 +77,15 @@ run(int argc, char **argv)
     if (trap3(1087, (long)&pollfd, 1, 1000) != 1 ||
         !(pollfd.revents & pollfd.events))
         return 9;
-    return trap3(1006, fd, 0, 0) ? 10 : 0;
+    if (!output) {
+        /* A full input ring stops the writer cursor. The converter keeps
+         * running and its count includes audio lost to the overrun. */
+        if (trap3(1087, 0, 0, 300) < 0 || query(fd, 11, &first) ||
+            trap3(1087, 0, 0, 300) < 0 || query(fd, 11, &live) ||
+            live.head != first.head || live.tail != first.tail ||
+            (live.tail + 2) % 8194 != live.head ||
+            live.frames < first.frames + 8194)
+            return 10;
+    }
+    return trap3(1006, fd, 0, 0) ? 11 : 0;
 }
