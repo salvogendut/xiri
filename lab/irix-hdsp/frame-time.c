@@ -21,12 +21,23 @@ query(int fd, int selector, struct observed *pos)
          ((pos->head | pos->tail) & 1)));
 }
 
+static int
+port_count(int master, int output)
+{
+    u32 q[] = {3, output ? 8 : 7, 0xffffffff};
+    return trap3(1054, master, 5, (long)q) == 0 ? (int)q[2] : -1;
+}
+
 int
 run(int argc, char **argv)
 {
     const int output = argc == 2 && argv[1][0] == 'p';
     if (argc != 2 || (!output && argv[1][0] != 'r'))
         return 1;
+    int master = trap3(1005, (long)"/dev/hdsp/hdsp0master", 2, 0);
+    int before = port_count(master, output);
+    if (before < 0)
+        return 12;
     int fd = trap3(1005, (long)"/dev/hdsp/hdsp0r2", 2, 0);
     if (fd < 0 || trap3(1054, fd, 29, 0) || trap3(1054, fd, 10, 2))
         return 2;
@@ -41,6 +52,8 @@ run(int argc, char **argv)
     };
     if (trap3(1054, fd, 3, (long)&setup))
         return 4;
+    if (port_count(master, output) != before + 1)
+        return 13;
     struct observed now, live, first;
     for (unsigned i = 0; i < 6; i++) {
         if (output)
@@ -87,5 +100,14 @@ run(int argc, char **argv)
             live.frames < first.frames + 8194)
             return 10;
     }
-    return trap3(1006, fd, 0, 0) ? 11 : 0;
+    if (trap3(1135, (long)ring, 65536, 0) || trap3(1006, fd, 0, 0))
+        return 11;
+    /* The original driver can retire a closed stream asynchronously. */
+    for (unsigned i = 0; i < 20; i++) {
+        if (port_count(master, output) == before)
+            return 0;
+        if (trap3(1087, 0, 0, 100) < 0)
+            break;
+    }
+    return 14;
 }

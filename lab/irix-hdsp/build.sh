@@ -37,3 +37,6 @@ build_probe arena-o32 arena-check 32 elf32btsmip 0x20000101
 
 build_probe frame-time-n32 frame-time n32 elf32btsmipn32 0x20000021 -DN32=1
 build_probe frame-time-o32 frame-time 32 elf32btsmip 0x20000101 -DN32=0
+
+build_probe legacy-clock-n32 legacy-clock n32 elf32btsmipn32 0x20000021
+build_probe legacy-clock-o32 legacy-clock 32 elf32btsmip 0x20000101

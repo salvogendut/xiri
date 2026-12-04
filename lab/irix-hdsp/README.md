@@ -88,3 +88,12 @@ su -f xiritest -c /tmp/backlog
 audiocfg set 0 r slinear_be 16 2 44100
 su -f xiritest -c /tmp/backlog
 ```
+
+The same build produces `legacy-clock-o32` and `legacy-clock-n32`. On an Indy
+with HAL2 selected for microphone input, run each as an ordinary user. They
+compare AL2's packed input and output clock codes with the modern AL resource
+query, check a mixed batch and preserve a guard after the reply. The
+`frame-time` probes also compare the legacy active-port count before
+acquisition, during transfer and after unmapping and closing the port.
+Run them on a quiet machine so another client opening a port cannot change
+the count during the check.

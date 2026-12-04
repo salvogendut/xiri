@@ -126,3 +126,35 @@ The initial module multiplied each block by its rounded frame count. With 48 kHz
 The final default-clock takes used NetBSD `c82d248f226`. The Camera export has SHA-256 `feb622e8682f7e5cfff8476aaeeb77fdc21b00f756b025586b7de79cfbd169a1`. The Microphone export has SHA-256 `da60ce4a87703ac3799dabe70641a2ce682a05e39f104aec87ef0491531b696b`. Sound-enabled video delivered 1.7–1.8 frames/s against 20 frames/s for the original IRIX microphone route. [Default-clock fix](https://github.com/salvogendut/NetBSD-xiri/pull/12)
 
 Restoring a saved 4Dwm session can also invoke the vendor executable directly and bypass the X11 preview wrapper. Compare freshly launched and restored windows separately.
+
+## Stereo movie frame rate
+
+At the default 48 kHz HAL2 setting, both SGI desktop routes now save moving video near the 29.97 Hz NTSC rate. An ordinary `xiritest` user double-clicked each device, used the original General task and clicked Record and Stop. Both movies contain 320×240 RPZA video and 44.1 kHz stereo PCM. Each channel reproduced the 660 Hz test tone. These runs used IRIS `d4617493` with its advancing NTSC test pattern and synthetic audio.
+
+| Emulated 6.5.22f Indy | Video seconds | Decoded frames | Distinct images | Frames/s | Stereo sample frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| XiriBSD before the fix, timed General | 8.508 | 15 | 15 | 1.76 | 372,736 |
+| Original IRIX, timed General with SGI timing diagnostics | 7.808 | 135 | 130 | 17.29 | 342,606 |
+| XiriBSD with the module fix, Camera | 9.176 | 263 | 191 | 28.66 | 402,494 |
+| XiriBSD with the module fix, Microphone → IndyCam | 9.209 | 270 | 231 | 29.32 | 403,408 |
+
+### Cause and controls
+
+SGI's recorder requests the analog input rate, selected input and digital input rate together through the older `ALgetparams` API. XiriBSD was missing master-device ioctl 5. The call failed, and the recorder read an untouched value as a sample rate. Its own diagnostic printed 269,577,456 Hz on XiriBSD and 44,100 Hz on original IRIX. The manual describes this same three-parameter query. [SGI Digital Media Programming Guide, example 6-4](https://techpubs.jurassic.nl/library/manuals/1000/007-1799-040/sgi_html/ch06.html)
+
+The camera path kept up even in a slow take. The producer delivered all 285 incoming frames to SGI's movie queue, and the export contained 17. Increasing the queue depth yielded the same sample count as the baseline. The original SGI recorder also logged large video sequence jumps. Changing those jumps in isolation left the sound-enabled rate low. With the production video service in place, supplying the real audio rate in a disposable diagnostic raised the export to 271 frames in 9.91 seconds.
+
+The module implements the packed query against the same analog clocks as the newer AL interface. Original IRIX preserved an unknown parameter's value and the words after the request. The o32 and n32 probes passed on original IRIX. Both XiriBSD donor lines passed the clock and port-count probes for record and playback at 44.1 and 48 kHz. The O2-derived donor ran the shared audio checks with its Indy video service absent. A separate 6.5.22f video-only take decoded 217 frames, 184 distinct, in 8.11 seconds. [NetBSD implementation and validation](https://github.com/salvogendut/NetBSD-xiri/pull/13)
+
+### Reproduce the movie check
+
+Use an emulated 6.5.22f Indy with the NTSC test pattern and the matching kernel and module. In 4Dwm, double-click **Camera**, press Record, wait several seconds and press Stop. Repeat from **Microphone → Movie from Connected Source → IndyCam**. Copy the completed movies to the workstation. Run this from the Xiri checkout with FFmpeg and ffprobe installed.
+
+```sh
+lab/sgi-video/check-sound-movie.py --min-fps 12 camera.mov
+lab/sgi-video/check-sound-movie.py --min-fps 12 microphone.mov
+```
+
+The check fully decodes both tracks, counts distinct video images and divides decoded frames by video track duration. The 12 frames/s threshold separates the recorded regression from the original IRIX controls in these tests. The QuickTime nominal frame rate can still read as 29.97 for a movie with only two actual samples per second.
+
+The candidate used NetBSD `fcc39d75080` and the previously qualified kernel. The kernel SHA-256 is `6999ffebfad7a310a34908d1b886b4f9d33658ba049fc73d7c0f36269a6e55a5` and the module SHA-256 is `4fa26cdc0e6c5dee2c1c83f3593ff512391d764161e7859337577d5b05ca9731`. The Camera export SHA-256 is `015e62ebd4ce658ce95e3d5201977fd0c911fe8ceb7a69b05f363faebd01947f` and the Microphone export SHA-256 is `4046caf4061370afadad490e6d7834e20121063175b58590def8bac5159c9b9d`.
