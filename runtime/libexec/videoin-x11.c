@@ -1,4 +1,4 @@
-/* SGI Video In on the 6.5.22f Indy draws unpacked ABGR frames to one front
+/* SGI Video In and Media Recorder on the 6.5.22f Indy present ABGR frames to a front
  * buffer. Present that raster with Xlib on the Newport screen's TrueColor
  * visual. An indirect Mesa context costs much of a 256 MB Indy's memory.
  * This adapter is selected only by the launcher for this vendor binary. */
@@ -13,6 +13,7 @@ static XVisualInfo visual;
 static GC gc;
 static XImage *image;
 static int viewport_height, raster_x, raster_y;
+static int row_length, skip_rows, skip_pixels;
 static float zoom_x = 1, zoom_y = 1;
 static unsigned red[256], green[256], blue[256];
 
@@ -97,6 +98,23 @@ glXMakeCurrent(Display *dpy, XID drawable, void *context)
 /* The client establishes an orthographic projection in window pixels, clears
  * to black and always draws to its single front buffer. */
 void glLoadIdentity(void) {}
+void glMatrixMode(unsigned mode) { (void)mode; }
+void gluOrtho2D(double left, double right, double bottom, double top)
+{
+    (void)left; (void)right; (void)bottom; (void)top;
+}
+void glXWaitGL(void) { if (display) XFlush(display); }
+void glXWaitX(void) { if (display) XSync(display, False); }
+void glXSwapBuffers(Display *dpy, XID drawable)
+{
+    (void)drawable;
+    XFlush(dpy);
+}
+void glXDestroyContext(Display *dpy, void *context)
+{
+    if (context == &visual)
+        (void)glXMakeCurrent(dpy, None, NULL);
+}
 void glOrtho(double l, double r, double b, double t, double n, double f)
 {
     (void)l; (void)r; (void)b; (void)t; (void)n; (void)f;
@@ -122,6 +140,18 @@ glViewport(int x, int y, int width, int height)
 }
 
 void glRasterPos2i(int x, int y) { raster_x = x; raster_y = y; }
+void glRasterPos2d(double x, double y) { raster_x = (int)x; raster_y = (int)y; }
+void glPixelStorei(unsigned parameter, int value)
+{
+    enum { UNPACK_ROW_LENGTH = 0xcf2, UNPACK_SKIP_ROWS, UNPACK_SKIP_PIXELS };
+    if (value < 0)
+        return;
+    switch (parameter) {
+    case UNPACK_ROW_LENGTH: row_length = value; break;
+    case UNPACK_SKIP_ROWS: skip_rows = value; break;
+    case UNPACK_SKIP_PIXELS: skip_pixels = value; break;
+    }
+}
 void glPixelZoom(float x, float y) { zoom_x = x; zoom_y = y; }
 
 static int
@@ -152,15 +182,20 @@ glDrawPixels(int width, int height, unsigned format, unsigned type,
 {
     if (!gc || !pixels || format != ABGR_EXT || type != UNSIGNED_BYTE ||
         width <= 0 || width > 640 || height <= 0 || height > 480 ||
-        !(zoom_x > 0 && zoom_x <= 2 && zoom_y < 0 && zoom_y >= -2))
+        !(zoom_x > 0 && zoom_x <= 2 && zoom_y >= -2 && zoom_y <= 2 && zoom_y != 0))
         return;
-    int w = (int)(width * zoom_x), h = (int)(height * -zoom_y);
+    int stride = row_length ? row_length : width;
+    if (stride > 4096 || skip_rows > 4096 || skip_pixels > stride - width)
+        return;
+    int w = (int)(width * zoom_x);
+    int h = (int)(height * (zoom_y < 0 ? -zoom_y : zoom_y));
     if (!w || !h || !prepare_image(w, h))
         return;
     int native_abgr = image->bits_per_pixel == 32 && visual.red_mask == 0xff &&
         visual.green_mask == 0xff00 && visual.blue_mask == 0xff0000;
     for (int y = 0; y < h; y++) {
-        const unsigned *row = pixels + (y * height / h) * width;
+        int src_y = zoom_y < 0 ? y : h - 1 - y;
+        const unsigned *row = pixels + (skip_rows + src_y * height / h) * stride + skip_pixels;
         unsigned *dst = (void *)(image->data + image->bytes_per_line * y);
         if (native_abgr && w == width) {
             for (int x = 0; x < w; x++)
@@ -178,6 +213,6 @@ glDrawPixels(int width, int height, unsigned format, unsigned type,
         }
     }
     XPutImage(display, window, gc, image, 0, 0, raster_x,
-        viewport_height - raster_y, w, h);
+        viewport_height - raster_y - (zoom_y > 0 ? h : 0), w, h);
     XFlush(display);
 }

@@ -161,24 +161,48 @@ static int
 recorder_scratch(const char *path)
 {
     struct { u32 alignment, minimum, maximum, guard; } limits = { 0, 0, 0, 7 };
-    char storage[1023];
-    char *block = (char *)(((u32)storage + 511) & ~511U);
-    int fd = trap3(OPEN, (long)path, 0x8502, 0600); /* O_EXCL|O_CREAT|O_DIRECT|O_RDWR */
-    if (fd < 0)
+    enum { length = 4 * 1024 * 1024 };
+    struct reply map;
+    int zero = trap3(OPEN, (long)"/dev/zero", 2, 0);
+    if (zero < 0)
         return 108;
+    const u32 args[8] = { 0, length, 3, 2, (u32)zero, 0 };
+    probe_call(1134, args, &map);
+    trap3(CLOSE, zero, 0, 0);
+    if (map.error)
+        return 108;
+    unsigned char *block = (unsigned char *)map.value;
+    int fd = trap3(OPEN, (long)path, 0x8502, 0600); /* O_EXCL|O_CREAT|O_DIRECT|O_RDWR */
+    if (fd < 0) {
+        trap3(1135, (long)block, length, 0);
+        return 108;
+    }
     int result = 109;
     if (trap3(1062, fd, 30, (long)&limits) || limits.guard != 7 ||
-        limits.alignment != 512 || limits.minimum != 512 || limits.maximum < 512 ||
+        limits.alignment != 512 || limits.minimum != 512 || limits.maximum < length ||
         !(trap3(1062, fd, 3, 0) & 0x8000))
         goto out;
-    block[0] = 31;
-    if (trap3(1004, fd, (long)block, 512) != 512 ||
-        trap3(1019, fd, 0, 0) || trap3(1003, fd, (long)block, 512) != 512 ||
-        block[0] != 31 || trap3(1062, fd, 4, 0) || (trap3(1062, fd, 3, 0) & 0x8000) ||
+    /* Extend the new file first. FFS can then use direct I/O throughout
+     * the overwrite and read, including the internal MAXPHYS boundaries. */
+    if (trap3(1004, fd, (long)block, length) != length || trap3(1019, fd, 0, 0))
+        goto out;
+    for (unsigned i = 0; i < length; i += 512)
+        block[i] = 1 + (i / 512) % 251;
+    if (trap3(1004, fd, (long)block, length) != length || trap3(1019, fd, 0, 0))
+        goto out;
+    for (unsigned i = 0; i < length; i += 512)
+        block[i] = 0;
+    if (trap3(1003, fd, (long)block, length) != length)
+        goto out;
+    for (unsigned i = 0; i < length; i += 512)
+        if (block[i] != 1 + (i / 512) % 251)
+            goto out;
+    if (trap3(1062, fd, 4, 0) || (trap3(1062, fd, 3, 0) & 0x8000) ||
         trap3(1062, fd, 4, 0x8000) || !(trap3(1062, fd, 3, 0) & 0x8000))
         goto out;
     result = 0;
 out:
+    trap3(1135, (long)block, length, 0);
     trap3(CLOSE, fd, 0, 0);
     trap3(1010, (long)path, 0, 0);
     return result;

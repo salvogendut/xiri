@@ -60,3 +60,31 @@ The build also produces `arena-o32` and `arena-n32`. On a private original
 IRIX guest, invoke each with a fresh scratch pathname, for example
 `./arena-n32 /tmp/sound-check-n32`. A successful run exits zero and leaves
 a one-byte file. Use the same binaries on XiriBSD to compare file sizing.
+
+The same build produces `frame-time-o32` and `frame-time-n32`. On an Indy
+with HAL2, run each as an ordinary user with `record` and then with `play`.
+Use a fresh port for each invocation. Exit status zero means the acquired
+port returned advancing stereo frame counts, a plausible frame rate and
+the latched nanosecond timestamp on the subsequent position query. The test
+also arms a zero-threshold waiter and checks direction-specific readiness
+after increasing the threshold. On input it then leaves the ring full and
+checks that the write cursor stays put while the converter counter advances.
+These tests exercise the audio port independently of SGI's movie recorder.
+
+For the native sample-rate converter, build `native-capture-backlog.c` with
+the NetBSD C compiler and run it as a user with read access to `/dev/audio0`.
+It waits for three hardware blocks, then reads them without blocking. The
+reported byte count uses a nominal block size. At a fractional rate ratio
+each block can differ by one stereo frame. The pre-fix 48 kHz to 44.1 kHz
+case reported 22,584 readable bytes and returned only 7,528.
+
+In a disposable guest, repeat with each supported HAL2 capture clock. Save
+the starting format with `audiocfg list 0` and restore it after the check.
+
+```sh
+cc -O2 -Wall native-capture-backlog.c -o /tmp/backlog
+audiocfg set 0 r slinear_be 16 2 48000
+su -f xiritest -c /tmp/backlog
+audiocfg set 0 r slinear_be 16 2 44100
+su -f xiritest -c /tmp/backlog
+```
