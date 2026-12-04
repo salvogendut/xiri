@@ -47,7 +47,7 @@ def runtime_files():
               '/usr/local/libexec/xiri/recorder-audio.so', '/usr/local/libexec/xiri/videod-local.so',
               '/usr/local/libexec/xiri/videod-peer.so', '/usr/local/bin/videoin', '/usr/local/bin/mediarecorder',
               '/usr/local/libexec/xiri/videoin-x11.so',
-              '/usr/local/share/xiri/microphone']
+              '/usr/local/share/xiri/microphone', '/usr/local/share/xiri/camera']
     services = ('xiri_devices','xiri_famd','xiri_sessions','xiri_cdrom','xiri_videod')
     paths += ['/etc/rc.d/'+s for s in services]
     paths += ['/etc/rc.conf.d/'+s for s in (*services,'rpcbind','xdm')]

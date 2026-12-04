@@ -69,7 +69,7 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
-On December 4 the Indy VINO fix merged in IRIS PR 4. We then merged the eight upstream commits through `472603db` on a fresh topic from `origin/xiri`. The upstream settings form needed an entry for the fork's optional SGIEmu cache setting. The accelerated release build passed 5,967 library tests with 63 ignored. Both reference Indy profiles booted the resulting emulator. A second upstream fetch during the QuickTime qualification still returned `472603db`. [IRIS integration PR](https://github.com/salvogendut/iris/pull/5) · [Indy recording results](results/2026-12-04-indy-recorder.md)
+On December 4 the Indy VINO fix merged in IRIS PR 4. We then merged the eight upstream commits through `472603db` on a fresh topic from `origin/xiri`. The upstream settings form needed an entry for the fork's optional SGIEmu cache setting. The accelerated release build passed 5,967 library tests with 63 ignored. Both reference Indy profiles booted the resulting emulator. The video-only and sound-enabled recording cycles both fetched upstream at `472603db` and used the integrated emulator at `d4617493`. [IRIS integration PR](https://github.com/salvogendut/iris/pull/5) · [Indy recording results](results/2026-12-04-indy-recorder.md)
 
 The live-preview cycle rechecked upstream `00124b267a99`. IRIS `b5fff198` already contains it and ran the original and XiriBSD guests, including the C922 check. [Live preview results](results/2026-12-02-indy-live-preview.md)
 

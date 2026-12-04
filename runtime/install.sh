@@ -14,6 +14,7 @@ install -m 444 etc/xiri-logo.xpm "$stage/usr/local/share/xiri/xdm-logo.xpm"
 install -m 444 etc/desktop-Xresources "$stage/usr/local/share/xiri/desktop-Xresources"
 install -m 444 etc/netbsd.ftr "$stage/usr/local/share/xiri/netbsd.ftr"
 install -m 444 etc/applications.ftr "$stage/usr/local/share/xiri/applications.ftr"
+install -m 444 etc/camera "$stage/usr/local/share/xiri/camera"
 install -m 444 etc/microphone "$stage/usr/local/share/xiri/microphone"
 menu="$stage/usr/local/share/xiri/toolchest.chestrc"
 # The original v6 template has POSIX cksum 1301449515 and is 517 bytes.

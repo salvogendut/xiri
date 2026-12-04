@@ -94,8 +94,29 @@ The final test used IRIS `d4617493`, kernel `c042916b` (SHA-256 prefix) and the 
 
 All three contain 320×240 Apple Video. The manual movie SHA-256 is `f425adfc04e740d80a38ea69c6ad449ce7cb333ff47dcf5d040c3a4462cc2007`. The updated `recorder-scratch` probe checks one 4 MiB aligned overwrite and read, with a marker in every sector. As an ordinary user, both o32 and n32 passed on each release. The 6.5.30f O2 donor kept its Indy video service disabled.
 
-### Default movie task with audio
+### Initial failure in the default movie task with audio
 
 On the same XiriBSD desktop, double-clicking **camera** opened the SGI recorder with **Movie / IndyCam / General** selected. Double-clicking **microphone** and choosing **Movie from Connected Source → IndyCam** kept the recorder running. Pressing Record in either General task opened the movie-engine error dialog. A timed General run with only `-movieoptions audioenable=false` changed saved 2,052,998 bytes.
 
 With audio enabled, the XiriBSD client opened `/dev/hdsp/hdsp0r2`, acquired its input ring and then got `ENOSYS` for ioctl 19. SGI’s `alGetFrameTime` uses that selector. Its companion `alGetFrameNumber` uses ioctl 11. A raw ring probe on the matching original IRIX Indy showed both calls writing 24 bytes. The fields were a 64-bit frame counter, two 32-bit ring cursors and a 64-bit timestamp. Five observations showed the counter advancing and the cursors wrapping. In a separate traced run of the original General task the recorder received SIGSEGV before saving a movie. An untraced repeat on original IRIX at the known 320×240 geometry with audio enabled reported `Block flush failed`. Neither run established a working sound-enabled reference. On XiriBSD, opening the camera’s **Tasks → Movie → Custom Settings** dialog once caused Xorg to exit with signal 11 and xdm started a new server. The video-only command above and the saved movie were qualified separately.
+
+## IndyCam with stereo sound
+
+The 6.5.22f **General** task recorded sound and moving video through both desktop icons with the native HAL2 clock at 44.1 kHz. The guest ran the donor's SGI Media Recorder under the ordinary desktop login. IRIS `d4617493` supplied an NTSC test pattern and a synthetic stereo microphone tone. Both XiriBSD movies contain 320×240 Apple Video (RPZA) and signed 16-bit big-endian stereo PCM at 44,100 Hz. The tests copied each file out of the guest, checked its SHA-256, decoded every video sample and measured the tone on each channel. [Decoded camera frame](2026-12-04-xiri-indycam-sound.png)
+
+| System and action | Video duration | Decoded / distinct frames | Audio duration | PCM frames | Tone, left / right |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Original IRIX, timed General task | 6.874 s | 125 / 122 | 6.824 s | 300,918 | 660 / 660 Hz |
+| Original IRIX, Microphone → IndyCam, Record and Stop | 4.805 s | 96 / 93 | 4.765 s | 210,128 | 660 / 660 Hz |
+| XiriBSD, Camera, Record and Stop | 6.073 s | 11 / 11 | 6.037 s | 266,240 | 660 / 660 Hz |
+| XiriBSD, Microphone → IndyCam, Record and Stop | 6.073 s | 11 / 11 | 6.037 s | 266,240 | 660 / 660 Hz |
+
+To repeat on the test kernel, check `audiocfg list 0` and note the original format. With the recorder closed, run `audiocfg set 0 r slinear_be 16 2 44100` as root. The emulated HAL2 reported 44.1 kHz for both playback and capture. Log in to 4Dwm as the desktop user. Double-click **camera**, or double-click **microphone** and select **Movie from Connected Source → IndyCam**. Leave **General** selected, click **Record**, allow at least six seconds and click **Stop**. The resulting `movie*.mov` appears in the user's home. Return HAL2 to its previous format after testing. No physical camera or microphone was used in these runs.
+
+SGI's original `genDeviceIcons` identifies the connected IndyCam. The Xiri desktop uses the donor's camera artwork and opens the recorder through the local X11 preview wrapper for the matching Indy recorder. The filetype also supplies the alternate open action. The service and desktop still use the donor's camera detection.
+
+The NetBSD changes implement HDSP selectors 19 and 11 for the converter frame/time pair and audio ring position. The SGI poll threshold is exclusive and is stored as the complement of the requested number of sample words. The SGI worker also needs shared descriptors after opening the audio device. Closing a temporary native close-on-fork descriptor leaves a hint in the descriptor table, so the compatibility module now checks for an actual live entry. On original IRIX and both XiriBSD donor lines, the o32 and n32 audio probes passed in both directions. The 6.5.30f O2 donor kept its video service disabled. [Probes and reproduction](../../lab/irix-hdsp/README.md) · [NetBSD changes](https://github.com/salvogendut/NetBSD-xiri/pull/11)
+
+A separate native regression buffered three blocks before reading. With 48 kHz hardware and a 44.1 kHz track, the old kernel reported 22,584 readable bytes and returned 7,528. The corrected sample-rate converter returned 22,580. In the reverse direction it returned 26,752 of 26,760 nominal bytes. Both donor lines passed both directions. Fractional block boundaries account for the small difference between actual and nominal bytes. Kernel SHA-256 `6999ffebfad7a310a34908d1b886b4f9d33658ba049fc73d7c0f36269a6e55a5`, module `47d14af9331bff1083dbb4a836eea0522ecfc902816df86fa541a15be91bee75`.
+
+At the standard 48 kHz hardware setting, the XiriBSD microphone route still stopped early with a dropped-audio dialog. The exported file contained three video samples and 1.195 seconds of audio. The 44.1 kHz results above used an explicit test setting. At that setting the recorder delivered about 1.8 frames/s, compared with about 20 frames/s for the original IRIX microphone route. Restoring a saved 4Dwm session can invoke the vendor executable directly and bypass the X11 preview wrapper. Keep that path separate when reproducing a fresh Camera launch.
