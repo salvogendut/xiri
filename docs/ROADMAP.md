@@ -42,7 +42,13 @@ their desktop preferences. [Fresh-install results](results/2026-11-27-xiriprep-d
    now map a frame captured from native VINO in a digital-media pool. Each local
    account can attach to its own pool and queue through the boot-time SGI
    server. SGI `vidtomem` has written two 640×480 images. Video In displays moving IndyCam frames from both
-   Icon Catalog and Video Panel. Media Recorder still needs a playable movie.
+   Icon Catalog and Video Panel. The SGI recorder saves video-only QuickTime movies and
+   records stereo sound with the IndyCam from both desktop icons using the default
+   HAL2 clock. On the synthetic IndyCam test, Camera recorded 28.7 frames/s
+   and Microphone → IndyCam recorded 29.3 frames/s. A window restored by 4Dwm previewed live video
+   and exported stereo at 29.6 frames/s. The recorder's Play button replays the saved picture and stereo
+   sound in its own window. [Playback checks and screenshot](results/2026-12-04-indy-recorder.md#playback-inside-sgi-media-recorder)
+   [Recording settings, measurements and reproduction](results/2026-12-04-indy-recorder.md#stereo-movie-frame-rate)
    [Live preview checks](results/2026-12-02-indy-live-preview.md)
    [Still-capture results](results/2026-12-02-indy-sgi-stills.md) The 6.5.30f O2 donor uses a different interface.
    [Camera icon and panel](results/2026-12-02-indy-camera-desktop.md) ·

@@ -1,0 +1,20 @@
+#!/rescue/sh
+# SGI's 6.5.22f Indy recorder uses a local GL raster for its video preview.
+set -eu
+app=/emul/irix/usr/sbin/mediarecorder
+lib=/usr/local/libexec/xiri/videoin-x11.so
+indy_raster()
+{
+    case ${DISPLAY:-} in :*|127.0.0.1:*|localhost:*) ;; *) return 1 ;; esac
+    test -c /emul/irix/dev/vino && test -x "$app" && test -x "$lib" &&
+        test "$(/usr/bin/sha256 -q "$app")" = e9538469f9384cde228911d7cd0583430c3b0d66acac104642ea3bdf8909efa9
+}
+if test "$#" -eq 1 && test "$1" = --xiri-indy-raster; then
+    indy_raster
+    exit $?
+fi
+if indy_raster; then
+    export XIRI_RECORDER_MOVIE_PORTS=1
+    export _RLDN32_LIST="$lib:${_RLDN32_LIST:-DEFAULT}"
+fi
+exec "$app" "$@"

@@ -41,7 +41,7 @@ elif test -L "$cdicon" && test "$(readlink "$cdicon")" = /var/run/xiri-cdrom/CDR
     rm "$cdicon"
 fi
 # SGI's genDeviceIcons emits this device description for the Indy HAL2.
-# Use the native audio inventory until SGI_INVENT includes audio devices.
+# Use the native audio inventory for desktop icons across donor machines.
 # Give bgicons a separate database so it only reconciles our microphone.
 if audiocfg list >"$job/audio-inventory" 2>"$job/device-icons.err"; then
     awk '
@@ -52,7 +52,7 @@ if audiocfg list >"$job/audio-inventory" 2>"$job/device-icons.err"; then
         }
     ' "$job/audio-inventory" >"$job/device-icons"
     # SGI's device model handles double-click internally. Use a filetype
-    # action for the 6.5.30f recorder on displays without overlay planes.
+    # action when the local recorder needs an X11 or overlay adapter.
     mic="$hosticons/Icons/microphone"
     marker=/usr/local/share/xiri/microphone
     audio_action=no
@@ -81,11 +81,24 @@ if test -x "$genicons" && test -f /emul/irix/usr/lib32/dmedia/video/vino.so; the
     if awk '$1 == 12 && $2 == 3 && $3 == "0x10" && $4 == "camera" {print; found=1}
             END {exit !found}' "$rules" >"$job/camera-rule" &&
         "$genicons" "$job/camera-rule" >"$job/camera-icons" 2>"$job/camera-icons.err"; then
+        camera="$hosticons/Icons/camera"
+        marker=/usr/local/share/xiri/camera
+        camera_action=no
+        if test -s "$job/camera-icons" && test -r "$marker" &&
+            /usr/local/bin/mediarecorder --xiri-indy-raster; then
+            camera_action=yes
+            : >"$job/camera-icons"
+        elif test -L "$camera" && test "$(readlink "$camera")" = "$marker"; then
+            rm "$camera"
+        fi
         if test -s "$job/camera-icons" || test -f "$hosticons/XiriCameraDB"; then
             /emul/irix/usr/sbin/bgicons -icondir "$hosticons/Icons" \
                 -icondb "$hosticons/XiriCameraDB" <"$job/camera-icons" \
                 >>"$job/bgicons.out" 2>>"$job/camera-icons.err" ||
                 echo 'Could not update the IndyCam desktop icon.' >&2
+        fi
+        if test "$camera_action" = yes && test ! -e "$camera" && test ! -L "$camera"; then
+            ln -s "$marker" "$camera"
         fi
     fi
 fi
@@ -120,7 +133,17 @@ display_screen=${DISPLAY#*:}
 case "$display_screen" in *.*) ;; *) display_screen=$display_screen.0;; esac
 saved="$HOME/.desktop-$display_host/$display_screen/4Dwmsession"
 restore=no
-test ! -f "$saved" || restore=yes
+if test -f "$saved"; then
+    restore=yes
+    # SGI's recorder advertises its executable alone in WM_COMMAND. On
+    # Newport a direct restart bypasses the launcher's local X11 renderer.
+    recorder_command='^[[:blank:]]*command[[:blank:]]*"/emul/irix/usr/sbin/mediarecorder[[:blank:]]*"[[:blank:]]*$'
+    if test ! -L "$saved" && grep -q "$recorder_command" "$saved" &&
+        /usr/local/bin/mediarecorder --xiri-indy-raster; then
+        sed -i -e "\|$recorder_command|s|/emul/irix/usr/sbin/mediarecorder|/usr/local/bin/mediarecorder|" \
+            "$saved" || echo 'Could not update the saved Indy recorder command.' >&2
+    fi
+fi
 printf 'mode=%s file=%s\n' "$restore" "$saved" >"$job/restore"
 observe wm /emul/irix/usr/bin/X11/4Dwm -launch -display "$DISPLAY" \
     -xrm "*configFile: $job/4Dwmrc" \
