@@ -14,6 +14,7 @@ install -m 444 etc/xiri-logo.xpm "$stage/usr/local/share/xiri/xdm-logo.xpm"
 install -m 444 etc/desktop-Xresources "$stage/usr/local/share/xiri/desktop-Xresources"
 install -m 444 etc/netbsd.ftr "$stage/usr/local/share/xiri/netbsd.ftr"
 install -m 444 etc/applications.ftr "$stage/usr/local/share/xiri/applications.ftr"
+install -m 444 etc/camera "$stage/usr/local/share/xiri/camera"
 install -m 444 etc/microphone "$stage/usr/local/share/xiri/microphone"
 menu="$stage/usr/local/share/xiri/toolchest.chestrc"
 # The original v6 template has POSIX cksum 1301449515 and is 517 bytes.
@@ -31,7 +32,7 @@ for name in Xservers Xresources; do
     install -m 444 "etc/xdm-$name" "$stage/etc/xiri/xdm/$name.example"
     test -e "$stage/etc/xiri/xdm/$name" || install -m 644 "etc/xdm-$name" "$stage/etc/xiri/xdm/$name"
 done
-for name in xiri-desktop xiri-session videoin xiri-launch xiri-logout xiri-poweroff; do install -m 555 "bin/$name" "$stage/usr/local/bin/$name"; done
+for name in xiri-desktop xiri-session videoin mediarecorder xiri-launch xiri-logout xiri-poweroff; do install -m 555 "bin/$name" "$stage/usr/local/bin/$name"; done
 for name in session-guard x11-check save-session stop-sessions drop-bridge desktop-sound cdromd; do install -m 555 "$build/$name" "$stage/usr/local/libexec/xiri/$name"; done
 install -m 555 "$build/shell-handoff" "$stage/usr/libexec/xiri-shell"
 for name in recorder-audio.so videod-local.so videod-peer.so videoin-x11.so; do install -m 555 "$build/$name" "$stage/usr/local/libexec/xiri/$name"; done
