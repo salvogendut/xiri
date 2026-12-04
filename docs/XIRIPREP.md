@@ -186,10 +186,13 @@ The 6.5.22f Indy profile imports three files for the placeholder that SGI
 Media Recorder displays while opening the camera. The image is
 `/usr/lib/dmedia/NoVideo.rgb`. SGI’s Image Format Library looks up the
 RGB reader in `/usr/lib/ifl/ifl_database` and loads `/usr/lib32/libiflSGI.so`.
-All three keep their paths under `/emul/irix`. The library needs execute
-permission for the NetBSD IRIX module to map it. Rerun the updated
-`xiriprep` with the same donor and login to add them to an existing desktop.
-[Recorder files and checksums](../packaging/xiriprep/plans/6.5.22f.recorder) · [Movie capture status](results/2026-12-02-indy-live-preview.md#media-recorder)
+For QuickTime movie export, the recorder also opens
+`/usr/lib32/dmedia/imageconverters/libqtvideo.so` to encode Apple Video
+(RPZA) samples. The importer follows the donor's library link, verifies the
+target's SHA-256, and installs the file at the path SGI opens under
+`/emul/irix`. Both libraries need mode 0555. Rerun the updated `xiriprep`
+with the same donor and login to add missing files to an existing desktop.
+[Recorder files and checksums](../packaging/xiriprep/plans/6.5.22f.recorder) · [Movie capture checks](results/2026-12-04-indy-recorder.md)
 
 After rebooting with an IndyCam attached, the desktop's `camera` icon uses
 SGI's original device artwork. Run `/emul/irix/usr/sbin/vlinfo` as the desktop
