@@ -29,9 +29,12 @@ git -C ../iris push -u origin topic/indy-camera
 gh pr create --repo salvogendut/iris --base xiri --head topic/indy-camera --fill
 ```
 
-Include the validation results in the PR. Push follow-up commits to the same
-topic branch. Once the PR merges, fast-forward the local base and remove the
-completed topic branch.
+Include the validation results in the PR. If a repository also requires PRs
+for updates to an existing topic branch, publish the follow-up on a fresh
+topic from the fetched integration base, include the prerequisite commits and
+link the earlier PR. NetBSD applied this rule to the Indy capture-counter
+follow-up. Once a PR merges, fast-forward the local base and remove its
+completed topic branch. [NetBSD follow-up](https://github.com/salvogendut/NetBSD-xiri/pull/12)
 
 When upstream supplies an equivalent feature, use its implementation and remove
 the redundant fork code, tooling and documentation. Compare behavior and tests
@@ -69,7 +72,7 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
-On December 4 we checked upstream `472603db`. Its integration on the separate Octane topic is paused. The Indy VINO fix is based on the qualified `b5fff198` and passed the full library suite and the original IRIX movie, still and live-preview checks. [Indy recording results](results/2026-12-04-indy-recorder.md)
+On December 4 the Indy VINO fix merged in IRIS PR 4. We then merged the eight upstream commits through `472603db` on a fresh topic from `origin/xiri`. The upstream settings form needed an entry for the fork's optional SGIEmu cache setting. The accelerated release build passed 5,967 library tests with 63 ignored. Both reference Indy profiles booted the resulting emulator. The video-only, stereo recording and frame-rate qualification cycles fetched upstream at `472603db` and used the integrated emulator at `d4617493`. The 4Dwm recorder-restore cycle rechecked upstream at `472603db`. It used the same emulator for the original IRIX control and both XiriBSD release lines. [IRIS integration PR](https://github.com/salvogendut/iris/pull/5) · [Indy recording results](results/2026-12-04-indy-recorder.md)
 
 The live-preview cycle rechecked upstream `00124b267a99`. IRIS `b5fff198` already contains it and ran the original and XiriBSD guests, including the C922 check. [Live preview results](results/2026-12-02-indy-live-preview.md)
 
