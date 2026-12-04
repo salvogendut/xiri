@@ -31,7 +31,7 @@ for name in Xservers Xresources; do
     install -m 444 "etc/xdm-$name" "$stage/etc/xiri/xdm/$name.example"
     test -e "$stage/etc/xiri/xdm/$name" || install -m 644 "etc/xdm-$name" "$stage/etc/xiri/xdm/$name"
 done
-for name in xiri-desktop xiri-session videoin xiri-launch xiri-logout xiri-poweroff; do install -m 555 "bin/$name" "$stage/usr/local/bin/$name"; done
+for name in xiri-desktop xiri-session videoin mediarecorder xiri-launch xiri-logout xiri-poweroff; do install -m 555 "bin/$name" "$stage/usr/local/bin/$name"; done
 for name in session-guard x11-check save-session stop-sessions drop-bridge desktop-sound cdromd; do install -m 555 "$build/$name" "$stage/usr/local/libexec/xiri/$name"; done
 install -m 555 "$build/shell-handoff" "$stage/usr/libexec/xiri-shell"
 for name in recorder-audio.so videod-local.so videod-peer.so videoin-x11.so; do install -m 555 "$build/$name" "$stage/usr/local/libexec/xiri/$name"; done

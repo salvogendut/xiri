@@ -30,12 +30,72 @@ NetBSD commit `76e7b5e67b1` supplies a 32-bit software counter in microsecond un
 
 The same module translates IRIX `O_DIRECT` and answers `F_DIOINFO` on ordinary FFS files. Media Recorder created `.chunkdesc`, `.bufferloc` and `f` in its scratch directory and successfully queried the alignment of all three descriptors. The four combinations of o32/n32 and 6.5.22f/R4400 or 6.5.30f/R5000 passed the clock and aligned scratch I/O probes as `xiritest`. The latter guest started X and kept its O2 donor profile without an Indy video service. [SGI fcntl manual](https://help.graphica.com.au/irix-6.5.30/man/2/fcntl)
 
-## Remaining movie failure
+## Initial recorder worker trace
 
 A diagnostic Xlib renderer opened the original 576×360 Media Recorder window on the 6.5.22f desktop. Clicking Record still reported “Cannot open scratch files containing raw data for movie creation.” In the syscall trace the first shared I/O worker started successfully. It then requested `prctl(PR_TERMCHILD)`, which returned `ENOSYS`. A separate isolation run let that single request return success for diagnosis. The worker attempted to grow the shared heap to `0x1014e000` and start another worker with `sproc(entry, 0x7f, arg)`. Both returned `EOPNOTSUPP`. The video service trace in that run showed channel B accepting the original 153,600-byte UYVY recording queue, entering its wait and then stopping without a saved movie. The diagnostic override cannot deliver the requested parent-death signal. [SGI prctl manual](https://techpubs.jurassic.nl/manpages_0530/cat2/standard/prctl.html)
 
-The current compatibility module represents a share group as two members. Supporting this worker tree requires preserving private PRDA and local mappings, propagating shared heap changes to every member, and releasing them correctly on exit. Test the original recorder again when these operations and parent-death notification are available. One automatic attempt also returned the desktop to xdm with an Xorg signal 11. The manual check displayed the SGI error dialog.
+The module in this first run represented a share group as two members. One automatic attempt also returned the desktop to xdm with an Xorg signal 11. The manual check displayed the SGI error dialog.
 
 On the revised emulator and experimental service, SGI Video In displayed a changing 640×476 window on XiriBSD. Two XWD captures of the window, each 1,221,744 bytes, returned checksums 954492283 and 3204529314. SGI `vidtomem` saved two 298,208-byte 640×480 images with checksums 3452151824 and 226992892. These regression tests used the synthetic input.
 
 The kernel boot file SHA-256 was `f56a328ba203663708956cd8e12197087e1645b3620a1ce61b097634dacc7a55`. The tested compatibility module SHA-256 was `e2f14cd38e637b4b75c020cdd11dacac2afc6f2a5a9f61722bb1d1883b9e9973`.
+
+## Nested workers and movie output
+
+The recorder now creates its I/O process and three child writers on the 6.5.22f XiriBSD Indy. The matching kernel and module support parent-death SIGHUP, a shared heap across nested full-share workers, counted wait/wake operations on a shared arena, and the MIPS cache-flush call. The module limits a full-share group to eight processes. Its priority-ordered semaphore path supports a single blocked waiter per gate. [NetBSD PR 9](https://github.com/salvogendut/NetBSD-xiri/pull/9) · [Worker probes and commands](../../lab/irix-sproc/README.md)
+
+| Control | Original IRIX 6.5.22f | XiriBSD 6.5.22f | XiriBSD 6.5.30f |
+| --- | --- | --- | --- |
+| n32 parent-exit signal and noninheritance | Pass | Pass | Pass |
+| n32 counted waits across workers | Pass | Pass | Pass |
+| n32 and o32 nested shared heap and cache flush | Pass | Pass | Pass |
+| Existing o32 Sound Editor full-share control | Previously qualified | Pass | Pass |
+
+Both XiriBSD tests used a matched boot kernel and module. IRIS revision `d4617493` includes the upstream settings changes and the Indy VINO fix. The XiriBSD 6.5.30f Indy used the O2-derived donor with its video service disabled. The 6.5.22f R4400 test used an IRIS synthetic NTSC camera and disabled recording audio. [IRIS PR 5](https://github.com/salvogendut/iris/pull/5)
+
+On a fresh copy of the prepared 6.5.22f desktop, the ordinary user launched `/usr/local/bin/mediarecorder` with the movie, source and output options above, omitting `-delay -duration -start -exitdone` for the manual test. Clicking the red Record button started four workers. Clicking Stop produced a 682-byte QuickTime file. A separate timed run also produced 682 bytes. FFprobe rejected both headers. The same Xorg PID served both manual actions. On an earlier disposable desktop, 4Dwm restored another recorder on login and Xorg exited during the test. Check for an existing recorder before comparing traces.
+
+A traced take wrote 4,521,984 bytes to the recorder's scratch file `f`. Its aligned 65,536-byte writes and 30 cache flushes succeeded. FFmpeg decoded the first and tenth 153,600-byte blocks as 320×240 UYVY frames with distinct hashes, `6733afd9f938de6716ad86e036479519` and `08b6437c2c020202a3831b940fed7fac`. The first decoded image shows the synthetic color bars and the moving ramp. This locates working capture inside SGI's own recorder. [Frame from the XiriBSD scratch file](2026-12-04-xiri-recorder-raw.png)
+
+The writer reported `buf->number == usg->totalwritesissued` in `movierecord.c` at line 1045. Both scratch indexes, `.chunkdesc` and `.bufferloc`, were empty. Compare the first buffer submitted to each of the three writer queues with original IRIX, including the buffer number and the next expected write number. Acceptance requires a saved movie with multiple decoded, changing samples after Record and Stop.
+
+On the same desktop, SGI Video In displayed a 640×476 window. Two captures of that window two seconds apart were 1,221,744 bytes each with checksums 1686461463 and 3323756390. After the viewer closed, SGI `vidtomem` saved two 282,296-byte still images, with checksums 2689915117 and 3638195296.
+
+### Controls on the matching original Indy
+
+On the same emulator revision, the packaged SGI recorder produced a 2,799,306-byte RPZA movie with 173 distinct decoded frames as root. The ordinary `guest` login produced 176 decoded frames, 154 distinct, in a 2,855,870-byte movie. Both used the same synthetic source and 320×240 recording geometry.
+
+The direct-I/O query on the original XFS scratch directory returned a 128-byte buffer alignment, 4,096-byte minimum and 4 MiB maximum. NetBSD FFS reported 512, 512 and 65,536 bytes respectively. A per-process diagnostic requesting the larger maximum on XiriBSD also produced a 682-byte file. The diagnostic was confined to the lab.
+
+With `MVRERRORSPEW=1`, XiriBSD's recorder also reported that it could not raise its scheduling priority or pin its buffers. The packaged IRIX executable carried `CAP_SCHED_MGT`. A capability-free copy reported a block-flush failure on one attempt. A later repeat of the packaged executable in the same session also failed to create a movie. These later runs did not isolate a privilege dependency. Use a fresh login for each side of the next comparison.
+
+| Qualified worker-test artifact | SHA-256 |
+| --- | --- |
+| Kernel boot file | `c042916b0ae2d6b18c49d811a457bdfec93f06e191f1859f24352b674eb79db3` |
+| IRIX compatibility module | `382aaa353ad2c3a8b1fb45239bda445629b2d664120073a6b442fae2a0d73f80` |
+
+## QuickTime export
+
+SGI’s buffer diagnostics separated two failures. With the 64 KiB maximum on FFS, the data writer sometimes queued two buffers and asserted on their sequence. In another run every writer finished and the scratch files contained 37,171,200 bytes of data, 12,288 bytes of chunk descriptions and 4,096 bytes of buffer locations. The exported movie still contained only a 682-byte header.
+
+A file-open trace on original IRIX showed the recorder loading `/usr/lib32/dmedia/imageconverters/libqtvideo.so` when exporting Apple Video (RPZA). On XiriBSD the same lookup failed. The revised Indy recorder supplement follows the original donor link and installs the verified n32 codec at that public path. A second import preserved the inode. The same traced export with the codec present produced a 3,361,406-byte movie.
+
+The FFS compatibility call now reports the 4 MiB maximum observed on IRIX XFS. The 512-byte minimum and alignment are unchanged. NetBSD's `genfs_directio` splits a user request into smaller disk transfers internally. With only the maximum changed in a per-process diagnostic, SGI's three writers completed under tracing and produced a 3,035,790-byte movie. The wider request size lets the recorder queue fewer scratch writes per frame.
+
+### Record and Stop on XiriBSD
+
+The final test used IRIS `d4617493`, kernel `c042916b` (SHA-256 prefix) and the compatibility module built from NetBSD `35c34dd5882` (SHA-256 `8b5fd56549bee137f2b04168952071902e38369553037b1191f0d337ee2659e7`). The 6.5.22f user launched `/usr/local/bin/mediarecorder` with the command above, omitted the four timing switches, then clicked Record and Stop. The take used the synthetic NTSC source and disabled audio. FFmpeg decoded every sample of the finished QuickTime file and the copy matched the guest's SHA-256. [Decoded frame](2026-12-04-xiri-indycam-movie.png) · [NetBSD PR 10](https://github.com/salvogendut/NetBSD-xiri/pull/10)
+
+| Movie | Size in bytes | Duration | Decoded samples | Distinct frame hashes |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop Record and Stop, final module | 7,367,702 | 19.35 s | 463 | 297 |
+| Timed diagnostic, 4 MiB maximum only | 3,035,790 | 8.07 s | 191 | 173 |
+| Timed diagnostic, 4 MiB maximum and 4 KiB minimum | 3,361,406 | 8.11 s | 211 | 177 |
+
+All three contain 320×240 Apple Video. The manual movie SHA-256 is `f425adfc04e740d80a38ea69c6ad449ce7cb333ff47dcf5d040c3a4462cc2007`. The updated `recorder-scratch` probe checks one 4 MiB aligned overwrite and read, with a marker in every sector. As an ordinary user, both o32 and n32 passed on each release. The 6.5.30f O2 donor kept its Indy video service disabled.
+
+### Default movie task with audio
+
+On the same XiriBSD desktop, double-clicking **camera** opened the SGI recorder with **Movie / IndyCam / General** selected. Double-clicking **microphone** and choosing **Movie from Connected Source → IndyCam** kept the recorder running. Pressing Record in either General task opened the movie-engine error dialog. A timed General run with only `-movieoptions audioenable=false` changed saved 2,052,998 bytes.
+
+With audio enabled, the XiriBSD client opened `/dev/hdsp/hdsp0r2`, acquired its input ring and then got `ENOSYS` for ioctl 19. SGI’s `alGetFrameTime` uses that selector. Its companion `alGetFrameNumber` uses ioctl 11. A raw ring probe on the matching original IRIX Indy showed both calls writing 24 bytes. The fields were a 64-bit frame counter, two 32-bit ring cursors and a 64-bit timestamp. Five observations showed the counter advancing and the cursors wrapping. In a separate traced run of the original General task the recorder received SIGSEGV before saving a movie. An untraced repeat on original IRIX at the known 320×240 geometry with audio enabled reported `Block flush failed`. Neither run established a working sound-enabled reference. On XiriBSD, opening the camera’s **Tasks → Movie → Custom Settings** dialog once caused Xorg to exit with signal 11 and xdm started a new server. The video-only command above and the saved movie were qualified separately.

@@ -146,6 +146,12 @@ launch. Install the library executable (mode 555) so the NetBSD IRIX module
 can map it. The filetype action uses NetBSD's `/rescue/sh` when invoked by
 SGI File Manager. [Setup, screenshots and replay checks](../docs/results/2026-11-28-indy-recorder-overlays.md)
 
+For a local 6.5.22f Indy display, `/usr/local/bin/mediarecorder` launches the
+original SGI recorder with the Xlib raster used for Video In. The launcher
+checks the executable fingerprint and the VINO device. The microphone action
+uses the same launcher when switching between audio and movie input.
+[IndyCam recorder results](../docs/results/2026-12-04-indy-recorder.md#nested-workers-and-movie-output)
+
 FAM appends to `/var/log/xiri-fam.log` by default. Set `xiri_famd_logfile`
 in `/etc/rc.conf.d/xiri_famd` to use another file at the next service start.
 Its parent directory must exist and be writable by the service launcher.

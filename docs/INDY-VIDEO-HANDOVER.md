@@ -1,6 +1,6 @@
 # Handover — Indy video capture on XiriBSD
 
-SGI Video In shows live IndyCam input on the 6.5.22f XiriBSD desktop. Icon Catalog and Video Panel both launched the original application. Original IRIX on the same emulated Indy now saves a playable movie. The remaining XiriBSD work is in the SGI recorder’s I/O workers. The parent starts one worker, which requests parent-death notification, grows the shared heap and creates a nested worker. XiriBSD’s two-member share group cannot finish that sequence. The acceptance test is to click Record and Stop as the desktop user and decode multiple changing video frames from the saved file. [December 4 traces, checksums and recording command](results/2026-12-04-indy-recorder.md)
+SGI Video In shows live IndyCam input on the 6.5.22f XiriBSD desktop. SGI Media Recorder also saves video-only QuickTime movies. On the R4400 Indy, clicking Record and Stop as `xiritest` saved 19.35 seconds of video with 463 decoded frames. The camera icon opens Media Recorder. Switching the microphone icon's recorder to IndyCam also keeps its window open. The default **General** task requests audio alongside video and reports “Could not set up the movie recording engine.” With only `audioenable=false` changed, the same task saves a movie. Investigate the SGI audio port's frame-time and frame-number queries before retesting the General task from both icons. [Recording command, decoded frame and audio trace](results/2026-12-04-indy-recorder.md#quicktime-export)
 
 ## Starting point as of November 28, 2026
 

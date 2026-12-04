@@ -52,7 +52,7 @@ if audiocfg list >"$job/audio-inventory" 2>"$job/device-icons.err"; then
         }
     ' "$job/audio-inventory" >"$job/device-icons"
     # SGI's device model handles double-click internally. Use a filetype
-    # action for the 6.5.30f recorder on displays without overlay planes.
+    # action when the local recorder needs an X11 or overlay adapter.
     mic="$hosticons/Icons/microphone"
     marker=/usr/local/share/xiri/microphone
     audio_action=no
