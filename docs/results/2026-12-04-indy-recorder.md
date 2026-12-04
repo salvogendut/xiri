@@ -182,3 +182,21 @@ python3 lab/sgi-video/check-sound-movie.py --min-fps 12 restored.mov
 ```
 
 The boot kernel SHA-256 was `6999ffebfad7a310a34908d1b886b4f9d33658ba049fc73d7c0f36269a6e55a5`, the module was `63ebc20969e9dff025f017a45ec1bdd54923d65ee85d68caeca82e9857500f1b` and the exported movie was `17efb1648d1b969741da7b1e63e67d6d68a58ac09b74810f695852ddbea4dbd1`.
+
+## Playback inside SGI Media Recorder
+
+On December 5 the emulated R4400 Indy running XiriBSD with the 6.5.22f donor recorded a 7.11-second movie as `xiritest`. Selecting the saved clip and pressing **Play** twice reproduced the whole picture and stereo sound inside Media Recorder. After each play the original recorder returned to live preview. Xorg kept PID 1758. The input was the emulator’s synthetic NTSC pattern and a 660 Hz stereo tone.
+
+![SGI Media Recorder playing the saved movie on XiriBSD](2026-12-05-indy-recorder-playback.png)
+
+| Check | Observation |
+| --- | --- |
+| Original IRIX 6.5.22f | The same Play action showed eight color bars over a moving grayscale ramp and produced stereo DAC output. Between two screenshots, 25,296 ramp pixels changed. The HAL2 inventory record was class 10, type 3, unit and controller zero, state 0x4010 (revision 4.1.0). |
+| XiriBSD recorder window | All eight bar colors matched the original. Between two screenshots from each play, 24,960 pixels changed in the lower ramp. Each screenshot pair was taken while the recorder displayed “Playing movie clip”. |
+| Saved movie | The 320×240 QuickTime file decoded to 166 RPZA frames, 148 distinct, and 311,458 stereo PCM frames at 44.1 kHz. |
+| XiriBSD audio output | The emulated HAL2 DAC ran at 48 kHz. Both channels reproduced 660 Hz in 29 quarter-second windows on each play. The movie SHA-256 was `6ee9246328b19db4cdfae125a6fc50909cad719bf0cf0f50073f1d60aa4639d9`. |
+| ABI controls | Run `camera-o32 indy-playback-devices` and `camera-n32 indy-playback-devices` to check the emulated Indy's HAL2 inventory and the ordinary caller's read-only scheduling-priority query. Both passed on original IRIX and the 6.5.22f XiriBSD desktop. On the R5000 Indy with the 6.5.30f donor, both ABIs passed as `xiritest` with HAL2 attached. With emulator audio disabled, the native driver did not attach and both `indy-no-audio` probes passed. Neither 6.5.30f control had an Indy VINO device. |
+
+The 6.5.22f recorder supplement imports SGI’s `mvaudio.so`, `mvrenderGL.so` and `mvopenglx.so` from the owner’s donor into `/emul/irix/usr/lib32/dmedia/movie/`. The recorder loads them locally before it creates workers that share its address space. The native HAL2 driver publishes its measured revision, and the compatibility module reports it to SGI applications. The local Xlib renderer advertises the ABGR format it draws and applies the recorder's viewport and orthographic transforms for playback. The O2-derived 6.5.30f donor has its own import plan and supplies no Indy VINO software. [NetBSD playback changes](https://github.com/salvogendut/NetBSD-xiri/pull/15)
+
+To repeat the desktop check, open Camera, record several seconds with the General task, press Stop and wait for the clip to appear. Select that clip and press Play. Watch the moving ramp during the **Playing movie clip** caption and measure the speaker output during that interval. Let the recorder return to preview and press Play on the same clip again. For the framebuffer comparison use `lab/sgi-video/compare-preview.py --recorder` with the top-left corner of the movie raster on each system.

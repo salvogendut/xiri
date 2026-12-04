@@ -46,9 +46,8 @@ their desktop preferences. [Fresh-install results](results/2026-11-27-xiriprep-d
    records stereo sound with the IndyCam from both desktop icons using the default
    HAL2 clock. On the synthetic IndyCam test, Camera recorded 28.7 frames/s
    and Microphone → IndyCam recorded 29.3 frames/s. A window restored by 4Dwm previewed live video
-   and exported stereo at 29.6 frames/s. Next, check the SGI recorder's Play
-   button and the donor movie renderer it requests.
-   [Restored recorder and playback result](results/2026-12-04-indy-recorder.md#media-recorder-after-a-saved-4dwm-login)
+   and exported stereo at 29.6 frames/s. The recorder's Play button replays the saved picture and stereo
+   sound in its own window. [Playback checks and screenshot](results/2026-12-04-indy-recorder.md#playback-inside-sgi-media-recorder)
    [Recording settings, measurements and reproduction](results/2026-12-04-indy-recorder.md#stereo-movie-frame-rate)
    [Live preview checks](results/2026-12-02-indy-live-preview.md)
    [Still-capture results](results/2026-12-02-indy-sgi-stills.md) The 6.5.30f O2 donor uses a different interface.

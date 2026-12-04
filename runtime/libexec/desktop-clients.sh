@@ -41,7 +41,7 @@ elif test -L "$cdicon" && test "$(readlink "$cdicon")" = /var/run/xiri-cdrom/CDR
     rm "$cdicon"
 fi
 # SGI's genDeviceIcons emits this device description for the Indy HAL2.
-# Use the native audio inventory until SGI_INVENT includes audio devices.
+# Use the native audio inventory for desktop icons across donor machines.
 # Give bgicons a separate database so it only reconciles our microphone.
 if audiocfg list >"$job/audio-inventory" 2>"$job/device-icons.err"; then
     awk '

@@ -284,12 +284,39 @@ capture_event(int ctl)
     return trap3(CLOSE, ctl, 0, 0) ? 100 : 0;
 }
 
+/* A stock Indy with HAL2 revision 4.1.0 reports this inventory record.
+ * GETNDPRI reads the ordinary caller's priority without changing it. */
+static int
+indy_playback_devices(unsigned expected)
+{
+    struct { u32 next, class, type, controller, unit, state; } inventory[32];
+    u32 args[6] = { 5, 2, (u32)(unsigned long)inventory, sizeof(inventory) };
+    struct reply reply;
+    probe_call(1040, args, &reply);
+    if (reply.error || reply.value > sizeof(inventory) ||
+        reply.value % sizeof(inventory[0]))
+        return 101;
+    unsigned matches = 0;
+    for (unsigned i = 0; i < reply.value / sizeof(inventory[0]); ++i)
+        if (inventory[i].class == 10 && inventory[i].type == 3 &&
+            inventory[i].controller == 0 && inventory[i].unit == 0 &&
+            inventory[i].state == 0x4010)
+            matches++;
+    if (matches != expected)
+        return 102;
+    return trap3(1056, 13, 21, 0) == 0 ? 0 : 103;
+}
+
 int
 run(int argc, char **argv)
 {
     int error = vectors();
     if (error)
         return error;
+    if (argc == 2 && equal(argv[1], "indy-playback-devices"))
+        return indy_playback_devices(1);
+    if (argc == 2 && equal(argv[1], "indy-no-audio"))
+        return indy_playback_devices(0);
     if (argc == 2 && equal(argv[1], "socket-bytes"))
         return socket_bytes();
     if (argc == 2 && equal(argv[1], "recorder-clock"))

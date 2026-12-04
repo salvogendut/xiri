@@ -2,3 +2,6 @@ f|0444|/usr/lib/dmedia/NoVideo.rgb||eb4f2cbe07226a4af475a56b4944d80af91c99396caa
 f|0444|/usr/lib/ifl/ifl_database||a3dc772a7df8bdc7523aa4cd24c714a36c8ca9c514c2b028068743ba206f2862
 f|0555|/usr/lib32/libiflSGI.so||e6530c0ed3eecb4b9f3d92be3ef057cb1fb8a31381faa34b90023deb78896335
 f|0555|/usr/lib32/dmedia/imageconverters/libqtvideo.so||c9eabd0886acbc4699c1c6c06a2bf115b35dcf6d22208e6037083ca763f79302
+f|0555|/usr/lib32/dmedia/movie/mvrenderGL.so||27e07d2563a12d5fabf1441472b6858fb69a6141582eca3abf5ffef11bffb995
+f|0555|/usr/lib32/dmedia/movie/mvaudio.so||c3ac101ed1ec4aff39739d189d303d296e268ecb327b04430e685c6639de74c4
+f|0555|/usr/lib32/dmedia/movie/mvopenglx.so||ba6ec8ee7af5ae325c72ee191bfb233e6888af1741cd4d3d68245df0fcaf0bb9
