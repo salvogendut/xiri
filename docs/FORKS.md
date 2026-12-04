@@ -69,6 +69,56 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
+On December 4 we checked upstream `472603db`. Its integration on the separate Octane topic is paused. The Indy VINO fix is based on the qualified `b5fff198` and passed the full library suite and the original IRIX movie, still and live-preview checks. [Indy recording results](results/2026-12-04-indy-recorder.md)
+
+The live-preview cycle rechecked upstream `00124b267a99`. IRIS `b5fff198` already contains it and ran the original and XiriBSD guests, including the C922 check. [Live preview results](results/2026-12-02-indy-live-preview.md)
+
+The Indy still-capture cycle rechecked upstream `00124b267a99`. The tested
+IRIS build `b5fff198` already contains it. The original SGI still client
+ran on the R4400 with NetBSD topic `4dd1feef31c`. [IRIS integration PR](https://github.com/salvogendut/iris/pull/3) · [Capture results](results/2026-12-02-indy-sgi-stills.md)
+
+The December 2 frame-pool tests rechecked IRIS upstream at `00124b267a99`,
+already included in the tested fork build `b5fff198`. That emulator ran
+the original IRIX preview and the XiriBSD camera probes. [Frame-pool tests](results/2026-12-02-indy-video-frame-pools.md)
+
+The follow-up NetBSD topic `topic/indy-private-video` at `4abb63d89a6`
+adds private SGI media pools and queues. Two local users exercised the
+service on the R4400 Indy. [NetBSD pull request](https://github.com/salvogendut/NetBSD-xiri/pull/4) · [Service results](results/2026-12-02-indy-video-frame-pools.md#boot-time-service-and-two-local-users)
+
+The installer’s earlier NetBSD camera changes are on `topic/indycam-inventory` at
+`ddc216c453e`, proposed for the fork's `xiri` branch. That revision builds
+the kernel and module for the December 2 Indy installer. [NetBSD pull request](https://github.com/salvogendut/NetBSD-xiri/pull/2) · [Installer qualification](results/2026-12-02-indy-installer.md)
+
+On December 2 the IndyCam cycle checked IRIS upstream at
+`00124b267a99ff8c43e087df79f4d1999349ad42` and integrated 97 commits
+with the fork baseline `355b1de2`. The combined candidate `b5fff198`
+includes camera attachment detection and IndyCam register writes from
+`9bcbfef2`. It retains the embedded serial and audio transports, HAL2
+input, and VINO interrupt and DMA behavior with upstream's device
+configuration. [Integration PR](https://github.com/salvogendut/iris/pull/3) ·
+[Camera PR included in the integration](https://github.com/salvogendut/iris/pull/2)
+
+The optimized standalone `iris` and `iris-ci` binaries are in
+`.work/emulators/iris-xiri-b5fff198/accelerated/`. Their parent directory
+holds the build lockfile, toolchain, features, SHA-256 digests and guest
+measurements. The build used nightly-2026-10-28 with `jitv2,rex-jit`.
+The core suite passed 5,950 tests with 63 ignored. The GUI core passed
+190 with one ignored, the GUI frontend passed 29, and the CI and monitor
+readiness suites passed 30 and one respectively. Two cold boots of the
+6.5.22f XiriBSD R4400 Indy verified that the guest's VINO property and
+SGI inventory bit followed D1 attachment. The connected guest captured
+four moving frames, and changing then restoring the gain moved measured
+white luma from 235 to 180 and back to 235.
+[Desktop qualification](results/2026-12-02-indy-camera-desktop.md)
+
+Prismatic `f94ae45` still needs a source migration to build against this
+revision. Use `BoardConfig` and the machine's graphics devices for board,
+resolution and raster manager selection, and `Workstation::display(n)` to
+select a head. Use `machine.console` and the serial devices for external
+ports, `network()` and `set_net_end()` for the network configuration,
+and `vino()` and `set_vino()` for camera settings. The existing Prismatic
+executable continues to use its built-in, previously qualified backend.
+
 On November 27, IRIS `xiri` merged upstream `afaf7a55` at `63472cf3`.
 The merge keeps the frontend's serial backend override alongside upstream
 host TTY and MIDI support. The serial regression suite passed 81 tests

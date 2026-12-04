@@ -1,0 +1,112 @@
+#!/bin/sh
+# PROVIDE: xiri_videod
+# REQUIRE: xiri_devices cleartmp
+# BEFORE: xdm
+# KEYWORD: shutdown
+. /etc/rc.subr
+name=xiri_videod
+rcvar=$name
+command=/emul/irix/usr/etc/videod
+pidfile=/var/run/xiri_videod.pid
+start_cmd=xiri_videod_start
+stop_cmd=xiri_videod_stop
+sockdir=/tmp/.vs-unix
+
+# Only the measured 6.5.22f server uses this request layout. Keep the
+# local-control service available to other donors and older kernels.
+xiri_video_private_service()
+{
+    local account=_xirivideo role=/var/run/xiri-video-peer
+    [ -x "$peerlib" ] && [ "$(sha256 -q "$command")" = \
+        4dee9248ab6d2ea567947f26aa3ab8c19a7e774c53505e1170a0949c184f03ce ] || return 0
+    sysctl -n kern.drivers | grep -q ' xiridms]' || return 0
+    [ ! -L "$role" ] && { [ ! -e "$role" ] || [ -c "$role" ]; } || return 1
+    mknod -r -u root -g wheel -m 600 "$role" c xiridms 1 || return 1
+    ( : 9<>"$role" ) 2>/dev/null || return 0
+    if ! id "$account" >/dev/null 2>&1; then
+        useradd -r 100..999 -g =uid -d /var/empty -s /sbin/nologin \
+            -c 'Xiri video service' "$account" || return 1
+    fi
+    getent passwd "$account" | awk -F: '$3 != 0 && $6 == "/var/empty" &&
+        $7 == "/sbin/nologin" { ok=1 } END { exit !ok }' || return 1
+    [ "$(id -Gn "$account")" = "$account" ] || return 1
+    service_role=$role
+    service_user=$account
+    lib="$peerlib:$lib"
+}
+
+xiri_videod_start()
+(
+    local lib=/usr/local/libexec/xiri/videod-local.so probe=/emul/irix/usr/sbin/vlinfo
+    local peerlib=/usr/local/libexec/xiri/videod-peer.so service_user=nobody service_role= oldgroup
+    local lock=/var/run/xiri_videod.start.lock pid tries=0
+    [ -z "$rc_pid" ] || return 0
+    [ -x "$command" ] && [ -c /emul/irix/dev/vino ] || return 0
+    [ "$(drvctl -pn vino0 indycam-present 2>/dev/null)" = true ] || return 0
+    [ -x "$lib" ] && [ -x "$probe" ] || return 1
+    shlock -p "$$" -f "$lock" || return 1
+    trap 'rm -f "$lock"' EXIT
+    [ -z "$(check_pidfile "$pidfile" "$command")" ] || return 0
+    if pgrep -x videod >/dev/null; then
+        warn "An independently started videod is already running"
+        return 1
+    fi
+    xiri_video_private_service || return 1
+    # Keep the well-known socket under a root-owned directory. Only the
+    # unprivileged video server needs permission to create entries there.
+    if [ ! -d "$sockdir" ]; then
+        mkdir -m 755 "$sockdir" && chgrp "$service_user" "$sockdir" && chmod 775 "$sockdir" || return 1
+    fi
+    oldgroup=$(stat -f %Sg "$sockdir") || return 1
+    if [ -L "$sockdir" ] || [ "$(stat -f '%u:%Lp' "$sockdir")" != 0:775 ] ||
+        { [ "$oldgroup" != nobody ] && [ "$oldgroup" != _xirivideo ]; }; then
+        warn "Unexpected owner or mode on $sockdir"
+        return 1
+    fi
+    chgrp "$service_user" "$sockdir" || return 1
+    if [ -e "$sockdir/vs0" ] || [ -L "$sockdir/vs0" ]; then
+        [ ! -L "$sockdir/vs0" ] && [ -S "$sockdir/vs0" ] &&
+            [ "$(stat -f %Su "$sockdir/vs0")" = "$oldgroup" ] || return 1
+        rm "$sockdir/vs0" || return 1
+    fi
+    (
+        if [ -n "$service_role" ]; then
+            exec 9<>"$service_role" || exit 1
+            fdflags -s -cloexec 9 || exit 1
+        fi
+        exec chroot -u "$service_user" -g "$service_user" / /usr/bin/env -i \
+            HOME=/var/empty PATH=/bin:/usr/bin "_RLDN32_LIST=$lib:DEFAULT" "$command" -pn
+    ) </dev/null >>/var/log/xiri-videod.log 2>&1 &
+    pid=$!
+    until [ -S "$sockdir/vs0" ] && kill -0 "$pid" 2>/dev/null &&
+        timeout -k 1 3 "$probe" 2>/dev/null | grep -q '^device: vino 0$'; do
+        tries=$((tries+1))
+        if [ "$tries" -ge 5 ] || ! kill -0 "$pid" 2>/dev/null; then
+            kill -KILL "$pid" 2>/dev/null || :
+            wait "$pid" 2>/dev/null || :
+            warn "SGI video server did not start"
+            return 1
+        fi
+        sleep 1
+    done
+    echo "$pid" >"$pidfile"
+)
+xiri_videod_stop()
+{
+    local tries=0
+    [ -n "$rc_pid" ] || return 0
+    kill -TERM "$rc_pid" 2>/dev/null || :
+    # A server whose socket was removed can keep spinning after SIGTERM.
+    # Bound shutdown and recheck the owned process before sending SIGKILL.
+    while [ "$(check_pidfile "$pidfile" "$command")" = "$rc_pid" ]; do
+        tries=$((tries+1))
+        case $tries in
+            5) kill -KILL "$rc_pid" 2>/dev/null || : ;;
+            10) warn "SGI video server did not stop"; return 1 ;;
+        esac
+        sleep 1
+    done
+    rm -f "$pidfile"
+}
+load_rc_config "$name"
+run_rc_command "$1"

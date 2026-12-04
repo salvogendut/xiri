@@ -173,6 +173,30 @@ the installer reports that and continues preparing the desktop. Recording
 requires the capture-capable Indy kernel, module and IRIS
 binary. [Record and play a sample](results/2026-11-27-indy-microphone.md)
 
+For the original-media **6.5.22f Indy** profile, the camera supplement
+imports the SGI video server (`/usr/etc/videod`), its VINO defaults and n32
+board library, and `genDeviceIcons`, `vlinfo` and `vidtomem` from
+`/usr/sbin`. All six files come from the owner's disk and retain their
+IRIX paths under `/emul/irix`. Running the updated `xiriprep` a second time
+checks existing copies and preserves conflicting local files. The 6.5.30f
+O2 donor uses its own video hardware and skips this supplement.
+[File list, modes and SHA256 checksums](../packaging/xiriprep/plans/6.5.22f.video)
+
+The 6.5.22f Indy profile imports three files for the placeholder that SGI
+Media Recorder displays while opening the camera. The image is
+`/usr/lib/dmedia/NoVideo.rgb`. SGI’s Image Format Library looks up the
+RGB reader in `/usr/lib/ifl/ifl_database` and loads `/usr/lib32/libiflSGI.so`.
+All three keep their paths under `/emul/irix`. The library needs execute
+permission for the NetBSD IRIX module to map it. Rerun the updated
+`xiriprep` with the same donor and login to add them to an existing desktop.
+[Recorder files and checksums](../packaging/xiriprep/plans/6.5.22f.recorder) · [Movie capture status](results/2026-12-02-indy-live-preview.md#media-recorder)
+
+After rebooting with an IndyCam attached, the desktop's `camera` icon uses
+SGI's original device artwork. Run `/emul/irix/usr/sbin/vlinfo` as the desktop
+user to check the video server connection. On the reference Indy it reports
+one `vino` device with the `EXT_camera` extension and five nodes.
+[Service configuration](../runtime/README.md#build-and-install) · [Guest results](results/2026-12-02-indy-camera-desktop.md)
+
 The optional browser, freeware and additional audio applications have
 separate installation procedures.
 [Desktop software](IRIX-SOFTWARE.md)

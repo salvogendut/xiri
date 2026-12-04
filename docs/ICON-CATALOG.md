@@ -172,7 +172,7 @@ winterm launches for Display, Audio Panel, Sounds and Screen Saver on both relea
 | `sounds` | `/usr/sbin/dtSounds` | **Key Click works with the Indy HDSP update.** The real settings panel opens from the Catalog, changes Xorg’s keyboard setting and closes normally. IRIX sound-effect playback remains open. [Results and screenshots](results/2026-11-26-indy-hdsp.md). |
 | `syserrpanel` | `/usr/sbin/syserrpanel` | **Exits 1 without a window.** cannot read config file: /usr/lib/sysmon/notifier.config |
 | `utilities` | `/usr/sbin/dtUtilities` | **Window observed.** Default Viewer & Editor Utilities. Use and normal exit remain untested. |
-| `videopanel` | `/usr/sbin/videopanel` | **Window observed.** vcp. Use and normal exit remain untested. |
+| `videopanel` | `/usr/sbin/videopanel` | On the 6.5.22f Indy, opens the SGI panel and changes IndyCam gain. Tested from the ControlPanels tab. [Screenshot and measurements](results/2026-12-02-xiribsd-video-panel.md) |
 | `webcontrol` | `/root/usr/sbin/webcontrol` | Unresolved target in the original source inventory; no launch attempted. |
 | `windows` | `/usr/sbin/windows` | **Focus/movement preferences pass.** Click-to-focus with opaque dragging and point-to-focus with outline dragging survive logout/login and reboot. Native pointer events verify actual behavior. Continuous and explicit application-session saves are qualified separately; the [windows/desks cycle](results/2026-11-13-desks.md) also checks focus navigation and two-desk restoration. [Desktop preferences](results/2026-11-06-desktop-preferences.md), [saved sessions](results/2026-11-06-desktop-sessions.md). |
 
@@ -300,7 +300,7 @@ video source and a data CD. Use those results for current device behaviour.
 | `soundtrack` | `/usr/sbin/soundtrack` | **Terminates on signal 8.** |
 | `videoin` | `/usr/sbin/videoin` | **Exits 0 without a new window.** videoin: error opening video: VL: Failed allocation of resource or memory |
 | `videoout` | `/usr/sbin/videoout` | **Exits 1 without a window.** /usr/sbin/videoout: couldn't open VL video |
-| `videopanel` | `/usr/sbin/videopanel` | **Window observed.** vcp. Use and normal exit remain untested. |
+| `videopanel` | `/usr/sbin/videopanel` | On the 6.5.22f Indy, opens the SGI panel and changes IndyCam gain. Tested from the ControlPanels tab. [Screenshot and measurements](results/2026-12-02-xiribsd-video-panel.md) |
 
 ## Printing (3)
 

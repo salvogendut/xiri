@@ -108,12 +108,103 @@ def prepare(guest, release, filesystem):
     return receipt
 
 
-def desktop(guest, output, password, *, check_vino=False):
+def camera_icon(guest, connected):
+    icons = '/usr/people/xiritest/.desktophost/$(hostname)/Icons'
+    other = f'{icons}/camera-test-user-link'
+    link = '1:ImdDeviceModel:C%3a12 T%3a3 S%3a16 ftr%3acamera!o='
+    if connected:
+        guest.command(f'test "$(readlink {icons}/camera)" = "{link}"')
+        guest.command(f"su -f xiritest -c 'ln -s / {other}'")
+    else:
+        guest.command(f'test ! -e {icons}/camera && test ! -L {icons}/camera && '
+                      f'test "$(readlink {other})" = / && rm {other}')
+    return link if connected else None
+
+
+def camera_controls(guest):
+    command = "su -f xiritest -c 'videoctl -d /dev/video0 "
+    names = ('ctrl.autogain', 'ctrl.auto_white_balance', 'ctrl.gain')
+
+    def read():
+        lines = guest.read_text(command + ' '.join(names) + "'").splitlines()
+        values = {key: int(value) for key, value in (line.split('=') for line in lines)}
+        if set(values) != set(names):
+            raise ValueError(f'IndyCam controls missing from videoctl output: {lines}')
+        return values
+
+    def write(values):
+        settings = ' '.join(f'{key}={value}' for key, value in values.items())
+        guest.command(command + '-w ' + settings + "'")
+
+    initial = read()
+    readbacks = []
+    try:
+        # 0x56 and 0x57 also encode the camera's I2C bus addresses.
+        for gain in (0x56, 0x57, 0xff):
+            expected = dict(zip(names, (0, 1, gain)))
+            write(expected)
+            actual = read()
+            if actual != expected:
+                raise ValueError(f'IndyCam control readback {actual}, expected {expected}')
+            readbacks.append(actual)
+    finally:
+        write(initial)
+    restored = read()
+    if restored != initial:
+        raise ValueError(f'Could not restore IndyCam controls: {restored}')
+    return dict(initial=initial, readbacks=readbacks, restored=restored)
+
+
+def video_panel(guest, output):
+    """Query the local SGI server and open the control panel as the desktop user."""
+    guest.command('vpid=$(cat /var/run/xiri_videod.pid) && /etc/rc.d/xiri_videod status && '
+                  'owner=$(stat -f %Su /tmp/.vs-unix/vs0) && '
+                  'case "$owner" in nobody|_xirivideo) true;; *) false;; esac && '
+                  'test "$(ps -p "$vpid" -o user= | tr -d " ")" = "$owner" && '
+                  'test -S /tmp/.vs-unix/vs0 && '
+                  'netstat -an -f local | grep -q "/tmp/.vs-unix/vs0" && '
+                  'netstat -an -f inet >/tmp/xiri-videod.inet && '
+                  'netstat -an -f inet6 >>/tmp/xiri-videod.inet && '
+                  '! grep -Eq "[.:]8000[[:space:]].*LISTEN" /tmp/xiri-videod.inet')
+    info = guest.read_text("su -f xiritest -c 'env DISPLAY=:0 /emul/irix/usr/sbin/vlinfo'")
+    if 'device: vino 0' not in info or 'Digital Video Input' not in info:
+        raise ValueError(f'SGI Video Library did not enumerate the Indy: {info}')
+    guest.command("""su -f xiritest -c "env DISPLAY='$DISPLAY' XAUTHORITY='$XAUTHORITY' """
+                  """/emul/irix/usr/sbin/videopanel" >/tmp/xiri-videopanel.log 2>&1 </dev/null & panel_launcher=$!""")
+    # The failing launcher also creates two 1x1 vcp windows and an information dialog.
+    # Select a named control panel, then ask X for its actual map state.
+    select = """xwininfo -root -tree | awk '/"Video Panel / && /"Video Panel" "Vcp"/ {print $1; exit}'"""
+    guest.wait_for('win=$(' + select + ') && test -n "$win" && '
+                   'xwininfo -id "$win" | grep -q "Map State: IsViewable"', 120)
+    window = guest.read_text('win=$(' + select + '); xprop -id "$win" WM_NAME WM_CLASS').strip()
+    guest.lab.ci('screenshot', str(output / 'video-panel.png'))
+    guest.command('xkill -id $(' + select + ') && xdpyinfo >/dev/null')
+    return dict(device='vino 0', uid=guest.read_text('stat -f %Su /tmp/.vs-unix/vs0').strip(),
+                socket='/tmp/.vs-unix/vs0',
+                panel=window, screenshot_sha256=sha256(output / 'video-panel.png'))
+
+
+def inactive_video_service(guest, *, donor_has_videod):
+    guest.command('test -x /etc/rc.d/xiri_videod && '
+                  '! /etc/rc.d/xiri_videod status && ! pgrep -x videod && '
+                  'test ! -e /var/run/xiri_videod.pid && test ! -e /tmp/.vs-unix/vs0')
+    donor_program = '/emul/irix/usr/etc/videod'
+    guest.command(('test -x ' if donor_has_videod else 'test ! -e ') + donor_program)
+    return dict(donor_executable=donor_has_videod, running=False, local_socket=False)
+
+
+def desktop(guest, output, password, *, check_vino=False, check_camera_icon=False, check_no_videod=False):
     q = saver.desktop
     q.greeter(guest)
     guest.command('test -f /var/run/xiri-pty-ready && /etc/rc.d/xiri_famd status && /etc/rc.d/rpcbind status')
     saver.login_catalog(guest, q.greeter, q.login)
     captured = {}
+    if check_camera_icon:
+        captured['camera_icon'] = camera_icon(guest, connected=True)
+        captured['camera_controls'] = camera_controls(guest)
+        captured['video_panel'] = video_panel(guest, output)
+    if check_no_videod:
+        captured['video_service'] = inactive_video_service(guest, donor_has_videod=False)
     if check_vino:
         guest.command("su -f xiritest -c 'umask 077; dir=$(mktemp -d) && cd \"$dir\" && "
                       f"dd if=/dev/video0 of=stream bs={FRAME_BYTES} count=4 && "
@@ -213,7 +304,9 @@ def run(args, work):
                              '[scsi.2]\nscratch = true\nsize_mb = 16\noverlay = false\n'
                              f'path = {json.dumps(str(scratch))}\n')
     try:
-        result = desktop(cold_root(boot), args.output.resolve(), password, check_vino=args.check_vino)
+        result = desktop(cold_root(boot), args.output.resolve(), password,
+                         check_vino=args.check_vino, check_camera_icon=args.check_camera_icon,
+                         check_no_videod=args.release == '6.5.30f')
         poweroff(boot)
     finally:
         boot.close()
@@ -225,6 +318,19 @@ def run(args, work):
             raise ValueError('VINO scratch transfer differs from the guest capture')
         result['vino'] = verify_frames(frames)
         (args.output / 'indycam.uyvy').write_bytes(frames[0])
+    if args.check_camera_icon:
+        # Reuse the same home and SGI icon database across the unplugged boot.
+        absent = native.open_lab(probe, work / 'camera-absent', cpu, disk, prom)
+        absent.config_text += '[vino]\nsource = "off"\n'
+        try:
+            guest = cold_root(absent)
+            saver.login_catalog(guest, saver.desktop.greeter, saver.desktop.login)
+            result['camera_icon_disconnected'] = camera_icon(guest, connected=False)
+            result['video_service_disconnected'] = inactive_video_service(guest, donor_has_videod=True)
+            absent.ci('screenshot', str(args.output.resolve() / 'camera-absent.png'))
+            poweroff(absent)
+        finally:
+            absent.close()
     if args.software_cd:
         games = native.open_lab(probe, work / 'software', cpu, disk, prom, args.software_cd.resolve())
         games.config_text += f'[scsi.5]\ncdrom = true\npath = {json.dumps(str(args.freeware_cd.resolve()))}\n'
@@ -246,11 +352,17 @@ if __name__ == '__main__':
     parser.add_argument('--release', choices=['6.5.22f', '6.5.22m', '6.5.30f'], required=True)
     parser.add_argument('--check-vino', action='store_true',
                         help='exercise native IndyCam capture in the installed desktop session')
+    parser.add_argument('--check-camera-icon', action='store_true',
+                        help='also cold-boot the 6.5.22f Indy with and without its digital camera')
     parser.add_argument('--makefs', type=Path, help='NetBSD nbmakefs for donors on a second FFS disk')
     parser.add_argument('--donor-sha256', help='expected CHD hash for an independently installed donor')
     parser.add_argument('--software-cd', type=Path, help='release-specific installer supplement')
     parser.add_argument('--freeware-cd', type=Path, help='May 2004 Freeware disc 4')
     args = parser.parse_args()
+    if args.check_camera_icon:
+        if args.release != '6.5.22f':
+            parser.error('the Indy VINO desktop test requires the 6.5.22f Indy donor')
+        args.check_vino = True
     if args.release == '6.5.22m' and not args.donor_sha256:
         parser.error('supply the SHA256 of the independently sourced maintenance donor')
     if bool(args.software_cd) != bool(args.freeware_cd):

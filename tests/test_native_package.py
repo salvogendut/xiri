@@ -67,6 +67,19 @@ class NativePackageTests(unittest.TestCase):
             self.assertEqual(required['/lib/libtest.so.1']['sha256'],sha256(lib))
             self.assertEqual(edges,[dict(source='/bin/app',needed='libtest.so.1',selected='/lib/libtest.so.1')])
 
+    def test_only_freestanding_n32_helpers_bypass_the_native_library_search(self):
+        helper = self.root / 'videod-local.so'
+        helper.write_bytes(b'\x7fELF')
+        name = '/usr/local/libexec/xiri/videod-local.so'
+        binary = dict(abi='n32', type=3, interpreter=[], needed=[])
+        with patch('xiri_lab.native_package.elf_parser', return_value=lambda path: binary):
+            self.assertEqual(prerequisites(self.root, {name: helper}, [], []), ({}, []))
+            with self.assertRaisesRegex(ValueError, 'native o32'):
+                prerequisites(self.root, {'/bin/unrelated': helper}, [], [])
+            binary['needed'] = ['libc.so.1']
+            with self.assertRaisesRegex(ValueError, 'freestanding'):
+                prerequisites(self.root, {name: helper}, [], [])
+
     def test_archive_reproducibility_and_separate_kernel_configuration(self):
         stage=self.root/'stage';(stage/'kernel').mkdir(parents=True)
         (stage/'kernel/netbsd').write_bytes(b'kernel');(stage/'kernel/netbsd').chmod(0o555)

@@ -94,6 +94,16 @@ undo() {
     fi
 }
 if test ! -f "$history/complete"; then
+    (cd "$scratch" && pax -rz -f "$media/native.tgz" files.tsv root/usr/local/share/xiri/examples/rc.conf.d)
+    services="rpcbind xiri_devices xiri_famd xiri_sessions xdm"
+    for service in xiri_cdrom xiri_videod; do
+        if test -f "$scratch/root/usr/local/share/xiri/examples/rc.conf.d/$service"; then
+            services="$services $service"
+            if test -x "/etc/rc.d/$service" && "/etc/rc.d/$service" onestatus >/dev/null; then
+                "/etc/rc.d/$service" onestop || fail "could not stop $service"
+            fi
+        fi
+    done
     # Preserve any extra applications, generated databases and local edits in
     # these trees. Each rename stays on the source filesystem.
     for dest in /emul/irix /usr/local/share/xiri/fonts; do
@@ -111,14 +121,6 @@ if test ! -f "$history/complete"; then
     mv "$scratch/trees" "$history/trees"
     for alias in /usr/lib/desktop /usr/adobe /usr/freeware; do undo "$alias" symlink 0 "/emul/irix$alias" managed; done
     undo /usr/bin/nawk symlink 0 awk managed
-    (cd "$scratch" && pax -rz -f "$media/native.tgz" files.tsv root/usr/local/share/xiri/examples/rc.conf.d)
-    services="rpcbind xiri_devices xiri_famd xiri_sessions xdm"
-    if test -f "$scratch/root/usr/local/share/xiri/examples/rc.conf.d/xiri_cdrom"; then
-        services="$services xiri_cdrom"
-        if test -x /etc/rc.d/xiri_cdrom && /etc/rc.d/xiri_cdrom onestatus >/dev/null; then
-            /etc/rc.d/xiri_cdrom onestop || fail 'could not stop CD-ROM automounting'
-        fi
-    fi
     if test -f "$scratch/root/usr/local/share/xiri/examples/rc.conf.d/mixerctl"; then services="$services mixerctl"; fi
     for service in $services; do
         sed '/^#/d' "$scratch/root/usr/local/share/xiri/examples/rc.conf.d/$service" >"$scratch/rc-default"

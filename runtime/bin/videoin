@@ -1,0 +1,15 @@
+#!/rescue/sh
+# Launch the original program for the active donor. The Indy has one digital input.
+set -eu
+app=/emul/irix/usr/sbin/videoin
+case ${DISPLAY:-} in
+    :*|127.0.0.1:*|localhost:*)
+        if test -c /emul/irix/dev/vino &&
+            test "$(/usr/bin/sha256 -q "$app")" = 50387844d1d0b998891e479584243c8a82ae9aba386e8134a449cf1b5f2dd7b0; then
+            export _RLDN32_LIST="/usr/local/libexec/xiri/videoin-x11.so:${_RLDN32_LIST:-DEFAULT}"
+            # Explicit source or device options supplied by Video Panel win.
+            set -- -n 0 -v 0 "$@"
+        fi
+        ;;
+esac
+exec "$app" "$@"

@@ -25,6 +25,7 @@ selectors are handled when returning to native NetBSD.
 | `xiri_devices` rc.d service | Refreshes IRIX account tables and prepares PTYs, audio and optical aliases, and the IRIX semaphore device before LOGIN |
 | `xiri_famd` rc.d service | Owns one native FAM v1 daemon and its PID file; survives logout |
 | `xiri_cdrom` rc.d service | Mounts ISO 9660 data CDs read-only at `/CDROM` and publishes the tray state for each desktop |
+| `xiri_videod` rc.d service | Runs the 6.5.22f donor's SGI Video Library server for local desktop users on an Indy with a digital camera attached |
 | Native `xdm` rc.d service (opt-in) | Starts Xorg, authenticates the native account, supplies X authority and resets the display after logout |
 | `xiri-session` | Runs clients as the current native user on an existing authenticated X display; leaves X and system services running |
 | `xiri-desktop` | Root convenience wrapper: ensures services are available, starts an authenticated X server, uses `su -l` for the configured user, and stops its own X server after logout |
@@ -103,6 +104,8 @@ rpcbind_flags="-h 127.0.0.1"
 xiri_cdrom=YES
 # /etc/rc.conf.d/xiri_devices
 xiri_devices=YES
+# /etc/rc.conf.d/xiri_videod
+xiri_videod=YES
 # /etc/rc.conf.d/xiri_famd
 xiri_famd=YES
 # Optional on v4 and later
@@ -116,6 +119,25 @@ When the loaded module registers `xiriusema`, the service creates
 `/emul/irix/dev/usemaclone` using the driver's assigned character major.
 Each open creates a separate pollable queue, including for an ordinary
 desktop user. [Media Recorder and the semaphore check](../docs/results/2026-11-28-indy-mediarecorder.md#desktop-retest)
+
+On the 6.5.22f Indy, `xiri_devices` creates the VINO control node at
+`/emul/irix/dev/vino` and, with the frame-pool module loaded, the SGI
+shared-buffer device at `/emul/irix/dev/dms`. Both inherit the owner, group
+and access mode of `/dev/video0`. After boot
+clears temporary files, `xiri_videod` starts the original SGI server. On
+the qualified 6.5.22f donor with the matching module it runs as
+`_xirivideo`, a dedicated account with a disabled login shell. Root opens
+`/var/run/xiri-video-peer` (mode 0600) for that process. The
+`videod-peer.so` adapter uses the credentials of each connecting Unix
+socket to register buffers for that user. Desktop users need no extra
+group membership for this service. Older modules and unrecognized builds
+of the donor server retain the local control-panel path under `nobody`.
+
+Desktop clients connect through `/tmp/.vs-unix/vs0`. The service loads
+`videod-local.so` for this process to limit it to Unix sockets. Check
+`/etc/rc.d/xiri_videod status` and run `/emul/irix/usr/sbin/vlinfo` from
+a terminal to see the available inputs. The 6.5.30f O2 donor uses a different
+video subsystem. [Indy camera tests](../docs/results/2026-12-02-indy-camera-desktop.md)
 
 On Indy, double-click the desktop microphone and use Record and Stop to save
 a take in the user's home directory. For the 6.5.30f recorder on Newport/Xorg,
