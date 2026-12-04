@@ -1,6 +1,6 @@
 # Handover — Indy video capture on XiriBSD
 
-SGI Video In shows live IndyCam input on the 6.5.22f XiriBSD desktop. Icon Catalog and Video Panel both launched the original application. Original IRIX on the same emulated Indy now saves a playable movie. The remaining XiriBSD work is in the SGI recorder’s I/O workers. The parent starts one worker, which requests parent-death notification, grows the shared heap and creates a nested worker. XiriBSD’s two-member share group cannot finish that sequence. The acceptance test is to click Record and Stop as the desktop user and decode multiple changing video frames from the saved file. [December 4 traces, checksums and recording command](results/2026-12-04-indy-recorder.md)
+SGI Video In shows live IndyCam input on the 6.5.22f XiriBSD desktop. Icon Catalog and Video Panel both launched the original application. Original IRIX on the same emulated Indy now saves a playable movie. The 6.5.22f XiriBSD recorder starts all four workers and writes changing 320×240 IndyCam frames to its scratch file. Its writer then loses buffer order, leaves the two scratch indexes empty and produces a 682-byte file. Compare the buffer numbers at the first out-of-order write with original IRIX. The acceptance test is to click Record and Stop as the desktop user and decode multiple changing video frames from the saved movie. [December 4 traces, checksums and recording command](results/2026-12-04-indy-recorder.md)
 
 ## Starting point as of November 28, 2026
 
