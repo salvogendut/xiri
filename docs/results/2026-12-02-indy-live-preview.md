@@ -31,9 +31,11 @@ On the O2-derived 6.5.30f desktop, Icon Catalog opened, the launcher forwarded t
 
 ## Media Recorder
 
+The later emulator change produced a decoded movie on original IRIX. [December 4 reference and XiriBSD comparison](2026-12-04-indy-recorder.md)
+
 The 6.5.22f camera icon and the microphone’s movie source use SGI Media Recorder. On original IRIX its capture library enumerated `vino` with jacks `indycam`, `yc` and `composite`. Original IRIX defaulted to `yc` on this disk. XiriBSD reported the same entries and defaulted to `indycam`.
 
-Selecting IndyCam on original IRIX produced a separate 640 × 240, 1,280-byte-stride preview request. Recording also requested a 320 × 240 field with a 640-byte stride. Record and Stop produced a 1,113-byte QuickTime file. SGI `dminfo` reported a video track length of zero. A second recording started with explicit device `vino` and jack `indycam` gave the same result. SGI Media Recorder reported that it could not read raw video or audio information from its scratch files.
+Selecting IndyCam on original IRIX produced a separate 320 × 240 ABGR preview request with a 1,280-byte stride. Recording also requested a 320 × 240 field with a 640-byte stride. Record and Stop produced a 1,113-byte QuickTime file. SGI `dminfo` reported a video track length of zero. A second recording started with explicit device `vino` and jack `indycam` gave the same result. SGI Media Recorder reported that it could not read raw video or audio information from its scratch files.
 
 The XiriBSD camera action reached `VkVideoDevice::drawTestPattern` and faulted while the donor's 320×240 placeholder was missing. The updated 6.5.22f importer reads `/usr/lib/dmedia/NoVideo.rgb` from the owner's CHD. On the disposable Indy the import restored all 93,569 bytes at `/emul/irix/usr/lib/dmedia/NoVideo.rgb` with the donor SHA256. A second import kept the same inode. [Recorder import manifest](../../packaging/xiriprep/plans/6.5.22f.recorder)
 

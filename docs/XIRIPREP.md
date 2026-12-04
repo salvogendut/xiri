@@ -182,11 +182,14 @@ checks existing copies and preserves conflicting local files. The 6.5.30f
 O2 donor uses its own video hardware and skips this supplement.
 [File list, modes and SHA256 checksums](../packaging/xiriprep/plans/6.5.22f.video)
 
-The 6.5.22f Indy profile also copies SGI Media Recorder’s 320×240 placeholder
-image from `/usr/lib/dmedia/NoVideo.rgb` on the donor to
-`/emul/irix/usr/lib/dmedia/NoVideo.rgb`. To add it to an existing desktop,
-rerun the updated `xiriprep` with the same donor and login. The recorder reads
-this image while setting up its movie window. [Recorder file and checksum](../packaging/xiriprep/plans/6.5.22f.recorder) · [Movie capture status](results/2026-12-02-indy-live-preview.md#media-recorder)
+The 6.5.22f Indy profile imports three files for the placeholder that SGI
+Media Recorder displays while opening the camera. The image is
+`/usr/lib/dmedia/NoVideo.rgb`. SGI’s Image Format Library looks up the
+RGB reader in `/usr/lib/ifl/ifl_database` and loads `/usr/lib32/libiflSGI.so`.
+All three keep their paths under `/emul/irix`. The library needs execute
+permission for the NetBSD IRIX module to map it. Rerun the updated
+`xiriprep` with the same donor and login to add them to an existing desktop.
+[Recorder files and checksums](../packaging/xiriprep/plans/6.5.22f.recorder) · [Movie capture status](results/2026-12-02-indy-live-preview.md#media-recorder)
 
 After rebooting with an IndyCam attached, the desktop's `camera` icon uses
 SGI's original device artwork. Run `/emul/irix/usr/sbin/vlinfo` as the desktop

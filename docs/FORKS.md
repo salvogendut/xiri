@@ -69,6 +69,8 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
+On December 4 we checked upstream `472603db`. Its integration on the separate Octane topic is paused. The Indy VINO fix is based on the qualified `b5fff198` and passed the full library suite and the original IRIX movie, still and live-preview checks. [Indy recording results](results/2026-12-04-indy-recorder.md)
+
 The live-preview cycle rechecked upstream `00124b267a99`. IRIS `b5fff198` already contains it and ran the original and XiriBSD guests, including the C922 check. [Live preview results](results/2026-12-02-indy-live-preview.md)
 
 The Indy still-capture cycle rechecked upstream `00124b267a99`. The tested
