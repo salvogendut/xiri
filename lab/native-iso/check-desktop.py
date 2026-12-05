@@ -116,6 +116,10 @@ def camera_icon(guest, connected):
     other = f'{icons}/camera-test-user-link'
     link = '1:ImdDeviceModel:C%3a12 T%3a3 S%3a16 ftr%3acamera!o='
     if connected:
+        raster = guest.read_text('DISPLAY=:0 /usr/local/bin/mediarecorder '
+                                 '--xiri-indy-raster && echo yes || echo no').strip()
+        if raster == 'yes':
+            link = '/usr/local/share/xiri/camera'
         guest.command(f'test "$(readlink {icons}/camera)" = "{link}"')
         guest.command(f"su -f xiritest -c 'ln -s / {other}'")
     else:

@@ -1,0 +1,29 @@
+#!/rescue/sh
+# SGI File Manager opens QuickTime movies through this name on PATH.
+set -eu
+app=/emul/irix/usr/sbin/mediaplayer
+lib=/usr/local/libexec/xiri/videoin-x11.so
+indy_raster()
+{
+    case ${DISPLAY:-} in :*|127.0.0.1:*|localhost:*) ;; *) return 1 ;; esac
+    test -c /emul/irix/dev/vino && test -x "$app" && test -x "$lib" &&
+        test "$(/usr/bin/sha256 -q "$app")" = 672e72c4ae6a06c37838d4daabb1ae55957cbcf0c06ce59ae97ca77513f79cd6
+}
+if test "$#" -eq 1 && test "$1" = --xiri-indy-raster; then
+    indy_raster
+    exit $?
+fi
+if indy_raster; then
+    export XIRI_RECORDER_MOVIE_PORTS=player
+    export _RLDN32_LIST="$lib:${_RLDN32_LIST:-DEFAULT}"
+    # SGI's graphics port can draw each decoded frame on the Xlib front buffer.
+    export MVGFX_DRAW_IMMEDIATELY=1
+    # The donor's OPEN rule quotes LEADER after File Manager escapes its spaces.
+    if test "$#" -eq 1 && test ! -f "$1"; then
+        case $1 in *'\ '*)
+            path=$(printf '%s\n' "$1" | sed 's/\\ / /g')
+            if test -f "$path"; then set -- "$path"; fi ;;
+        esac
+    fi
+fi
+exec "$app" "$@"
