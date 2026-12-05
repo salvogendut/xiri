@@ -73,9 +73,7 @@ def prepare(guest, release, filesystem):
     mount = 'ffs /dev/sd1c' if filesystem else 'cd9660 /dev/cd0a'
     cmd(f'mkdir -p /cdrom && mount -r -t {mount} /cdrom')
     cmd('test -x /usr/local/sbin/xiriprep && test ! -e /emul/irix && test ! -e /home/native/.xsession')
-    # sysinst's offline installation leaves this new lab Indy unnamed.
-    cmd("printf '%s\\n' xiriindy >/etc/myname && hostname xiriindy")
-    cmd("getent hosts xiriindy >/dev/null || echo '127.0.0.1 xiriindy' >>/etc/hosts")
+    cmd('test "$(hostname)" = xiriindy')
     cmd("/usr/local/libexec/xiri/setup-xiri-user.sh xiritest && usermod -p \"$(pwhash -b 5 xiritest)\" xiritest")
     prefs = '/usr/people/xiritest/.Xresources'
     cmd(f"su -f xiritest -c 'echo \"UXTerm*scrollBar: true\" > {prefs}; echo \"exec ctwm\" > ~/.xsession'")
@@ -116,6 +114,10 @@ def camera_icon(guest, connected):
     other = f'{icons}/camera-test-user-link'
     link = '1:ImdDeviceModel:C%3a12 T%3a3 S%3a16 ftr%3acamera!o='
     if connected:
+        raster = guest.read_text('DISPLAY=:0 /usr/local/bin/mediarecorder '
+                                 '--xiri-indy-raster && echo yes || echo no').strip()
+        if raster == 'yes':
+            link = '/usr/local/share/xiri/camera'
         guest.command(f'test "$(readlink {icons}/camera)" = "{link}"')
         guest.command(f"su -f xiritest -c 'ln -s / {other}'")
     else:

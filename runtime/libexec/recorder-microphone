@@ -14,7 +14,7 @@ needs_audio_action()
     esac
 }
 case "$#:${1:-}" in
-    1:--needs-audio-action) needs_audio_action; exit $? ;;
+    1:--needs-audio-action) needs_audio_action || /usr/local/bin/mediarecorder --xiri-indy-raster; exit $? ;;
     0:) ;;
     *) echo 'Usage: recorder-microphone [--needs-audio-action]' >&2; exit 2 ;;
 esac
@@ -29,4 +29,4 @@ if needs_audio_action; then
     export _RLDN32_LIST="$lib:$list"
     exec "$app" "$@" -allowmenu audio
 fi
-exec "$app" "$@"
+exec /usr/local/bin/mediarecorder "$@"

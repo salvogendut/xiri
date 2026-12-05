@@ -88,6 +88,22 @@ ready(int fd, short events)
     return result == 1 && p.revents == events ? 1 : result == 0 ? 0 : -1;
 }
 
+/* Xt waits for both the VINO FIFO and other inputs through select(). */
+static int
+selected(int consumer, int watcher, int queued)
+{
+    if ((unsigned)consumer >= 32 || (unsigned)watcher >= 32)
+        return 0;
+    word both = (1U << consumer) | (1U << watcher);
+    word bits = both, timeout[2] = { 0, 0 };
+    word args[6] = { 1U + (unsigned)(consumer > watcher ? consumer : watcher),
+        (word)&bits, 0, 0, (word)timeout, 0 };
+    struct reply r;
+    probe_call(1100, args, &r);
+    return !r.error && r.value == (queued ? 2U : 0U) &&
+        bits == (queued ? both : 0U);
+}
+
 /* Read two native UYVY frames directly into the producer's shared
  * mapping. Inspect them only through the consumer's independently mapped
  * address. The moving ramp distinguishes new frames from stale copies. */
@@ -256,11 +272,14 @@ test_dm_fifo(unsigned extra)
     entry[0] = HEADER;
     entry[4] = block[0];
     entry[words - 1] = 0x123456;
-    if (ready(watcher, 1) != 0 || request(consumer, NFILLED, 0) != 0 ||
+    if (!selected(consumer, watcher, 0) ||
+        ready(watcher, 1) != 0 || request(consumer, NFILLED, 0) != 0 ||
         request(consumer, DEQUEUE, output) != -16 ||
         request(producer, ENQUEUE, entry) || ready(watcher, 1) != 1 ||
         ready(consumer, 1) != 1 || request(consumer, NFILLED, 0) != 0)
         return 57;
+    if (!selected(consumer, watcher, 1))
+        return 65;
     /* A queued record can contain zero, one or several samples. */
     entry[3] = 2;
     if (request(producer, ENQUEUE, entry) || request(consumer, NFILLED, 0) != 2 ||
@@ -277,7 +296,8 @@ test_dm_fifo(unsigned extra)
     if (request(consumer, NFILLED, 0) != 2 ||
         trap3(IOCTL, consumer, RELEASE, received[4]) ||
         request(consumer, DEQUEUE, output) || received[3] != 2 ||
-        request(producer, NFILLED, 0) != 0 || ready(watcher, 1) != 0)
+        request(producer, NFILLED, 0) != 0 || ready(watcher, 1) != 0 ||
+        !selected(consumer, watcher, 0))
         return 63;
     data = map_memory(consumer, SELECT_BLOCK, received[4], FRAME);
     if (!data || data[0] != 45 || data[FRAME - 1] != 63)
