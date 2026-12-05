@@ -190,14 +190,18 @@ For QuickTime movie export, the recorder also opens
 `/usr/lib32/dmedia/imageconverters/libqtvideo.so` to encode Apple Video
 (RPZA) samples. The importer follows the donor's library link, verifies the
 target's SHA-256, and installs the file at the path SGI opens under
-`/emul/irix`. Both libraries need mode 0555. Rerun the updated `xiriprep`
+`/emul/irix`. The recorder supplement also imports the movie ports
+`mvaudio.so`, `mvrenderGL.so` and `mvopenglx.so` under
+`/emul/irix/usr/lib32/dmedia/movie/`. These libraries need mode 0555. Rerun the updated `xiriprep`
 with the same donor and login to add missing files to an existing desktop.
 [Recorder files and checksums](../packaging/xiriprep/plans/6.5.22f.recorder) · [Movie capture checks](results/2026-12-04-indy-recorder.md)
 
 After rebooting with an IndyCam attached, the desktop's `camera` icon uses
 SGI's original device artwork. Double-click it to open SGI Media Recorder.
 With the matching kernel and module, its **General** task records QuickTime
-video with sound to the desktop user's home directory.
+video with sound to the desktop user's home directory. Double-click the
+saved file in File Manager to open SGI Media Player.
+[Standalone playback, audio clock and host webcam](results/2026-12-04-indy-recorder.md#opening-a-saved-movie-from-file-manager)
 [Recorder checks and required revisions](results/2026-12-04-indy-recorder.md#indycam-with-stereo-sound)
 
 Run `/emul/irix/usr/sbin/vlinfo` as the desktop

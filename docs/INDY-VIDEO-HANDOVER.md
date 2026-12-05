@@ -2,6 +2,8 @@
 
 On the emulated 6.5.22f R4400 Indy, SGI Video In shows live IndyCam input. SGI Media Recorder's **General** task now saves 320×240 stereo movies at 28.7 frames/s from **Camera** and 29.3 frames/s from **Microphone → Movie from Connected Source → IndyCam**. Both files replayed the synthetic 660 Hz tone on both channels. A recorder restored through 4Dwm also showed live IndyCam and saved stereo video at 29.6 frames/s. Its Play button now replays the saved 320×240 picture and stereo sound in the original window. [Playback and screenshot](results/2026-12-04-indy-recorder.md#playback-inside-sgi-media-recorder) The O2-derived 6.5.30f donor passed the shared audio checks and has no Indy VINO software. [Test settings, measurements and reproduction](results/2026-12-04-indy-recorder.md#media-recorder-after-a-saved-4dwm-login)
 
+Double-clicking a saved IndyCam movie in File Manager now opens the original SGI Media Player. A separate live-preview check used the workstation’s Logitech C922. [Standalone playback, screenshot and webcam configuration](results/2026-12-04-indy-recorder.md#opening-a-saved-movie-from-file-manager)
+
 ## Starting point as of November 28, 2026
 
 XiriBSD runs NetBSD/sgimips, native Xorg with accelerated Newport graphics, and a loadable IRIX compatibility module. The SGI desktop, Video Library (VL) and applications come from the owner's installed IRIX donor disk. The qualification systems are emulated Indys.

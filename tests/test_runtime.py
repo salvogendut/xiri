@@ -60,6 +60,7 @@ class RuntimeInstallTests(unittest.TestCase):
         self.assertEqual(cdrom.read_text(), 'xiri_cdrom=YES\n')
         self.assertTrue(os.access(self.stage/'etc/rc.d/xiri_cdrom', os.X_OK))
         self.assertTrue(os.access(self.stage/'usr/local/libexec/xiri/cdromd', os.X_OK))
+        self.assertEqual((self.stage/'usr/local/bin/mediaplayer').stat().st_mode & 0o777, 0o555)
         self.assertTrue(os.access(self.stage/'usr/local/libexec/xiri/recorder-microphone', os.X_OK))
         self.assertEqual((self.stage/'usr/local/libexec/xiri/recorder-audio.so').stat().st_mode & 0o777, 0o555)
         self.assertEqual((self.stage/'usr/local/share/xiri/camera').read_text().strip(), 'XiriIndyCamera')

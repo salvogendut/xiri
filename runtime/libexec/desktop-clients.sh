@@ -143,6 +143,13 @@ if test -f "$saved"; then
         sed -i -e "\|$recorder_command|s|/emul/irix/usr/sbin/mediarecorder|/usr/local/bin/mediarecorder|" \
             "$saved" || echo 'Could not update the saved Indy recorder command.' >&2
     fi
+    # Media Player includes the movie pathname after its executable in WM_COMMAND.
+    player_command='^[[:blank:]]*command[[:blank:]]*"/emul/irix/usr/sbin/mediaplayer["[:blank:]]'
+    if test ! -L "$saved" && grep -q "$player_command" "$saved" &&
+        /usr/local/bin/mediaplayer --xiri-indy-raster; then
+        sed -i -e "\|$player_command|s|/emul/irix/usr/sbin/mediaplayer|/usr/local/bin/mediaplayer|" \
+            "$saved" || echo 'Could not update the saved Indy player command.' >&2
+    fi
 fi
 printf 'mode=%s file=%s\n' "$restore" "$saved" >"$job/restore"
 observe wm /emul/irix/usr/bin/X11/4Dwm -launch -display "$DISPLAY" \

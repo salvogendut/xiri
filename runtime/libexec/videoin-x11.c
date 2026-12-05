@@ -1,7 +1,7 @@
-/* SGI Video In and Media Recorder on the 6.5.22f Indy present ABGR frames to a front
+/* SGI Indy video and movie applications present ABGR frames to a front
  * buffer. Present that raster with Xlib on the Newport screen's TrueColor
  * visual. An indirect Mesa context costs much of a 256 MB Indy's memory.
- * This adapter is selected only by the launcher for this vendor binary. */
+ * The local launchers select this adapter for known vendor binaries. */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <stdlib.h>
@@ -40,15 +40,22 @@ component_table(unsigned table[256], unsigned mask)
 }
 
 /* libmovie opens its ports after creating shared-address capture workers.
- * Load them locally while the recorder still owns its VM. SGI rld keys each
+ * Load them locally before the shared-address workers start. SGI rld keys each
  * dlopen on the exact spelling used by libmovie, including the slashes. */
 static void
 load_movie_ports(void)
 {
     static int loaded;
-    if (loaded || !getenv("XIRI_RECORDER_MOVIE_PORTS"))
+    if (loaded)
+        return;
+    const char *client = getenv("XIRI_RECORDER_MOVIE_PORTS");
+    if (!client)
         return;
     loaded = 1;
+    /* A fresh standalone player first decodes RPZA after starting its audio
+     * worker. The recorder already has this codec open after an export. */
+    if (strcmp(client, "player") == 0)
+        (void)dlopen("/usr/lib32/dmedia/imageconverters/libqtvideo.so", IRIX_RTLD_LAZY);
     (void)dlopen("//usr/lib32/dmedia/movie//mvaudio.so", IRIX_RTLD_LAZY);
     (void)dlopen("//usr/lib32/dmedia/movie//mvrenderGL.so", IRIX_RTLD_LAZY);
     (void)dlopen("//usr/lib32/dmedia/movie//mvopenglx.so", IRIX_RTLD_LAZY);

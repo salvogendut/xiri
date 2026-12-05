@@ -200,3 +200,38 @@ On December 5 the emulated R4400 Indy running XiriBSD with the 6.5.22f donor rec
 The 6.5.22f recorder supplement imports SGI’s `mvaudio.so`, `mvrenderGL.so` and `mvopenglx.so` from the owner’s donor into `/emul/irix/usr/lib32/dmedia/movie/`. The recorder loads them locally before it creates workers that share its address space. The native HAL2 driver publishes its measured revision, and the compatibility module reports it to SGI applications. The local Xlib renderer advertises the ABGR format it draws and applies the recorder's viewport and orthographic transforms for playback. The O2-derived 6.5.30f donor has its own import plan and supplies no Indy VINO software. [NetBSD playback changes](https://github.com/salvogendut/NetBSD-xiri/pull/15)
 
 To repeat the desktop check, open Camera, record several seconds with the General task, press Stop and wait for the clip to appear. Select that clip and press Play. Watch the moving ramp during the **Playing movie clip** caption and measure the speaker output during that interval. Let the recorder return to preview and press Play on the same clip again. For the framebuffer comparison use `lab/sgi-video/compare-preview.py --recorder` with the top-left corner of the movie raster on each system.
+
+## Opening a saved movie from File Manager
+
+Double-clicking a QuickTime file in SGI File Manager launches SGI Media Player. The earlier **Play** check covered the separate player embedded in Media Recorder. On original IRIX 6.5.22f, the standalone player opened the reference camera movie, displayed the moving grayscale ramp and played its 660 Hz tone on both channels. The same file on XiriBSD initially produced the reported loader error for `//usr/lib32/dmedia/movie//mvrenderGL.so`.
+
+On the local 6.5.22f Indy, the desktop now starts the original Media Player through `/usr/local/bin/mediaplayer`. Its Xlib adapter opens SGI’s movie ports and the RPZA codec before the playback workers share the address space. The SGI graphics port’s `MVGFX_DRAW_IMMEDIATELY` setting displays each decoded frame on the front buffer. The wrapper also accepts the space escapes SGI File Manager supplies in its QuickTime file action. Restored 4Dwm sessions use the same local launcher for this player. The O2-derived 6.5.30f donor has a different Media Player executable and no VINO. Its launcher passed the arguments through to the original executable.
+
+The desktop test double-clicked `/var/tmp/Xiri Movie Test/Indy Test.mov` as `xiritest`, then clicked **Play**. The seven-second, 320×240 RPZA file had SHA-256 `17efb1648d1b969741da7b1e63e67d6d68a58ac09b74810f695852ddbea4dbd1`. Its eight bar colors matched the original IRIX playback. Comparing two frames found 24,960 changed pixels on XiriBSD and 24,804 on IRIX, in the moving ramp. Xorg retained its PID through playback.
+
+![SGI Media Player displaying the synthetic reference movie at 5.072 seconds on XiriBSD](2026-12-05-indy-mediaplayer.png)
+
+### HAL2 playback clock
+
+The reference movie has 44.1 kHz stereo audio. On a freshly booted Indy at the default 48 kHz, Media Player opened its output port and called the older `ALsetparams` to select 44.1 kHz. That request failed and `ALgetparams` still reported 48 kHz. The nominal 660 Hz tone measured about 718 Hz on both channels. Starting with HAL2 at 44.1 kHz produced the original 660 Hz on both speakers in 30 quarter-second windows, with 24,960 pixels changing between two displayed frames.
+
+The manual webcam test image sets the following line in `/etc/rc.local`, before desktop clients acquire the audio device. This Indy reported 44.1 kHz for both playback and capture. Its synthetic microphone fixture uses the same rate. Other installations retain their existing defaults. Runtime switching through the older IRIX audio call is still open.
+
+```sh
+/usr/bin/audiocfg set 0 p slinear_be 16 2 44100
+```
+
+A cold boot of a copy of the finished manual image confirmed the setting survived restart. SGI Media Recorder saved a fresh 5,231,889-byte movie from synthetic IndyCam and microphone input as `xiritest` (SHA-256 `112798bad392a0b93daebec92a00f4468419cb72633b3e35014b58e7a69ee332`). Double-clicking it in File Manager and pressing **Play** changed 24,960 pixels in the video pane and reproduced 660 Hz on both channels in 33 quarter-second windows. Xorg kept PID 2611 through recording and playback.
+
+### Using a host webcam
+
+The earlier recorder test launcher selected the emulator’s synthetic pattern. To use the host’s first V4L2 webcam on this version of IRIS, select the camera in the machine configuration.
+
+```toml
+[[devices]]
+type = "camera"
+at = "video"
+backend = "webcam:0"
+```
+
+On this workstation, IRIS `d4617493` identified the Logitech C922 at `/dev/video0`, opened 800×600 YUYV at 24 fps and reported receipt of its first frame. SGI Video In displayed a changing 640×476 preview under XiriBSD. Two XWD streams from the window went directly to `cksum` and returned 4105251645 and 3328074922 for 1,221,744 bytes each. No webcam image or recording was retained. The standalone playback test and its screenshot used synthetic video and audio. The manual bundle selects the C922 for video and a synthetic microphone for sound.

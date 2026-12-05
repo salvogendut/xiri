@@ -155,6 +155,10 @@ With the matching audio module, Record and Stop save a QuickTime movie with
 stereo sound at the default HAL2 hardware clock.
 [IndyCam recordings and tested versions](../docs/results/2026-12-04-indy-recorder.md#indycam-with-stereo-sound)
 
+Double-click a saved QuickTime movie in SGI File Manager to open SGI Media
+Player. The local Indy launcher loads the donor’s renderer and RPZA decoder.
+[Desktop playback and host webcam configuration](../docs/results/2026-12-04-indy-recorder.md#opening-a-saved-movie-from-file-manager)
+
 FAM appends to `/var/log/xiri-fam.log` by default. Set `xiri_famd_logfile`
 in `/etc/rc.conf.d/xiri_famd` to use another file at the next service start.
 Its parent directory must exist and be writable by the service launcher.
