@@ -73,9 +73,7 @@ def prepare(guest, release, filesystem):
     mount = 'ffs /dev/sd1c' if filesystem else 'cd9660 /dev/cd0a'
     cmd(f'mkdir -p /cdrom && mount -r -t {mount} /cdrom')
     cmd('test -x /usr/local/sbin/xiriprep && test ! -e /emul/irix && test ! -e /home/native/.xsession')
-    # sysinst's offline installation leaves this new lab Indy unnamed.
-    cmd("printf '%s\\n' xiriindy >/etc/myname && hostname xiriindy")
-    cmd("getent hosts xiriindy >/dev/null || echo '127.0.0.1 xiriindy' >>/etc/hosts")
+    cmd('test "$(hostname)" = xiriindy')
     cmd("/usr/local/libexec/xiri/setup-xiri-user.sh xiritest && usermod -p \"$(pwhash -b 5 xiritest)\" xiritest")
     prefs = '/usr/people/xiritest/.Xresources'
     cmd(f"su -f xiritest -c 'echo \"UXTerm*scrollBar: true\" > {prefs}; echo \"exec ctwm\" > ~/.xsession'")
