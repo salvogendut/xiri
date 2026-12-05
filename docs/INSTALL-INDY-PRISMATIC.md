@@ -5,12 +5,12 @@ Your first login opens the native NetBSD **ctwm** desktop. You can complete
 the installation with just the ISO and a blank disk. When you later run
 `xiriprep`, it reads the IRIX programs, libraries, fonts and desktop artwork
 from your donor image. The installer ISO for this build is
-`.work/images/xiribsd-11.99.11-03-2026-12-02.iso` in the Xiri checkout.
+`.work/images/xiribsd-11.99.11-04-2026-12-05.iso` in the Xiri checkout.
 If you already installed an earlier XiriBSD Indy ISO, keep that disk
 and go straight to the [tools CD instructions](XIRIPREP.md#use-the-tools-cd-on-an-existing-indy).
-The IndyCam desktop and SGI Video Panel need the matching revision 03 kernel,
-module and runtime. For a camera test on the workstation, use the prepared
-6.5.22f Indy disk. [Test image and launcher](XIRI-IMAGE.md#indy-images-created-with-xiriprep)
+Revision 04 adds the recorder and movie playback support for the Indy 6.5.22f
+donor. The O2-derived 6.5.30f donor uses its own desktop and audio import
+plan. [Installer checks](results/2026-12-05-indy-installer.md)
 
 ## 1. Attach the disk and CD
 
@@ -22,7 +22,7 @@ follow the installation in the Prismatic window.
 | In **F9 → Media** | What to attach |
 | --- | --- |
 | **SCSI ID 1 → New disk…** | Choose **Raw**, enter **6144 MiB**, give it a new filename such as `xiribsd-indy.raw`, then select **Create disk and attach to draft**. The installer will format this disk. |
-| **SCSI ID 6 → CD-ROM** | Select `xiribsd-11.99.11-03-2026-12-02.iso`. |
+| **SCSI ID 6 → CD-ROM** | Select `xiribsd-11.99.11-04-2026-12-05.iso`. |
 
 ## 2. Boot the CD
 
@@ -73,9 +73,11 @@ The first boot builds the font cache. When **xdm** appears, log in with the
 account you created. You should see a **1280×1024 ctwm desktop** with a terminal.
 [Screenshot of the installed desktop](results/2026-11-27-native-indy-ctwm.png)
 
-An offline sysinst installation can leave the hostname empty. Before preparing
-4Dwm, give the standalone Indy the hostname `xiriindy` so SGI File Manager
-can move files between local folders and the Dumpster. New lab installations use the same name. [Hostname setup and verification](IRIX-FILEMANAGER.md#host-configuration)
+The standalone Indy starts with hostname `xiriindy`. When preparing the
+desktop, `xiriprep` makes sure that name resolves locally so SGI File Manager
+can move files between the home folder and the Dumpster. If an earlier
+installation has an empty hostname, set it before starting 4Dwm.
+[Hostname setup and verification](IRIX-FILEMANAGER.md#host-configuration)
 
 The installed system includes `xiriprep`. Run it as root with your donor
 image and the login you want to use for 4Dwm.
