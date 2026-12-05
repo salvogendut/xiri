@@ -73,6 +73,10 @@ The first boot builds the font cache. When **xdm** appears, log in with the
 account you created. You should see a **1280×1024 ctwm desktop** with a terminal.
 [Screenshot of the installed desktop](results/2026-11-27-native-indy-ctwm.png)
 
+An offline sysinst installation can leave the hostname empty. Before preparing
+4Dwm, give the standalone Indy the hostname `xiriindy` so SGI File Manager
+can move files between local folders and the Dumpster. New lab installations use the same name. [Hostname setup and verification](IRIX-FILEMANAGER.md#host-configuration)
+
 The installed system includes `xiriprep`. Run it as root with your donor
 image and the login you want to use for 4Dwm.
 [Import a CHD from CD or a raw image from disk](XIRIPREP.md#read-a-donor-from-external-media)

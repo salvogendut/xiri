@@ -28,6 +28,19 @@ owner's imported IRIX files. Use the standalone IRIS launcher for this camera
 test. [Installer and release checks](results/2026-12-02-indy-installer.md) ·
 [Video Panel screenshot and controls](results/2026-12-02-xiribsd-video-panel.md)
 
+### IndyCam with a workstation microphone
+
+On the project workstation, start the 6.5.22f Indy named `xiriindy` with
+the following command. This test bundle selects webcam 0 and the Logitech
+C922 microphone. Log in to xdm as `xiritest` with password `xiritest`.
+
+```sh
+~/Dev/xiri/.work/images/indycam-live-mic-6.5.22f/run-iris.sh
+```
+
+To select the workstation's default microphone instead, prefix the command
+with `XIRI_MIC_SOURCE=@DEFAULT_SOURCE@`. [Recording, volume and Dumpster checks](results/2026-12-05-indy-mic-dumpster.md)
+
 ### SuperIRIX Indy 6.5.22m
 
 The private test disk is
