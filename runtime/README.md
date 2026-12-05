@@ -146,6 +146,19 @@ launch. Install the library executable (mode 555) so the NetBSD IRIX module
 can map it. The filetype action uses NetBSD's `/rescue/sh` when invoked by
 SGI File Manager. [Setup, screenshots and replay checks](../docs/results/2026-11-28-indy-recorder-overlays.md)
 
+For a local 6.5.22f Indy display, `/usr/local/bin/mediarecorder` launches the
+original SGI recorder with the Xlib raster used for Video In. The launcher
+checks the executable fingerprint and the VINO device. The desktop Camera action uses this
+launcher and selects **Movie / IndyCam / General**. From the microphone icon,
+select **Movie from Connected Source → IndyCam** to use the same recorder.
+With the matching audio module, Record and Stop save a QuickTime movie with
+stereo sound at the default HAL2 hardware clock.
+[IndyCam recordings and tested versions](../docs/results/2026-12-04-indy-recorder.md#indycam-with-stereo-sound)
+
+Double-click a saved QuickTime movie in SGI File Manager to open SGI Media
+Player. The local Indy launcher loads the donor’s renderer and RPZA decoder.
+[Desktop playback and host webcam configuration](../docs/results/2026-12-04-indy-recorder.md#opening-a-saved-movie-from-file-manager)
+
 FAM appends to `/var/log/xiri-fam.log` by default. Set `xiri_famd_logfile`
 in `/etc/rc.conf.d/xiri_famd` to use another file at the next service start.
 Its parent directory must exist and be writable by the service launcher.
@@ -385,6 +398,11 @@ Xmahjongg is launched on demand. See the
 ### Saved application sessions
 
 The original `4Dwm -launch` owns the application list, geometry and desk files.
+On a local 6.5.22f Indy, login changes the saved bare Media Recorder command
+to `/usr/local/bin/mediarecorder` before 4Dwm reads it. This lets a restored
+camera window use the same X11 renderer as the desktop icon. SGI saves only
+the executable name, so it chooses the input and recording task again on launch.
+
 The runtime no longer forces `SG_manageSession` or `SG_autoSave` off. The
 original Window Settings panel selects **Continuously** or **Explicitly**;
 **Set Home Session** records the explicit choice. The current TCP display
