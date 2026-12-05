@@ -12,11 +12,22 @@ File Manager builds a local-host cache using `gethostname()` and
 `gethostbyname()`. A failed lookup can make Rename and Make Copy report
 that an existing local file does not exist.
 
-For the standalone test image, `/etc/hosts` contains:
+For a newly installed, unnamed standalone Indy, run the following as root
+before the first 4Dwm login. NetBSD reads `/etc/myname` at boot when
+`hostname` in rc.conf is empty.
 
-```text
-127.0.0.1 xiri-indy
+```sh
+printf '%s\n' xiriindy > /etc/myname
+hostname xiriindy
+getent hosts xiriindy >/dev/null || echo '127.0.0.1 xiriindy' >> /etc/hosts
+getent hosts "$(hostname)"
 ```
+
+With a blank hostname, the window title starts with `:/usr/people/` and
+discarding a real file can report that it does not exist. On the corrected
+image the title starts with `xiriindy:/usr/people/`. Discard and recovery
+preserved the movie's checksum and mode after a cold boot.
+[Indy desktop retest](results/2026-12-05-indy-mic-dumpster.md)
 
 For another NetBSD host, use its actual hostname and an appropriate local
 IPv4 address. Check `hostname` and `getent hosts "$(hostname)"`. An imported

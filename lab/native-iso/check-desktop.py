@@ -73,6 +73,9 @@ def prepare(guest, release, filesystem):
     mount = 'ffs /dev/sd1c' if filesystem else 'cd9660 /dev/cd0a'
     cmd(f'mkdir -p /cdrom && mount -r -t {mount} /cdrom')
     cmd('test -x /usr/local/sbin/xiriprep && test ! -e /emul/irix && test ! -e /home/native/.xsession')
+    # sysinst's offline installation leaves this new lab Indy unnamed.
+    cmd("printf '%s\\n' xiriindy >/etc/myname && hostname xiriindy")
+    cmd("getent hosts xiriindy >/dev/null || echo '127.0.0.1 xiriindy' >>/etc/hosts")
     cmd("/usr/local/libexec/xiri/setup-xiri-user.sh xiritest && usermod -p \"$(pwhash -b 5 xiritest)\" xiritest")
     prefs = '/usr/people/xiritest/.Xresources'
     cmd(f"su -f xiritest -c 'echo \"UXTerm*scrollBar: true\" > {prefs}; echo \"exec ctwm\" > ~/.xsession'")
@@ -304,7 +307,9 @@ def run(args, work):
                              '[scsi.2]\nscratch = true\nsize_mb = 16\noverlay = false\n'
                              f'path = {json.dumps(str(scratch))}\n')
     try:
-        result = desktop(cold_root(boot), args.output.resolve(), password,
+        guest = cold_root(boot)
+        guest.command('test "$(hostname)" = xiriindy && getent hosts xiriindy >/dev/null')
+        result = desktop(guest, args.output.resolve(), password,
                          check_vino=args.check_vino, check_camera_icon=args.check_camera_icon,
                          check_no_videod=args.release == '6.5.30f')
         poweroff(boot)

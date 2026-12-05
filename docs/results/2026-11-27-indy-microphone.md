@@ -147,6 +147,9 @@ The retained workstation build has `iris` and `iris-ci` under
 matching module under `.work/builds/indy-microphone-20261127`. These tests
 used private overlays of the November 27 desktop CHDs.
 
+The [workstation microphone launcher and movie replay check](2026-12-05-indy-mic-dumpster.md)
+automate the FIFO setup and reconnect it for successive recordings.
+
 For a live microphone on a Linux workstation with PulseAudio or PipeWire's
 PulseAudio service, create a FIFO in a private directory. Set `input_file`
 in the Indy emulator's existing `[audio]` section to its absolute path,
