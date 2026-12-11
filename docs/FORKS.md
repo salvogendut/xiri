@@ -69,6 +69,19 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
+The December 11 Windows storage check found upstream `ee3a6cc2` already in
+the fork. IRIS candidate `6668979f` adopts upstream’s raw overlay sidecar
+replacement and background sync so another open append handle can survive a
+flush or reopen. The read-only raw disk flush fix remains in place.
+[IRIS PR 8](https://github.com/salvogendut/iris/pull/8)
+
+On the candidate, all 132 Linux storage tests passed with both default and CI
+features. Both runs included the 16 formerly failing recovery, flush and
+snapshot cases. Those same cases passed in both native Windows runs at the
+matching upstream revision. GitHub declined a fresh Windows run on the fork
+because its Actions workflows were disabled.
+[Upstream Windows test log](https://github.com/techomancer/iris/actions/runs/48013415687/job/147296562760)
+
 On December 11 we integrated 14 upstream commits through `ee3a6cc2` and
 tested the merge at `328c5ce1`. IRIS now uses upstream’s bounded HAL2 AES
 loopback and network settings persistence. The fork retains its Codec B
