@@ -69,6 +69,21 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
+On December 11 we integrated 14 upstream commits through `ee3a6cc2` and
+tested the merge at `328c5ce1`. IRIS now uses upstream’s bounded HAL2 AES
+loopback and network settings persistence. The fork retains its Codec B
+microphone input and checks that closing a network session releases its listener.
+The accelerated core suite passed 6,058 tests (68 ignored), the GUI controller
+suite passed 190 (one ignored), and all 10 guest-clock tests passed.
+
+The accelerated Linux build booted the XiriBSD R4400 Indy with both 6.5.22f
+and 6.5.30f desktops. Each logged in through xdm, displayed Toolchest, Icon
+Catalog, winterm and xclock at 1280×1024, and powered off. On the R10000 O2,
+`xiritest` opened 4Dwm and `netbsdtest` opened ctwm at 1280×1024. Both
+logged out to xdm and the O2 returned to its graphical PROM on shutdown.
+For a framed O2, wait for the serial login prompt and use the monitor’s
+`key` command to type into xdm. [IRIS PR 7](https://github.com/salvogendut/iris/pull/7)
+
 On December 5 the microphone and File Manager retest fetched upstream
 `472603db` and used IRIS `d4617493`, which includes it. The upstream
 integration is tracked in [IRIS PR 5](https://github.com/salvogendut/iris/pull/5).
