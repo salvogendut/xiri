@@ -42,6 +42,12 @@ the owner's current levels to `/var/db/mixer0.conf` at clean shutdown and
 restores them at boot. We verified 128,128 and mute off after a cold boot
 and again after xdm login.
 
+## Manual camera and speech check
+
+On December 11, the tester reported recording a clip of themselves speaking
+on the emulated Indy with the IRIX 6.5.22f desktop. They replayed the saved
+clip and confirmed they could see the video and hear their voice.
+
 ## Playback checks
 
 On a disposable copy we supplied a changing test pattern and an 880 Hz
