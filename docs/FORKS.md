@@ -69,6 +69,24 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
+On December 11 we checked `techomancer/iris` at `ee3a6cc2`, already included
+in the fork’s `xiri` branch at `aaa2f555`. Two independent upstream PRs are
+based on that revision.
+
+- [IndyCam and VINO, PR 958](https://github.com/techomancer/iris/pull/958)
+  passed 148 device and machine tests. A disposable original-media IRIX
+  6.5.22f Indy reported the camera connected. SGI’s `vidtomem` saved two
+  640×480 images from the NTSC test-pattern source. All eight bars matched
+  the reference colors and the moving portion differed between frames. On a
+  second cold boot, `vidtomem -z 1/2` saved a 320×240 SGI image with the
+  same eight correct bars.
+- [Newport RGB24 accelerated drawing, PR 957](https://github.com/techomancer/iris/pull/957)
+  passed 132 default Newport tests and four Vulkan hardware comparisons
+  on a Radeon 780M. The interpreter and forced JIT each passed 1,044
+  expected-pixel checks. In the combined JIT and wgpu suite, 263 tests
+  passed and the second-head VC2 checkpoint failed with a 0×0 size on
+  both the candidate and untouched upstream.
+
 The December 11 Windows storage check found upstream `ee3a6cc2` already in
 the fork. IRIS candidate `6668979f` adopts upstream’s raw overlay sidecar
 replacement and background sync so another open append handle can survive a
