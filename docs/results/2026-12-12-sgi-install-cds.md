@@ -71,6 +71,8 @@ Log in to 4Dwm as usual. If your NetBSD login belongs to `wheel`, **System → S
 
 Acrobat Reader 4.05b appears as **Applications → acroread**. Its SGI install hook calls `/usr/sbin/iconbookedit`, a second name for the original `iconcatalogedit` executable. An earlier launcher omitted this link and SGI recorded a successful installation without creating the icon. Rerunning the updated `install-entry.sh` repairs an already installed Reader and supplies the native `/usr/adobe` path its shell launcher needs. The 6.5.22f check opened Reader's first-run license dialog by double-click and installed xmahjongg 3.6.1 through **Customize Installation** from `/CDROM`. [Reader's Applications icon](2026-12-13-swmgr-acroread.png)
 
+On a separate 6.5.30f Indy, leaving **Product** blank opened the original SGI **Customize Installation** inventory from the matching supplement. It listed Freeware Shared Utilities as **New**. This check covered browsing the disc. The 6.5.22f check above also completed a package installation.
+
 Open **System → Software Manager**, authenticate, select the Applications disc, and enter `nedit` and `install`. Click **Customize Installation**, review the selection, then **Start**. Exit Software Manager after completion. Check the transaction with `/emul/irix/usr/sbin/versions -r /emul/irix nedit`. The updated launcher can list distributions on either mounted EFS or ISO-9660 media.
 
 | Product | Results on 6.5.22f and 6.5.30f |
