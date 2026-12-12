@@ -58,6 +58,19 @@ Set `sgi_cd` to your original disc image before running the commands. Use a new 
 
 ## Choose a package
 
+On the 6.5.22f manual Indy, the two menu choices correspond to these discs.
+
+| Software Manager source | Disc in the drive | Example product |
+| --- | --- | --- |
+| `/CDROM` | Xiri installer supplement, SCSI ID 4. Its top-level `dist` contains two products. | `fw_xmahjongg` and `fw_common` |
+| `/mnt/freeware` | Original SGI Applications CD, SCSI ID 5 | `acrobat` and `nedit` |
+
+The updated launcher passes the desktop CD to SGI as `/mnt/xiri-cdrom/dist`. Both names refer to the same mounted disc. Passing the uppercase name directly triggered SGI's attempt to run `mount_iso9660` and left **Customize Installation** empty. Leave **Product** blank to browse all products on the selected disc.
+
+Log in to 4Dwm as usual. If your NetBSD login belongs to `wheel`, **System → Software Manager** asks once for the **root password**. A regular user sees **Administrator account** and authenticates first as that account, then as root. To give a particular test login the one-prompt route, run `usermod -G wheel xiritest` as NetBSD root and log out and back in. This grants the account normal NetBSD `su` access to root. Desktop preparation leaves this an administrator's choice.
+
+Acrobat Reader 4.05b appears as **Applications → acroread**. Its SGI install hook calls `/usr/sbin/iconbookedit`, a second name for the original `iconcatalogedit` executable. An earlier launcher omitted this link and SGI recorded a successful installation without creating the icon. Rerunning the updated `install-entry.sh` repairs an already installed Reader and supplies the native `/usr/adobe` path its shell launcher needs. The 6.5.22f check opened Reader's first-run license dialog by double-click and installed xmahjongg 3.6.1 through **Customize Installation** from `/CDROM`. [Reader's Applications icon](2026-12-13-swmgr-acroread.png)
+
 Open **System → Software Manager**, authenticate, select the Applications disc, and enter `nedit` and `install`. Click **Customize Installation**, review the selection, then **Start**. Exit Software Manager after completion. Check the transaction with `/emul/irix/usr/sbin/versions -r /emul/irix nedit`. The updated launcher can list distributions on either mounted EFS or ISO-9660 media.
 
 | Product | Results on 6.5.22f and 6.5.30f |

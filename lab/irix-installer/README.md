@@ -37,7 +37,7 @@ fi
 umount /cdrom
 ```
 
-Log in through xdm as your usual IRIX desktop user. Open **System → Software Manager** in Toolchest or **DesktopTools → SoftwareManager** in Icon Catalog. Users outside `wheel` enter an administrator's login and authenticate with NetBSD `su`. On the development images use `netbsdtest` and its test password. On systems with a root password, the second `su` asks for it. The user's desktop retains its own identity.
+Log in through xdm as your usual IRIX desktop user. Open **System → Software Manager** in Toolchest or **DesktopTools → SoftwareManager** in Icon Catalog. A member of NetBSD's `wheel` group enters the root password once. Other users enter a wheel member's login and password, followed by the root password. The 6.5.22f manual Indy uses the one-prompt route for `xiritest`. [Disc choices and account setup](../../docs/results/2026-12-12-sgi-install-cds.md#choose-a-package)
 
 The launcher offers mounted ISO-9660 and EFS discs containing a top-level `dist` directory. For an unmounted disc in the second drive, it tries ISO-9660 on `/dev/cd1a`, then read-only EFS on `/dev/cd1h`, at `/mnt/freeware`. Direct EFS access requires the NetBSD kernel and sgimips device-node update described in the [SGI disc checks](../../docs/results/2026-12-12-sgi-install-cds.md). For the game, enter `fw_xmahjongg`, then `install` or `remove`. Pressing Return at the product prompt opens the whole disc. In SGI Software Manager open **Customize Installation**, review the selection and any conflicts, then click **Start**. Exit Software Manager after the transaction so the launcher can compile the affected desktop filetypes. Reopen Icon Catalog or start a fresh desktop session to see the new Freeware entry.
 

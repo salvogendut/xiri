@@ -34,6 +34,14 @@ if test "$#" -gt 1; then
     test "$choice" -le "$#"; shift "$((choice-1))"
 fi
 dist=$1
+if test "$dist" = /CDROM/dist; then
+    # SGI treats an uppercase /CDROM argument as a request to mount a device.
+    # Keep its saved source usable across sessions and disc changes.
+    alias=/mnt/xiri-cdrom
+    if test ! -e "$alias" && test ! -L "$alias"; then ln -s /CDROM "$alias"; fi
+    test "$alias/dist" -ef "$dist" || fail "$alias does not refer to the selected CD."
+    dist=$alias/dist
+fi
 printf '\033]0;Software Manager media\007' >/dev/tty
 echo 'Enter a product name to narrow the list, or press Return for the whole disc.'
 printf 'Product: '; IFS= read -r product

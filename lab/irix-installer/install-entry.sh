@@ -33,6 +33,28 @@ if test "$current" != "$original" && ! cmp -s software-manager "$entry"; then
         echo "Local changes in $entry" >&2; exit 1;
     }
 fi
+root=/emul/irix
+editor=$root/usr/sbin/iconbookedit
+test -x "$root/usr/sbin/iconcatalogedit"
+if test ! -e "$editor" && test ! -L "$editor"; then
+    ln -s iconcatalogedit "$editor"
+fi
+test -x "$editor" || { echo "Unusable catalog editor: $editor" >&2; exit 1; }
+# The Reader launcher uses native /bin/sh and an absolute Adobe pathname.
+# Reserve the same alias that the native desktop installer sets up when a
+# donor already contains Reader. This disk may acquire it later from a CD.
+if test ! -e /usr/adobe && test ! -L /usr/adobe; then
+    if test -d /var/db/xiri-install/created; then mkdir -p /var/db/xiri-install/created/usr/adobe; fi
+    ln -s "$root/usr/adobe" /usr/adobe
+fi
+# An earlier installer could record Reader while silently skipping its hook.
+reader=/usr/adobe/Acrobat4.0/bin/acroread
+icon=$root/usr/lib/desktop/iconcatalog/pages/C/Applications/acroread
+if test -x "$root$reader" && test ! -e "$icon" && test ! -L "$icon" &&
+    "$root/usr/sbin/versions" -r "$root" acrobat.sw.reader | grep -Eq '^I[[:space:]]+acrobat\.sw\.reader[[:space:]]'; then
+    LANG=C chroot "$root" /usr/sbin/iconbookedit -add "Category:File Name:$reader" -syspage Applications
+    test -L "$icon"
+fi
 for file in authorize manage desktop-artwork.sh; do
     install -m 555 "$file" "$dest/$file.new"
     mv -f "$dest/$file.new" "$dest/$file"
