@@ -1,5 +1,7 @@
 # IRIX application import and installation
 
+SGI Software Manager 4.1 also installs products from the original IRIX Applications and Installation Tools & Overlays CDs. The dual-release Indy check covers NEdit 5.3, the release-specific Desktop Tools and the EFS optical-media mount issue. [Procedure and results](results/2026-12-12-sgi-install-cds.md).
+
 The [Applications tab survey](results/2026-11-24-indy-applications.md)
 lists the working editors and Reader, the missing Netscape and Mozilla
 runtime files, and the graphics failure in Showcase on the current Indy pair.

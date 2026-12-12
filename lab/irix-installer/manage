@@ -18,12 +18,14 @@ if ! mount | grep -q ' on /mnt/freeware '; then
     mount -rt cd9660 /dev/cd1a /mnt/freeware 2>/dev/null || :
 fi
 set --
-for m in $(mount -t cd9660 | awk '{print $3}'); do
-    test -d "$m/dist" || continue
+while IFS= read -r m; do
+    test -n "$m" && test -d "$m/dist" || continue
     set -- "$@" "$m/dist"
     echo "$#) $m"
-done
-test "$#" -gt 0 || fail 'Attach the Freeware CD or mount the distribution disc.'
+done <<EOF
+$(mount -t cd9660,efs | sed -En 's,^.* on (/.*) type (cd9660|efs) .*,\1,p')
+EOF
+test "$#" -gt 0 || fail 'Mount an EFS or ISO-9660 disc containing a dist directory.'
 if test "$#" -gt 1; then
     printf 'Disc number: '; IFS= read -r choice
     case "$choice" in ''|*[!0-9]*|0) exit 1 ;; esac
