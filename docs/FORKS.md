@@ -69,9 +69,28 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
-On December 11 we checked `techomancer/iris` at `ee3a6cc2`, already included
-in the fork’s `xiri` branch at `aaa2f555`. Two independent upstream PRs are
-based on that revision.
+On December 12 upstream merged Newport RGB24 drawing at `0bcb206c` and
+IndyCam/VINO at `64a60e2b`. Both are in the fork’s `xiri` at `c4b7a8e3`.
+The fork uses the upstream drawing paths, camera backend and VINO worker.
+It retains the camera status and teardown interfaces and the paused snapshot
+loader that Prismatic calls. [IRIS integration PR 9](https://github.com/salvogendut/iris/pull/9)
+
+The merge candidate `9481766e` passed 6,045 accelerated core tests (66
+ignored) and four Vulkan drawing comparisons on a Radeon 780M. Disposable
+XiriBSD Indy guests with 6.5.22f (R4400) and 6.5.30f (R5000) both logged
+in through xdm, displayed Toolchest, Icon Catalog, winterm and xclock at
+1280×1024, and powered off. The 6.5.22f guest read back three IndyCam gain
+settings, restored the original controls, and captured two distinct 614,400-byte
+frames from the NTSC test pattern. The O2-derived 6.5.30f donor ran with its
+video service disabled. The tested standalone binaries are in
+`.work/emulators/iris-xiri-9481766e/accelerated/`.
+
+Prismatic 0.1.6 was rebuilt locally against `c4b7a8e3`. Its suite passed
+224 tests (8 ignored), including releasing VINO on machine teardown and
+restoring a paused checkpoint with its disk overlay.
+
+The two original submissions were tested separately against upstream
+`ee3a6cc2` on December 11.
 
 - [IndyCam and VINO, PR 958](https://github.com/techomancer/iris/pull/958)
   passed 148 device and machine tests. A disposable original-media IRIX
