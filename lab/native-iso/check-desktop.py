@@ -41,7 +41,8 @@ def donor_medium(donor, work, makefs):
                         output, directory], check=True)
         return output
     output = work / 'donor.iso'
-    subprocess.run(['genisoimage', '-quiet', '-R', '-V', 'OWNER_DONOR', '-o', output,
+    mkiso = shutil.which('genisoimage') or 'mkisofs'
+    subprocess.run([mkiso, '-quiet', '-R', '-V', 'OWNER_DONOR', '-o', output,
                     '-graft-points', 'IRIX donor.chd=' + str(donor)], check=True)
     return output
 
