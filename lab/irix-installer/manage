@@ -15,7 +15,9 @@ test -f "$XAUTHORITY" || fail 'The local xdm display is unavailable.'
 # Expose a numbered list, including the standard attachment on a fresh boot.
 mkdir -p /mnt/freeware
 if ! mount | grep -q ' on /mnt/freeware '; then
-    mount -rt cd9660 /dev/cd1a /mnt/freeware 2>/dev/null || :
+    if ! mount -rt cd9660 /dev/cd1a /mnt/freeware 2>/dev/null && test -b /dev/cd1h; then
+        mount -rt efs -o nodev,nosuid,noexec /dev/cd1h /mnt/freeware 2>/dev/null || :
+    fi
 fi
 set --
 while IFS= read -r m; do

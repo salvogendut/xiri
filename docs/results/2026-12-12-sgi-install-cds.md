@@ -4,7 +4,7 @@ SGI Software Manager 4.1 installed NEdit 5.3 and SGI Desktop Tools on two emulat
 
 ## Prepare a desktop for Software Manager
 
-Use a disposable copy for a first install. After `xiriprep`, both test desktops had `/emul/irix/usr/sbin/swmgr`. They still needed SGI’s package history and Xiri’s authenticated **System → Software Manager** launcher. Attach the matching private installer supplement as the first CD. The workstation copy is `.work/installers/indy-11.99.11/desktop-software-20261126/<release>.iso`.
+Use a disposable copy for a first install. After `xiriprep`, both test desktops had `/emul/irix/usr/sbin/swmgr`. They still needed SGI’s package history and Xiri’s authenticated **System → Software Manager** launcher. Attach the matching private installer supplement as the first CD. Use a supplement built with the updated launcher, or update the launcher after bootstrapping as described below. The workstation copy is `.work/installers/indy-11.99.11/desktop-software-20261126/<release>.iso`.
 
 As NetBSD root, use a lowercase pathname for the supplement. When the desktop has mounted it at `/CDROM`, run the following. If it is unmounted, use `mount -rt cd9660 /dev/cd0a /cdrom` in place of the null mount.
 
@@ -28,7 +28,22 @@ Passing `/CDROM` directly to the bootstrap made SGI’s installer try to invoke 
 | 6.5.22f, Indy R4400 | November 2003 | `86c8436199f8487a716c17587c67b99f2fe164f51e07144e16761bbae0adca10` | 49 |
 | 6.5.30f, Indy R5000 | August 2006 | `a4e6d5f5c812f399bd560aef9baa1dfedb8555ea098e7f4ba82c6678b2e04798` | 38 |
 
-Both disc images have an SGI volume header and an EFS filesystem in partition 7 (`h` on NetBSD), starting at 512-byte sector 64. On XiriBSD 11.99.11 rev04 the installed 32-bit `mount_efs` returned `EINVAL` on both original discs. On the same guests, a test-only 64-bit mount call mounted the same device read-only and the kernel read all the inventories above. The NEdit product description, inventory and software archive had identical SHA-256 hashes when read from the original disc and the ISO-9660 copy.
+Both disc images have an SGI volume header and an EFS filesystem in partition 7 (`h` on NetBSD), starting at 512-byte sector 64. With the updated kernel, sgimips `MAKEDEV`, and Software Manager launcher, attach the untouched disc as the second CD and open **System → Software Manager**. The launcher tries ISO-9660 first, then mounts EFS read-only at `/mnt/freeware`. The directory name is historical.
+
+To mount it yourself at a descriptive location on a patched Indy, run the following as NetBSD root. The launcher lists already mounted distributions with a top-level `dist` directory.
+
+```sh
+(cd /dev && sh MAKEDEV -u cd1)
+mkdir -p /mnt/sgi-apps
+mount -rt efs -o nodev,nosuid,noexec /dev/cd1h /mnt/sgi-apps
+ls /mnt/sgi-apps/dist/*.idb | wc -l
+```
+
+The `MAKEDEV` command needs the updated sgimips script. It creates block and character nodes with the same operator ownership and permissions as the existing optical nodes. Substitute the correct drive number if the Applications disc is elsewhere.
+
+### Workaround for the original rev04 images
+
+The stock rev04 32-bit `mount_efs` returned `EINVAL` on both original discs. As a diagnostic on those kernels, a 64-bit mount call succeeded on the same device. The NEdit product description, inventory and software archive had identical SHA-256 hashes when read from the original disc and the ISO-9660 copy.
 
 The stock-image workaround is to copy the original `dist` tree from your disc into a private ISO-9660 image. For example, on the workstation, using a fresh temporary directory and the Instigator binary built by Prismatic:
 
@@ -68,8 +83,44 @@ part=6522m  # use 6530m for 6.5.30f
 
 The suffix is SGI's distribution filename. Both test desktops used the Feature stream. Keep all other products unselected and review conflicts before starting the transaction.
 
-## Next system change
+## Native EFS verification
 
-Add EFS mount-argument translation to `sys/compat/netbsd32/netbsd32_fs.c` in the NetBSD fork. The EFS argument in `sys/fs/efs/efs_mount.h` contains a pointer and a version. The 32-bit caller supplies eight bytes, while `efs_mount` on the 64-bit kernel expects sixteen. Qualify the stock mount command and read-only disc discovery on both release images, including creation of the optical partition device. The native-ABI test above required a lab helper. From a 64-bit NetBSD process, the successful call used `mount("efs", "/mnt/original", MNT_RDONLY | MNT_NODEV | MNT_NOSUID | MNT_NOEXEC, &args, sizeof(args))`, with `struct efs_args args = { .fspec = "/dev/cd1h", .version = EFS_MNT_VERSION }`. Both installed source archives had SHA-256 `fb67a91faa4feae603308b1e1cb201e1d823182ada364cab2528e29137ad4790`.
+The NetBSD kernel change translates the device pointer and version from the eight-byte `netbsd32` EFS structure to the sixteen-byte native structure. `MNT_GETARGS` translates the result back to the caller's layout. The matching change to sgimips `MAKEDEV` adds `cdNh` and `rcdNh` when creating an optical drive. [NetBSD PR #16](https://github.com/salvogendut/NetBSD-xiri/pull/16).
+
+Both guests booted the candidate Indy kernel with its matching Xiri module and the existing 32-bit userland. The stock `/sbin/mount_efs -o ro,nodev,nosuid,noexec /dev/cd1h /mnt/sgi-apps` succeeded. The two discs exposed the inventories listed above. Both copies of `dist/nedit.sw` had SHA-256 `5ad0263a6c3a7c57525164d40949e565c6ae9af205d817d389bf22780d63ab2b`.
+
+To check the argument layout independently, compile the [EFS argument check](../../lab/irix-installer/efs-getargs.c) as a 32-bit NetBSD program and run it against the mounted directory as root. The explicit length of eight and the historical zero-length convention both returned eight bytes, a null device pointer and version zero.
+
+With the EFS disc unmounted, the updated launcher discovered and mounted it at `/mnt/freeware`. The unmodified SGI Software Manager then installed `nedit.sw.nedit` directly from each original disc, and the newly installed `nc` reported version 5.3. [6.5.22f installation screenshot](2026-12-12-sgi-native-efs.png).
+
+After another reboot, both guests retained the SGI history and the installed NEdit client. Replacing the optical media with May 2004 Freeware CD 4 exercised ISO-9660 discovery on the same drive. Software Manager installed xmahjongg 3.6.1 and registered `fw_xmahjongg.sw.xmahjongg` on both releases.
+
+### Try the native update on an existing rev04 Indy
+
+The local test medium is `.work/builds/indy-efs-20261212/indy-efs-update.iso` (SHA-256 `a6cac0b4274dab29fcad247a059560c9d76e91dd5abb20b1acd18790d79a9417`). It contains the candidate Indy kernel, its matching module, sgimips `MAKEDEV`, the Xiri launcher and the native test program. It is an update CD for an installed Indy. Both releases use the same CD.
+
+On a disposable copy of a rev04 Indy with the matching SGI installer supplement bootstrapped, attach the update CD as the third optical drive. Run these commands from the NetBSD root console.
+
+```sh
+set -e
+mkdir -p /mnt/efs-update
+(cd /dev && sh MAKEDEV -u cd2)
+mount -rt cd9660 /dev/cd2a /mnt/efs-update
+cd /mnt/efs-update
+moddir="$(sysctl -n kern.module.path)/compat_irix_o32"
+test -f "$moddir/compat_irix_o32.kmod"
+test -x /usr/local/libexec/xiri-software/manage
+install -r -m 444 netbsd /netbsd
+install -r -m 444 netbsd.boot /netbsd.boot
+install -r -m 444 module "$moddir/compat_irix_o32.kmod"
+install -r -m 555 MAKEDEV /dev/MAKEDEV
+(cd /dev && sh MAKEDEV -u cd0 cd1 cd2)
+install -r -m 555 manage /usr/local/libexec/xiri-software/manage
+cd /
+umount /mnt/efs-update
+shutdown -r now
+```
+
+After reboot, attach the original Applications disc as the second optical drive and use **System → Software Manager**. Reinstalling the launcher from an older supplement also restores that supplement's older media handling.
 
 Both checks used disposable rev04 Indy disks. IRIS upstream `64a60e2b` was already integrated in the fork's `xiri` (`c4b7a8e3`). The guest tests used the previously qualified accelerated IRIS build `9481766e`.
