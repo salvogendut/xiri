@@ -73,6 +73,12 @@ Acrobat Reader 4.05b appears as **Applications → acroread**. Its SGI install h
 
 On a separate 6.5.30f Indy, leaving **Product** blank opened the original SGI **Customize Installation** inventory from the matching supplement. It listed Freeware Shared Utilities as **New**. This check covered browsing the disc. The 6.5.22f check above also completed a package installation.
 
+### A newly installed Freeware page is missing
+
+Close Software Manager after the transaction finishes. In the already-open Icon Catalog, choose **Page → Exit** (Ctrl+Q). In Toolchest, choose **Find → Icon Catalog**, then select **Freeware** along the bottom of the reopened window. The Find submenu can also retain its old list of individual pages until the next login. After a GUI installation from the matching supplement, the updated launcher displayed **Freeware** in its new-page notice on both 6.5.22f and 6.5.30f. On 6.5.30f, the Find menu still listed the original ten pages. Choosing **Find → Icon Catalog** opened the updated eleven-page catalog and double-clicking the game on page five launched it as the desktop user.
+
+The saved 6.5.22f test Indy had both SGI subsystems and the game link even though the open Catalog had shown no Freeware tab. In a fresh Catalog, **Freeware** was page 5 of 11. Double-clicking **xmahjongg** opened the 1006×614 game as `xiritest`. An original-media IRIX 6.5.22f desktop behaved the same way when SGI's `iconcatalogedit` created a new system page. Its running Catalog said the page did not exist. Exiting and reopening just the Catalog showed the new page and icon. [Freeware page on the saved XiriBSD Indy](2026-12-13-swmgr-freeware.png)
+
 Open **System → Software Manager**, authenticate, select the Applications disc, and enter `nedit` and `install`. Click **Customize Installation**, review the selection, then **Start**. Exit Software Manager after completion. Check the transaction with `/emul/irix/usr/sbin/versions -r /emul/irix nedit`. The updated launcher can list distributions on either mounted EFS or ISO-9660 media.
 
 | Product | Results on 6.5.22f and 6.5.30f |

@@ -2,4 +2,23 @@
 # Invoked by the original Toolchest and DesktopTools entries.
 # Preserve vendor command-line, saved-selection and drop actions as the caller.
 if test "$#" -gt 0; then exec /emul/irix/usr/sbin/swmgr "$@"; fi
-exec /usr/X11R7/bin/xterm -title 'Software Manager authorization' -e /usr/local/libexec/xiri-software/authorize
+
+# The running SGI catalog reads the list of system pages only at startup.
+pages=/emul/irix/usr/lib/desktop/iconcatalog/pages/C
+set -- "$pages"/*
+/usr/X11R7/bin/xterm -title 'Software Manager authorization' -e /usr/local/libexec/xiri-software/authorize || exit $?
+
+added=
+for page in "$pages"/*; do
+    test -d "$page" || continue
+    for previous do
+        test "$page" != "$previous" || continue 2
+    done
+    added="${added}${added:+, }${page##*/}"
+done
+if test -n "$added"; then
+    exec /usr/X11R7/bin/xmessage -center -title 'Software Manager' -buttons OK:0 \
+        "New Icon Catalog pages: $added
+
+In Icon Catalog, choose Page > Exit. Then choose Find > Icon Catalog in Toolchest to see the new pages."
+fi
