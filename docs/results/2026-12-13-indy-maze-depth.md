@@ -52,3 +52,5 @@ cc -O2 -Wall -Wextra -Werror -I/usr/X11R7/include -L/usr/X11R7/lib \
 ```
 
 All 115 Xiri regression tests passed on the workstation. IRIS upstream `3ec0f7dd` was already integrated in fork `xiri` at `46b21ae0`. These measurements use emulation. Physical Indy timing remains open.
+
+The next experiment used this module as its baseline and extended the shading optimization to triangles with varying vertex colors. [Smooth color shading and Maze timings](2026-12-13-indy-maze-color.md)

@@ -1,6 +1,6 @@
 --- a/auxiliary/tgsi/tgsi_exec.c
 +++ b/auxiliary/tgsi/tgsi_exec.c
-@@ -3006,23 +3006,33 @@
+@@ -3006,23 +3006,32 @@
     out_chan->f[3] += delta / w[3];
  }
  
@@ -25,13 +25,9 @@
 +perspective_channel(const struct tgsi_interp_coef *coef, unsigned chan,
 +                    float x, float y, const float w[4], float output[4])
 +{
-+   const float dadx = coef->dadx[chan];
-+   const float dady = coef->dady[chan];
-+   const float a0 = coef->a0[chan] + dadx * x + dady * y;
-+   output[0] = a0 / w[0];
-+   output[1] = (a0 + dadx) / w[1];
-+   output[2] = (a0 + dady) / w[2];
-+   output[3] = (a0 + dadx + dady) / w[3];
++   tgsi_eval_quad_plane(coef, chan, x, y, output);
++   for (unsigned lane = 0; lane < 4; lane++)
++      output[lane] /= w[lane];
 +}
 +
 +static void
@@ -43,51 +39,66 @@
 +}
 +
 +void
-+tgsi_perspective_color(const struct tgsi_interp_coef *coef, float x, float y,
-+                       const float w[4], float rgba[4][4])
++tgsi_perspective_color(const struct tgsi_interp_coef *color,
++                       const struct tgsi_interp_coef *position,
++                       float x, float y, float rgba[4][4])
 +{
++   float w[4];
++   tgsi_eval_quad_plane(position, 3, x, y, w);
 +   for (unsigned chan = 0; chan < 4; chan++)
-+      perspective_channel(coef, chan, x, y, w, rgba[chan]);
++      perspective_channel(color, chan, x, y, w, rgba[chan]);
  }
  
  
 --- a/auxiliary/tgsi/tgsi_exec.h
 +++ b/auxiliary/tgsi/tgsi_exec.h
-@@ -96,6 +96,9 @@
+@@ -96,6 +96,23 @@
     float dadx[TGSI_NUM_CHANNELS];
     float dady[TGSI_NUM_CHANNELS];
  };
 +
-+void tgsi_perspective_color(const struct tgsi_interp_coef *coef, float x, float y,
-+                            const float w[4], float rgba[4][4]);
++/* Interpolate a plane at the four fragment centers in TGSI lane order. */
++static inline void
++tgsi_eval_quad_plane(const struct tgsi_interp_coef *coef, unsigned c,
++                     float x, float y, float out[4])
++{
++   const float dx = coef->dadx[c], dy = coef->dady[c];
++   const float base = coef->a0[c] + dx * x + dy * y;
++   out[0] = base;
++   out[1] = base + dx;
++   out[2] = base + dy;
++   out[3] = base + dx + dy;
++}
++
++void tgsi_perspective_color(const struct tgsi_interp_coef *color,
++                            const struct tgsi_interp_coef *position,
++                            float x, float y, float rgba[4][4]);
  
  enum tgsi_sampler_control
  {
 --- a/drivers/softpipe/sp_fs_exec.c
 +++ b/drivers/softpipe/sp_fs_exec.c
-@@ -73,8 +73,8 @@
-  *
-  * This should really be part of the compiled shader.
-  */
--static void
--setup_pos_vector(const struct tgsi_interp_coef *coef,
-+void
-+sp_setup_pos_vector(const struct tgsi_interp_coef *coef,
-                  float x, float y,
-                  struct tgsi_exec_vector *quadpos)
- {
-@@ -114,7 +114,7 @@
- 	  bool early_depth_test )
- {
-    /* Compute X, Y, Z, W vals for this quad */
--   setup_pos_vector(quad->posCoef, 
-+   sp_setup_pos_vector(quad->posCoef, 
-                     (float)quad->input.x0, (float)quad->input.y0, 
-                     &machine->QuadPos);
+@@ -92,15 +92,8 @@
+    quadpos->xyzw[1].f[3] = y + 1;
+ 
+    /* do Z and W for all fragments in the quad */
+-   for (chan = 2; chan < 4; chan++) {
+-      const float dadx = coef->dadx[chan];
+-      const float dady = coef->dady[chan];
+-      const float a0 = coef->a0[chan] + dadx * x + dady * y;
+-      quadpos->xyzw[chan].f[0] = a0;
+-      quadpos->xyzw[chan].f[1] = a0 + dadx;
+-      quadpos->xyzw[chan].f[2] = a0 + dady;
+-      quadpos->xyzw[chan].f[3] = a0 + dadx + dady;
+-   }
++   for (chan = 2; chan < 4; chan++)
++      tgsi_eval_quad_plane(coef, chan, x, y, quadpos->xyzw[chan].f);
+ }
+ 
  
 --- a/drivers/softpipe/sp_quad_fs.c
 +++ b/drivers/softpipe/sp_quad_fs.c
-@@ -41,9 +41,13 @@
+@@ -41,6 +41,9 @@
  #include "pipe/p_defines.h"
  #include "pipe/p_shader_tokens.h"
  
@@ -97,21 +108,17 @@
  #include "sp_context.h"
  #include "sp_state.h"
  #include "sp_quad.h"
-+#include "sp_fs.h"
- #include "sp_quad_pipe.h"
- 
- 
-@@ -51,7 +55,8 @@
+@@ -51,7 +54,8 @@
  {
     struct quad_stage stage;  /**< base class */
  
 -   /* no other fields at this time */
-+   bool enable_constant_spans, constant_shader, uniform_triangle, report;
++   bool enable_constant_spans, passthrough_shader, report;
 +   uint64_t shared_quads, perspective_quads, total_quads;
  };
  
  
-@@ -96,6 +101,67 @@
+@@ -96,6 +100,54 @@
  }
  
  
@@ -126,7 +133,9 @@
 +   if (m->NumInstructions != 2 || info->num_inputs != 1 ||
 +       info->num_outputs != 1 || info->input_semantic_name[0] != TGSI_SEMANTIC_COLOR ||
 +       info->output_semantic_name[0] != TGSI_SEMANTIC_COLOR ||
-+       info->output_semantic_index[0] != 0)
++       info->output_semantic_index[0] != 0 || info->input_semantic_index[0] != 0 ||
++       info->input_interpolate_loc[0] != TGSI_INTERPOLATE_LOC_CENTER ||
++       info->input_cylindrical_wrap[0])
 +      return false;
 +   const struct tgsi_full_instruction *mov = &m->Instructions[0];
 +   const struct tgsi_src_register src = mov->Src[0].Register;
@@ -139,21 +148,6 @@
 +          src.File == TGSI_FILE_INPUT && src.Index == 0 && !src.Indirect && !src.Dimension &&
 +          dst.File == TGSI_FILE_OUTPUT && dst.Index == 0 && !dst.Indirect && !dst.Dimension &&
 +          dst.WriteMask == TGSI_WRITEMASK_XYZW;
-+}
-+
-+/* All quads in a rasterized triangle share its post-lighting vertices.
-+ * Lines and points are submitted individually, outside the span path. */
-+void
-+sp_quad_shade_triangle(struct quad_stage *qs, const float (*a)[4],
-+                       const float (*b)[4], const float (*c)[4])
-+{
-+   struct quad_shade_stage *stage = (struct quad_shade_stage *)qs;
-+   stage->uniform_triangle = false;
-+   if (stage->constant_shader) {
-+      unsigned slot = qs->softpipe->setup_info.attrib[0].src_index;
-+      stage->uniform_triangle = !memcmp(a[slot], b[slot], sizeof(a[slot])) &&
-+                                !memcmp(a[slot], c[slot], sizeof(a[slot]));
-+   }
 +}
 +
 +static bool
@@ -179,10 +173,11 @@
  /**
   * Shade/write an array of quads
   * Called via quad_stage::run()
-@@ -114,6 +180,46 @@
-                          softpipe->const_buffer_size[PIPE_SHADER_FRAGMENT]);
+@@ -109,11 +161,51 @@
+    struct tgsi_exec_machine *machine = softpipe->fs_machine;
+    unsigned i, nr_quads = 0;
  
-    machine->InterpCoefs = quads[0]->coef;
++   machine->InterpCoefs = quads[0]->coef;
 +   struct quad_shade_stage *stage = (struct quad_shade_stage *)qs;
 +   if (stage->report)
 +      stage->total_quads += nr;
@@ -190,12 +185,14 @@
 +   /* A setup batch belongs to one primitive. Its live quads share the
 +    * interpolation coefficients. Preserve the special first-quad sentinel
 +    * by leaving zero-first-mask batches on the ordinary path. */
-+   if (stage->constant_shader && nr > 1 && quads[0]->inout.mask &&
++   if (stage->passthrough_shader && quads[0]->inout.mask &&
 +       !softpipe->active_statistics_queries) {
-+      bool shared = constant_input(softpipe, quads[0]);
++      bool shared = nr > 1 && constant_input(softpipe, quads[0]);
 +      unsigned mode = softpipe->fs_variant->info.input_interpolate[0];
-+      bool persp = stage->uniform_triangle &&
-+                   (mode == TGSI_INTERPOLATE_PERSPECTIVE || mode == TGSI_INTERPOLATE_COLOR);
++      /* A plain color move needs the same perspective calculation for
++       * smooth gradients as for uniformly lit triangles. */
++      bool persp = mode == TGSI_INTERPOLATE_PERSPECTIVE ||
++                   (mode == TGSI_INTERPOLATE_COLOR && !softpipe->rasterizer->flatshade);
 +      if (shared || persp) {
 +         if (shared)
 +            shade_quad(qs, quads[0]);
@@ -204,10 +201,8 @@
 +            if (!q->inout.mask)
 +               continue;
 +            if (!shared) {
-+               struct tgsi_exec_vector pos;
-+               sp_setup_pos_vector(q->posCoef, q->input.x0, q->input.y0, &pos);
-+               tgsi_perspective_color(&q->coef[0], q->input.x0, q->input.y0,
-+                                      pos.xyzw[3].f, q->output.color[0]);
++               tgsi_perspective_color(&q->coef[0], q->posCoef, q->input.x0,
++                                      q->input.y0, q->output.color[0]);
 +            } else if (i != 0) {
 +               memcpy(q->output.color[0], quads[0]->output.color[0], sizeof(q->output.color[0]));
 +            }
@@ -223,21 +218,27 @@
 +         return;
 +      }
 +   }
++
+    tgsi_exec_set_constant_buffers(machine, PIPE_MAX_CONSTANT_BUFFERS,
+                          softpipe->mapped_constants[PIPE_SHADER_FRAGMENT],
+                          softpipe->const_buffer_size[PIPE_SHADER_FRAGMENT]);
+-
+-   machine->InterpCoefs = quads[0]->coef;
  
     for (i = 0; i < nr; i++) {
        /* Only omit this quad from the output list if all the fragments
-@@ -145,6 +251,10 @@
+@@ -145,6 +237,10 @@
  static void
  shade_begin(struct quad_stage *qs)
  {
 +   struct quad_shade_stage *stage = (struct quad_shade_stage *)qs;
-+   stage->constant_shader = stage->enable_constant_spans &&
++   stage->passthrough_shader = stage->enable_constant_spans &&
 +                            qs->softpipe->reduced_api_prim == PIPE_PRIM_TRIANGLES &&
 +                            color_move(qs->softpipe);
     qs->next->begin(qs->next);
  }
  
-@@ -152,6 +262,10 @@
+@@ -152,6 +248,10 @@
  static void
  shade_destroy(struct quad_stage *qs)
  {
@@ -248,7 +249,7 @@
     FREE( qs );
  }
  
-@@ -163,6 +277,8 @@
+@@ -163,6 +263,8 @@
     if (!qss)
        goto fail;
  
@@ -257,25 +258,3 @@
     qss->stage.softpipe = softpipe;
     qss->stage.begin = shade_begin;
     qss->stage.run = shade_quads;
---- a/drivers/softpipe/sp_quad_pipe.h
-+++ b/drivers/softpipe/sp_quad_pipe.h
-@@ -67,6 +67,9 @@
- struct quad_stage *sp_quad_colormask_stage( struct softpipe_context *softpipe );
- struct quad_stage *sp_quad_output_stage( struct softpipe_context *softpipe );
- 
-+void sp_quad_shade_triangle(struct quad_stage *, const float (*)[4],
-+                            const float (*)[4], const float (*)[4]);
-+
- void sp_build_quad_pipeline(struct softpipe_context *sp);
- 
- #endif /* SP_QUAD_PIPE_H */
---- a/drivers/softpipe/sp_setup.c
-+++ b/drivers/softpipe/sp_setup.c
-@@ -825,6 +825,7 @@
-       return;
- 
-    setup_tri_coefficients( setup );
-+   sp_quad_shade_triangle(setup->softpipe->quad.shade, v0, v1, v2);
-    setup_tri_edges( setup );
- 
-    assert(setup->softpipe->reduced_prim == PIPE_PRIM_TRIANGLES);

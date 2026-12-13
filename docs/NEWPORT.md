@@ -17,7 +17,7 @@ xmahjongg follow-up. This is user-observed responsiveness, not a controlled
 benchmark. Preserve its manual overlay/NVRAM and the earlier software image;
 run diagnostics on disposable copies of the frozen prepared disk.
 
-SGI Inventor Maze spends most of its draw time in guest Mesa. The Indy experiments measure the [original GLX workload and Newport spans](results/2026-12-13-indy-maze-rendering.md), [constant-color shading](results/2026-12-13-indy-softpipe.md) and [32-bit depth testing](results/2026-12-13-indy-maze-depth.md) on both donor releases.
+SGI Inventor Maze spends most of its draw time in guest Mesa. The Indy experiments cover the original GLX workload, Newport spans, shading and depth testing on both donor releases. [Original measurements](results/2026-12-13-indy-maze-rendering.md) · [Constant-color shading](results/2026-12-13-indy-softpipe.md) · [32-bit depth testing](results/2026-12-13-indy-maze-depth.md) · [Smooth color shading and latest timings](results/2026-12-13-indy-maze-color.md)
 
 ## Components to investigate
 
