@@ -17,7 +17,7 @@ xmahjongg follow-up. This is user-observed responsiveness, not a controlled
 benchmark. Preserve its manual overlay/NVRAM and the earlier software image;
 run diagnostics on disposable copies of the frozen prepared disk.
 
-The [Open Inventor Maze rendering measurements](results/2026-12-13-indy-maze-rendering.md) cover indirect OpenGL and the cost of presenting a rendered frame at two window sizes.
+The [Open Inventor Maze rendering measurements](results/2026-12-13-indy-maze-rendering.md) cover the real game’s depth-tested geometry, timings at two window sizes, and the Newport solid-span prototype.
 
 ## Components to investigate
 
