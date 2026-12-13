@@ -21,6 +21,8 @@ SGI Inventor Maze spends most of its draw time in guest Mesa. The Indy experimen
 
 At its default size, Maze selects a hardware double-buffered RGB444 visual on original IRIX and a software-rendered RGB888 visual on XiriBSD. [Full-size comparison and Newport driver work](results/2026-12-13-indy-maze-irix-visual.md)
 
+A guest Xorg prototype now flips a clipped GLX window between Newport’s two RGB444 buffers on both desktop releases. The scanout check covers hidden draws, a software depth test and overlap with a second client. [Buffer-swap results and screenshot](results/2026-12-13-newport-glx-swap.md)
+
 ## Components to investigate
 
 | Component | Responsibility and current evidence |

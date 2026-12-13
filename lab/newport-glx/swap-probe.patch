@@ -1,0 +1,41 @@
+--- a/glx/glxdriswrast.c
++++ b/glx/glxdriswrast.c
+@@ -378,6 +378,16 @@
+ 
+     ValidateGC(pDraw, gc);
+ 
++    if (op == __DRI_SWRAST_IMAGE_OP_SWAP && x == 0 && y == 0 &&
++        w == pDraw->width && h == pDraw->height &&
++        drawable->base.type == GLX_DRAWABLE_WINDOW) {
++        typedef void (*ProbeSwap)(DrawablePtr, RegionPtr, const char *,
++                                  unsigned, unsigned, unsigned);
++        ProbeSwap probe = (ProbeSwap)dlsym(RTLD_DEFAULT, "NewportProbeSwap");
++        if (probe)
++            probe(pDraw, gc->pCompositeClip, data, drawable->base.config->redMask,
++                  drawable->base.config->greenMask, drawable->base.config->blueMask);
++    }
+     gc->ops->PutImage(pDraw, gc, pDraw->depth,
+ 		      x, y, w, h, 0, ZPixmap, data);
+ }
+@@ -531,7 +541,7 @@
+     return NULL;
+ }
+ 
+-_X_EXPORT __GLXprovider __glXDRISWRastProvider = {
++_X_EXPORT __GLXprovider __glXNewportProbeProvider = {
+     __glXDRIscreenProbe,
+     "DRISWRAST",
+     NULL
+--- a/hw/xfree86/dixmods/glxmodule.c
++++ b/hw/xfree86/dixmods/glxmodule.c
+@@ -85,7 +85,9 @@
+ 
+     setupDone = TRUE;
+ 
+-    provider = LoaderSymbol("__glXDRISWRastProvider");
++    const char *probe = getenv("XIRI_NEWPORT_SWAP_PROBE");
++    provider = LoaderSymbol(probe && strcmp(probe, "1") == 0 ?
++	"__glXNewportProbeProvider" : "__glXDRISWRastProvider");
+     if (provider == NULL)
+ 	return NULL;
+     GlxPushProvider(provider);
