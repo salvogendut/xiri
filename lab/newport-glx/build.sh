@@ -50,6 +50,9 @@ done
 "$cc" --sysroot="$sdk" -std=c99 -O2 -Wall -Wextra -Werror -I"$inc" -L"$sdk/usr/X11R7/lib" \
     -Wl,-rpath-link,"$sdk/usr/X11R7/lib" -Wl,-rpath,/usr/X11R7/lib "$lab/swap-card.c" \
     -lGL -lX11 -o "$tmp/swap-card"
+"$cc" --sysroot="$sdk" -std=c99 -D_NETBSD_SOURCE -O2 -I"$inc" -L"$sdk/usr/X11R7/lib" \
+    -Wl,-rpath-link,"$sdk/usr/X11R7/lib" -Wl,-rpath,/usr/X11R7/lib \
+    "$lab/../newport-xaa/glx-timing.c" -lGL -lX11 -lXtst -o "$out/glx-timing"
 mkdir -p "$out/modules/drivers" "$out/modules/extensions"
 cp "$tmp/glx/libglx.so.0" "$out/modules/extensions/libglx.so"
 cp "$tmp/newport_drv.so" "$out/modules/drivers/"

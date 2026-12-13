@@ -2,7 +2,7 @@
 
 This lab exercises indirect GLX on a disposable 24-bit Indy. In `postdepth` mode Mesa records horizontal runs of fragments that pass its depth test. Xorg verifies their colors against the software back buffer, then sends clipped shading commands to Newport REX3. A second X client covers part of the window during the swap. Each display stage lasts three seconds for monitor capture. The earlier `probe` mode derives its commands from the finished image. [Triangle and Maze results](../../docs/results/2026-12-13-newport-postdepth.md) · [Earlier swap experiment and screenshot](../../docs/results/2026-12-13-newport-glx-swap.md)
 
-The probe accepts a single 256×96 test drawable on the qualified 1280×1024 Newport configuration. The Xorg GC supplies its visible region. The GLX provider supplies its color masks. Other drawables use the installed server's ordinary presentation path. Keep these modules in a private test directory. Both modules load inside the X server, which owns the device registers.
+On the qualified 1280×1024 Newport configuration, the probe can present a 256×96 test card or the first 896×696 SGI Inventor Maze board. The Xorg GC supplies the visible region and the GLX provider supplies the color masks. Keep the matching Mesa, GLX and Newport modules together on a disposable disk. [Full-size board result and screenshot](../../docs/results/2026-12-13-newport-maze-board.md)
 
 ## Build on the workstation
 
@@ -46,3 +46,15 @@ python3 lab/newport-glx/check-scanout.py "$work/postdepth" "$work/stock"
 ```
 
 The comparison checks the full scanout in each phase, including the occluder, the depth-tested patch and pixels outside the GL window. It also compares ordinary presentation after the probe with the stock control. The client separately checks its GL back buffer and X11 window readback. To return to the desktop on the disposable machine, run `/etc/rc.d/xdm start`.
+
+## Perspective and the original SGI board
+
+For the perspective-gradient control, capture `perspective-stock` with the original Mesa and `perspective` with the lab Mesa. Run `check-scanout.py --perspective "$work/perspective" "$work/perspective-stock"`. The right edge of the geometry has four times the clip-space W of the left edge. The client and the host independently calculate the expected colors.
+
+On a prepared Indy with SGI Inventor Maze installed, stop xdm and install the matching lab Mesa as above. Start the workstation watcher with mode `board` and a fresh output directory. In the guest run `./run-probe.sh board`. The runner starts an authenticated X server, runs the SGI executable as `xiritest`, hides the cursor for the pixel comparison and moves the board. Xorg submits the first complete frame that it audits only if it matches Mesa and all batches were recorded. It then restores ordinary presentation. The pauses during this run allow monitor captures.
+
+Use the Xorg log path printed by the runner, or its captured serial output from that single run, to check all four phases. Each visible clip box in physical buffer B must match the checksum from Mesa's RGB444 reference.
+
+```sh
+python3 lab/newport-glx/check-scanout.py "$work/board" --board-log "$work/board-Xorg.log"
+```

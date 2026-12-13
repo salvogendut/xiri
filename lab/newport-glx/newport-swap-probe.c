@@ -118,9 +118,9 @@ draw_buffer(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n, const char *im
 /* Verify the complete attachment against Mesa before any hardware writes.
  * This also catches unrecorded blits, clears and precision differences. */
 static Bool
-matches_frame(const struct newport_frame *f, DrawablePtr d, const char *image)
+matches_frame(const struct newport_frame *f, DrawablePtr d, const char *image, Bool audit)
 {
-    if (!f || !f->cleared || f->skipped || f->overflow || !f->count)
+    if (!f || !f->cleared || (!audit && f->skipped) || f->overflow || !f->count)
         return FALSE;
     unsigned *pixels = malloc(d->width * d->height * sizeof(*pixels));
     if (!pixels)
@@ -147,13 +147,20 @@ matches_frame(const struct newport_frame *f, DrawablePtr d, const char *image)
             pixels[run->y * d->width + x] = pixel;
         }
     }
+    unsigned differences = 0;
     for (unsigned i = 0; ok && i < d->width * d->height; i++) {
         uint32_t v;
         memcpy(&v, image + 4*i, 4);
-        ok = pixels[i] == (v & 0xf0f0f0);
+        if (pixels[i] != (v & 0xf0f0f0)) {
+            differences++;
+            if (!audit) break;
+        }
     }
+    if (audit)
+        ErrorF("Newport board audit: valid=%d differing_pixels=%u total=%u\n",
+            ok, differences, d->width * d->height);
     free(pixels);
-    return ok;
+    return ok && !differences;
 }
 
 static void
@@ -195,9 +202,12 @@ NewportProbeSwap(DrawablePtr d, RegionPtr clip, const char *image,
     ScrnInfoPtr s = xf86Screens[screen->myNum];
     uint16_t table[TABLE_WORDS], old_data[TABLE_WORDS];
     struct did_box bounds[32];
-    static Bool done;
+    static Bool done, audited;
+    Bool board = postdepth && d->width == 896 && d->height == 696;
     if (done || !clip || d->type != DRAWABLE_WINDOW ||
-        d->width != CARD_WIDTH || d->height != CARD_HEIGHT)
+        (!board && (d->width != CARD_WIDTH || d->height != CARD_HEIGHT)))
+        return;
+    if (board && (audited || !frame || !frame->count))
         return;
     BoxPtr boxes = REGION_RECTS(clip);
     int n = REGION_NUM_RECTS(clip);
@@ -223,7 +233,13 @@ NewportProbeSwap(DrawablePtr d, RegionPtr clip, const char *image,
         ErrorF("Newport swap probe: unsupported GLX masks %#x %#x %#x\n", red, green, blue);
         return;
     }
-    if (postdepth && !matches_frame(frame, d, image))
+    if (board) {
+        audited = TRUE;
+        const char *enable = getenv("XIRI_NEWPORT_BOARD_SWAP");
+        if (!matches_frame(frame, d, image, TRUE) || frame->skipped ||
+            !enable || strcmp(enable, "1"))
+            return;
+    } else if (postdepth && !matches_frame(frame, d, image, FALSE))
         return;
     NewportRegsPtr r = NEWPORTREGSPTR(s);
     NewportWait(r);
@@ -259,6 +275,21 @@ NewportProbeSwap(DrawablePtr d, RegionPtr clip, const char *image,
     unsigned colori = r->set.colori;
     unsigned red_dda = r->set.colorred, green_dda = r->set.colorgrn, blue_dda = r->set.colorblue;
     unsigned dr = r->set.slopered, dg = r->set.slopegrn, db = r->set.slopeblue;
+    if (board) {
+        /* Hash the quantized GL back buffer in each visible box. The host
+         * compares the independent IRIS monitor PNG to these exact colors. */
+        for (int i = 0; i < n; i++) {
+            const BoxRec b = boxes[i];
+            uint32_t hash = 2166136261u;
+            for (int y = b.y1; y < b.y2; y++)
+                for (int x = b.x1; x < b.x2; x++) {
+                    struct rgb c = unpack(image + 4*((y - d->y)*d->width + x - d->x));
+                    unsigned rgb = ((c.r >> 4) << 8) | ((c.g >> 4) << 4) | (c.b >> 4);
+                    hash = (hash ^ rgb) * 16777619u;
+                }
+            ErrorF("Newport board box: %d %d %d %d %08x\n", b.x1, b.y1, b.x2, b.y2, hash);
+        }
+    }
     done = TRUE;
     ErrorF("Newport swap probe: %d visible boxes, %u VC2 words\n", n, (unsigned)used);
     write_table(r, table, used);

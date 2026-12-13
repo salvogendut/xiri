@@ -21,7 +21,7 @@
 +               f->cleared = 1;
 +               f->overflow = f->skipped = f->count = 0;
 +               f->recent[0] = f->recent[1] = 0;
-+               f->nonaffine = f->state = f->runs = 0;
++               f->projective = f->state = f->runs = f->other_shader = f->late_depth = 0;
 +               f->clear_rgb = (float_to_ubyte(color->f[0]) << 16) |
 +                              (float_to_ubyte(color->f[1]) << 8) | float_to_ubyte(color->f[2]);
 +            }
@@ -41,14 +41,24 @@
  struct quad_shade_stage
  {
     struct quad_stage stage;  /**< base class */
-@@ -163,6 +165,7 @@
+@@ -163,6 +165,8 @@
  
     machine->InterpCoefs = quads[0]->coef;
     struct quad_shade_stage *stage = (struct quad_shade_stage *)qs;
-+   newport_postdepth(softpipe, stage->passthrough_shader, quads, nr);
++   struct newport_frame *collect = newport_postdepth(softpipe, stage->passthrough_shader,
++                                                    stage->enable_constant_spans, quads, nr);
     if (stage->report)
        stage->total_quads += nr;
  
+@@ -226,6 +230,8 @@
+       quads[nr_quads++] = quads[i];
+    }
+    
++   if (collect)
++      newport_shaded(collect, quads, nr_quads);
+    if (nr_quads)
+       qs->next->run(qs->next, quads, nr_quads);
+ }
 --- a/drivers/softpipe/sp_texture.c
 +++ b/drivers/softpipe/sp_texture.c
 @@ -42,6 +42,7 @@
@@ -119,7 +129,7 @@
 +}
 +
 +static const struct newport_span_extension span_extension = {
-+   {XIRI_NEWPORT_SPANS, 1}, newport_back_frame
++   {XIRI_NEWPORT_SPANS, 2}, newport_back_frame
 +};
 +
  static const __DRIextension *drisw_screen_extensions[] = {

@@ -12,7 +12,8 @@ int
 main(int argc, char **argv)
 {
     Bool triangles = argc == 2 && !strcmp(argv[1], "--triangles");
-    if (argc != 1 && !triangles)
+    Bool perspective = argc == 2 && !strcmp(argv[1], "--perspective");
+    if (argc != 1 && !triangles && !perspective)
         return 2;
     Display *d = XOpenDisplay(NULL), *other = XOpenDisplay(NULL);
     if (!d || !other)
@@ -46,8 +47,12 @@ main(int argc, char **argv)
     glDisable(GL_DITHER);
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++) {
-            card[y][x][0] = x;
-            card[y][x][1] = 255 - x;
+            /* Left W is 1, right W is 4. At a pixel center t, the red
+             * weight is (t/4) / (1-t+t/4). Use an integer reference. */
+            unsigned t = 2*x + 1, denom = 8*W - 3*t;
+            unsigned red = perspective ? (255*t + denom/2) / denom : (unsigned)x;
+            card[y][x][0] = red;
+            card[y][x][1] = 255 - red;
             card[y][x][2] = 51;
             card[y][x][3] = 255;
         }
@@ -62,14 +67,15 @@ main(int argc, char **argv)
     glClearDepth(0.25);
     glClear(GL_DEPTH_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
-    if (triangles) {
+    if (triangles || perspective) {
+        GLfloat w = perspective ? 4.0f : 1.0f;
         glBegin(GL_TRIANGLE_STRIP);
         glColor3ub(0, 255, 51);
         glVertex2f(-1, -1);
         glVertex2f(-1, 1);
         glColor3ub(255, 0, 51);
-        glVertex2f(1, -1);
-        glVertex2f(1, 1);
+        glVertex4f(w, -w, 0, w);
+        glVertex4f(w, w, 0, w);
         glEnd();
     } else {
         glRasterPos3f(-1, -1, 0);
@@ -96,11 +102,10 @@ main(int argc, char **argv)
         return 1;
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++) {
+            const GLubyte *rgb = card[H-1-y][x];
             unsigned long pixel = x >= 80 && x < 152 && y >= 20 && y < 68 ?
-                color.pixel : (v->red_mask / 255 * x) |
-                (v->green_mask / 255 * (255-x)) | (v->blue_mask / 255 * 51);
-            if (x >= 32 && x < 56 && y >= H-48 && y < H-16)
-                pixel = v->red_mask | v->blue_mask;
+                color.pixel : (v->red_mask / 255 * rgb[0]) |
+                (v->green_mask / 255 * rgb[1]) | (v->blue_mask / 255 * rgb[2]);
             if (XGetPixel(img, x, y) != pixel) {
                 fprintf(stderr, "restored screen mismatch at %d,%d\n", x, y);
                 return 1;

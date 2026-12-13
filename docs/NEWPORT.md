@@ -23,7 +23,9 @@ At its default size, Maze selects a hardware double-buffered RGB444 visual on or
 
 A guest Xorg prototype now flips a clipped GLX window between Newport’s two RGB444 buffers on both desktop releases. The scanout check covers hidden draws, a software depth test and overlap with a second client. [Buffer-swap results and screenshot](results/2026-12-13-newport-glx-swap.md)
 
-Mesa can now pass depth-tested triangle spans directly to Xorg for Newport shading. The full-size Maze probe identifies perspective-correct color as the largest remaining gap and measures the cost of collecting commands alongside software rendering. [Triangle verification and full-size timings](results/2026-12-13-newport-postdepth.md)
+Mesa can pass depth-tested triangle spans directly to Xorg for Newport shading. The first full-size Maze probe measured the cost of collecting commands alongside software rendering and isolated the missing perspective-correct color. [Triangle verification and full-size timings](results/2026-12-13-newport-postdepth.md)
+
+The perspective path and a fallback for other shaders reproduce the first full-size SGI Maze frame. Both emulated Indys displayed the board from Newport's RGB444 back buffer. [Full-board verification, timing and screenshot](results/2026-12-13-newport-maze-board.md)
 
 ## Components to investigate
 

@@ -40,9 +40,9 @@
 +        const char *enabled = getenv("XIRI_NEWPORT_POSTDEPTH");
 +        Bool postdepth = enabled && strcmp(enabled, "1") == 0;
 +        if (postdepth && drawable->span_reports < 3 && frame) {
-+            ErrorF("Newport post-depth: %dx%d clear=%d spans=%u skipped=%u overflow=%d runs=%u state=%u nonaffine=%u\n",
++            ErrorF("Newport post-depth: %dx%d clear=%d spans=%u skipped=%u overflow=%d runs=%u state=%u projective=%u other_shader=%u late_depth=%u\n",
 +                   w, h, frame->cleared, frame->count, frame->skipped, frame->overflow,
-+                   frame->runs, frame->state, frame->nonaffine);
++                   frame->runs, frame->state, frame->projective, frame->other_shader, frame->late_depth);
 +            drawable->span_reports++;
 +        }
 +        if (probe)
@@ -56,7 +56,7 @@
  	    /* GLX_EXT_texture_from_pixmap is always enabled. */
  	}
  #endif
-+        if (extensions[i]->version == 1 &&
++        if (extensions[i]->version == 2 &&
 +            !strcmp(extensions[i]->name, XIRI_NEWPORT_SPANS))
 +            screen->newport = (const struct newport_span_extension *)extensions[i];
  	/* Ignore unknown extensions */

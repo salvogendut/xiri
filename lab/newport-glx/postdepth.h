@@ -10,9 +10,10 @@ struct newport_span {
 
 struct newport_frame {
     struct newport_span *spans;
-    unsigned count, capacity, skipped, nonaffine, state, runs;
+    unsigned count, capacity, skipped, projective, state, runs;
     unsigned recent[2]; /* Most recent command on each of the two setup rows, plus one. */
     int cleared, overflow;
     uint32_t clear_rgb;
+    unsigned other_shader, late_depth;
 };
 #endif
