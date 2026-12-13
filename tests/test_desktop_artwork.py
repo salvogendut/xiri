@@ -76,6 +76,38 @@ class ArtworkMigration(unittest.TestCase):
         """
         subprocess.run(['sh', '-c', script, 'test', self.root, HELPER], check=True)
 
+    def record_desktop(self):
+        self.table.write_bytes(b'with Xiri device types')
+        self.table.with_suffix('.otr.before-xiri').write_bytes(b'SGI table')
+        self.table.with_suffix('.otr.xiri-state').write_text('recorded rules')
+        subprocess.run(['sh', '-c', OPEN + 'touch "$art/before-desktop"',
+                        'test', self.root, HELPER], check=True)
+
+    def test_restore_original_table_only_when_compiled_bytes_match_receipt(self):
+        self.record_desktop()
+        self.table.write_bytes(b'SGI table')
+        self.open()
+        self.assertEqual(self.table.read_bytes(), b'with Xiri device types')
+        (self.receipts / 'xiri-filetypes/baseline.otr').write_bytes(b'wrong saved table')
+        self.table.write_bytes(b'SGI table')
+        self.assertNotEqual(self.open(False).returncode, 0)
+        self.assertEqual(self.table.read_bytes(), b'SGI table')
+
+    def test_install_can_put_back_sgi_table_but_must_preserve_unknown_edit(self):
+        self.record_desktop()
+        script = OPEN + """
+        package=desktop
+        action=install
+        printf '%s' "$3" >"$table"
+        artwork_publish
+        """
+        for replacement, accepted in [('SGI table', True), ('site changes', False)]:
+            proc = subprocess.run(['sh', '-c', script, 'test', self.root, HELPER, replacement],
+                                  capture_output=True)
+            self.assertEqual(proc.returncode == 0, accepted)
+            self.assertEqual(self.table.read_bytes(),
+                             b'with Xiri device types' if accepted else b'site changes')
+
     def test_preserve_independent_edit_and_active_legacy_lock(self):
         self.old_install('unzip', b'zip')
         zip_state = self.receipts / 'xiri-unzip'

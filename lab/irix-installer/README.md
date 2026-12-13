@@ -11,6 +11,10 @@ their 37-path static n32 closure and the original shell templates/manuals.
 original generic `/var/inst/machfile`. Extracted bytes remain private in
 `.work/irix-freeware/installed` and `.work/irix-freeware/package`.
 
+For an Indy installed from the native XiriBSD ISO, see [original SGI Applications and overlay CDs](../../docs/results/2026-12-12-sgi-install-cds.md) for the installer bootstrap, optical formats and release-specific package selections.
+
+See [Open Inventor Maze](../../docs/results/2026-12-13-inventor-maze.md) for the Demos page, required SGI libraries, rev04 Indy graphics update and recovery of the CD-ROM and microphone icons after a direct SGI installation.
+
 ## Open Software Manager from the Indy desktop
 
 Start your v6 Indy with the supplement for its IRIX release and your own Freeware disc. The second CD contains the actual software. On the test workstation:
@@ -35,11 +39,13 @@ fi
 umount /cdrom
 ```
 
-Log in through xdm as your usual IRIX desktop user. Open **System → Software Manager** in Toolchest or **DesktopTools → SoftwareManager** in Icon Catalog. Users outside `wheel` enter an administrator's login and authenticate with NetBSD `su`. On the development images use `netbsdtest` and its test password. On systems with a root password, the second `su` asks for it. The user's desktop retains its own identity.
+Log in through xdm as your usual IRIX desktop user. Open **System → Software Manager** in Toolchest or **DesktopTools → SoftwareManager** in Icon Catalog. A member of NetBSD's `wheel` group enters the root password once. Other users enter a wheel member's login and password, followed by the root password. The 6.5.22f manual Indy uses the one-prompt route for `xiritest`. [Disc choices and account setup](../../docs/results/2026-12-12-sgi-install-cds.md#choose-a-package)
 
-The launcher offers mounted CD9660 distributions and automatically mounts the second CD at `/mnt/freeware`. For the game, enter `fw_xmahjongg`, then `install` or `remove`. Pressing Return at the product prompt opens the whole disc. In SGI Software Manager open **Customize Installation**, review the selection and any conflicts, then click **Start**. Exit Software Manager after the transaction so the launcher can compile the affected desktop filetypes. Reopen Icon Catalog or start a fresh desktop session to see the new Freeware entry.
+The launcher offers mounted ISO-9660 and EFS discs containing a top-level `dist` directory. For an unmounted disc in the second drive, it tries ISO-9660 on `/dev/cd1a`, then read-only EFS on `/dev/cd1h`, at `/mnt/freeware`. Direct EFS access requires the NetBSD kernel and sgimips device-node update described in the [SGI disc checks](../../docs/results/2026-12-12-sgi-install-cds.md). For the game, enter `fw_xmahjongg`, then `install` or `remove`. Pressing Return at the product prompt opens the whole disc. In SGI Software Manager open **Customize Installation**, review the selection and any conflicts, then click **Start**. Exit Software Manager after the transaction so the launcher can compile the affected desktop filetypes. If this created the Freeware tab, choose **Page → Exit** in the open Icon Catalog, then **Toolchest → Find → Icon Catalog**. Select the **Freeware** tab along the bottom. The running SGI catalog reads the list of pages when it starts. [Verified steps and screenshot](../../docs/results/2026-12-12-sgi-install-cds.md#a-newly-installed-freeware-page-is-missing)
 
 The original installer keeps its inventory under `/emul/irix/var/inst`. The desktop launcher saves the original release-specific launcher bytes under `/usr/local/libexec/xiri-software/SoftwareManager.sgi` and runs the vendor's `/emul/irix/usr/sbin/swmgr`. Requests that supply vendor command-line arguments continue to run the original program as the caller. Use the release-specific GIMP procedure below for its additional runtime libraries. [Game installation, removal and screenshots](../../docs/results/2026-11-26-desktop-installer.md).
+
+For a small install from the original SGI system CDs, try the [X11 Demos & Gifts walkthrough](../../docs/results/2026-12-12-sgi-install-cds.md#try-the-sgi-x11-demos). It covers both releases and launches SGI’s sliding puzzle, wireframe polyhedron and pointer-following eyes.
 
 ## Use the complete Freeware CD 4 with a clean Mozilla Indy
 

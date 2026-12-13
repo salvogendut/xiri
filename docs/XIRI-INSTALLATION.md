@@ -463,4 +463,4 @@ its own [fresh-install acceptance criteria](#donor-preparation-roadmap).
 Original IRIX `inst`/Software Manager support remains a separate milestone for
 ongoing application installation, upgrades and removal. This importer bootstraps
 the desktop; copying files does not establish IRIX package installation history.
-See [software installation](IRIX-SOFTWARE.md) and the [roadmap](ROADMAP.md).
+After `xiriprep`, bootstrap the matching SGI history and desktop launcher to install additional applications. [Installing from the original SGI CDs](results/2026-12-12-sgi-install-cds.md) · [Freeware and software maintenance](IRIX-SOFTWARE.md) · [Roadmap](ROADMAP.md).

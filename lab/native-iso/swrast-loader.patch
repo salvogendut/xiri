@@ -1,0 +1,14 @@
+diff --git a/external/mit/xorg-server.old/dist/glx/glxdriswrast.c b/external/mit/xorg-server.old/dist/glx/glxdriswrast.c
+index f88d04f..bf2a620 100644
+--- a/external/mit/xorg-server.old/dist/glx/glxdriswrast.c
++++ b/external/mit/xorg-server.old/dist/glx/glxdriswrast.c
+@@ -395,7 +395,8 @@ swrastGetImage(__DRIdrawable *draw,
+ }
+ 
+ static const __DRIswrastLoaderExtension swrastLoaderExtension = {
+-    { __DRI_SWRAST_LOADER, __DRI_SWRAST_LOADER_VERSION },
++    /* This loader supplies the three version 1 image callbacks. */
++    { __DRI_SWRAST_LOADER, 1 },
+     swrastGetDrawableInfo,
+     swrastPutImage,
+     swrastGetImage
