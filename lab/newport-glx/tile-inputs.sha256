@@ -1,0 +1,3 @@
+c40439063106931d2959854a7c31cc1d76045453988e84a0ae5c0476082b95cb  auxiliary/util/u_tile.h
+1afb572999a5b054ec5e0ee12b9dd624711350628009fa0fc2439b7e288c04ba  auxiliary/util/u_tile.c
+6f9d51bb02557b5cc1b82890ab6f0aa7505b9061b1c15e02a98a7f7ac732d5ea  drivers/softpipe/sp_tile_cache.c

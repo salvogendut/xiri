@@ -30,14 +30,27 @@ def wait_marker(log, marker):
     raise TimeoutError(marker)
 
 
+def screenshot(stream, path):
+    stream.sendall(('screen shot ' + str(path.resolve()) + '\n').encode())
+    reply = monitor_reply(stream)
+    with path.open('rb') as frame:
+        if frame.read(8) != b'\x89PNG\r\n\x1a\n':
+            raise RuntimeError(reply.decode(errors='replace'))
+
+
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('mode', choices=['stock', 'probe', 'postdepth', 'perspective', 'perspective-stock', 'board', 'gears-capture'])
+parser.add_argument('mode', choices=['stock', 'probe', 'postdepth', 'perspective', 'perspective-stock', 'board', 'gears-capture', 'window', 'gears-live', 'maze-live'])
 parser.add_argument('serial_log', type=Path)
 parser.add_argument('monitor_port', type=int)
 parser.add_argument('output', type=Path)
 args = parser.parse_args()
 args.output.mkdir(mode=0o700)
-if args.mode == 'gears-capture':
+if args.mode == 'window':
+    phases = [('Newport window test: '+name, name.replace(' ', '-')) for name in
+              ('second flip', 'third flip', 'patch flip', 'after read', 'covered', 'moved before redraw', 'moved flip', 'closed')]
+elif args.mode in ('gears-live', 'maze-live'):
+    phases = []
+elif args.mode == 'gears-capture':
     phases = [(f'Newport gears: frame {n} visible', f'gear-{n}') for n in range(1, 9)]
 else:
     phases = [] if args.mode == 'board' else [('GLX card: before swap', 'before-swap')]
@@ -49,12 +62,24 @@ else:
 with args.serial_log.open('rb') as log, socket.create_connection(('127.0.0.1', args.monitor_port), 10) as stream:
     log.seek(0, 2)
     monitor_reply(stream)
-    print('Ready for run-probe.sh ' + args.mode, flush=True)
-    for marker, filename in phases:
-        wait_marker(log, marker)
-        path = (args.output / (filename + '.png')).resolve()
-        stream.sendall(('screen shot ' + str(path) + '\n').encode())
-        reply = monitor_reply(stream)
-        if not path.is_file() or path.read_bytes()[:8] != b'\x89PNG\r\n\x1a\n':
-            raise RuntimeError(reply.decode(errors='replace'))
-        print(filename, flush=True)
+    print('Ready for ' + args.mode, flush=True)
+    if args.mode == 'maze-live':
+        wait_marker(log, 'Newport desktop drag: timing started')
+        time.sleep(7)
+        for n in range(12):
+            screenshot(stream, args.output / f'board-{n:02}.png')
+            time.sleep(.65)
+    elif args.mode == 'gears-live':
+        wait_marker(log, 'Newport glxgears: timing started')
+        start = time.monotonic()
+        times = []
+        for n in range(24):
+            time.sleep(max(0, start + n * .2 - time.monotonic()))
+            times.append(time.monotonic() - start)
+            screenshot(stream, args.output / f'gear-{n:02}.png')
+        (args.output / 'seconds.txt').write_text(''.join(f'{t:.4f}\n' for t in times))
+    else:
+        for marker, filename in phases:
+            wait_marker(log, marker)
+            screenshot(stream, args.output / (filename + '.png'))
+            print(filename, flush=True)

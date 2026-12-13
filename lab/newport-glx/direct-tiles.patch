@@ -1,0 +1,82 @@
+--- a/auxiliary/util/u_tile.h
++++ b/auxiliary/util/u_tile.h
+@@ -31,6 +31,14 @@
+ #include "pipe/p_compiler.h"
+ #include "pipe/p_format.h"
+ #include "pipe/p_state.h"
++
++/* Uncompressed GLX color surfaces with four bytes per pixel. */
++static inline bool
++u_direct_color_tile(enum pipe_format format)
++{
++   return format == PIPE_FORMAT_BGRA8888_UNORM || format == PIPE_FORMAT_BGRX8888_UNORM ||
++          format == PIPE_FORMAT_RGBA8888_UNORM || format == PIPE_FORMAT_RGBX8888_UNORM;
++}
+ 
+ struct pipe_context;
+ struct pipe_transfer;
+--- a/auxiliary/util/u_tile.c
++++ b/auxiliary/util/u_tile.c
+@@ -449,6 +449,11 @@
+       return;
+    }
+ 
++   if (format == pt->resource->format && u_direct_color_tile(format)) {
++      util_format_read_4f(format, p, dst_stride * sizeof(float), src, pt->stride, x, y, w, h);
++      return;
++   }
++
+    packed = MALLOC(util_format_get_nblocks(format, w, h) * util_format_get_blocksize(format));
+    if (!packed) {
+       return;
+@@ -488,6 +493,11 @@
+ 
+    if (u_clip_tile(x, y, &w, &h, &pt->box))
+       return;
++
++   if (format == pt->resource->format && u_direct_color_tile(format)) {
++      util_format_write_4f(format, p, src_stride * sizeof(float), dst, pt->stride, x, y, w, h);
++      return;
++   }
+ 
+    packed = MALLOC(util_format_get_nblocks(format, w, h) * util_format_get_blocksize(format));
+ 
+--- a/drivers/softpipe/sp_tile_cache.c
++++ b/drivers/softpipe/sp_tile_cache.c
+@@ -37,6 +37,7 @@
+ #include "util/u_memory.h"
+ #include "util/u_tile.h"
+ #include "sp_tile_cache.h"
++#include "util/u_surface.h"
+ 
+ static struct softpipe_cached_tile *
+ sp_alloc_tile(struct softpipe_tile_cache *tc);
+@@ -349,9 +350,15 @@
+    uint numCleared = 0;
+ 
+    assert(pt->resource);
++   bool direct = pt->resource->format == tc->surface->format &&
++                 u_direct_color_tile(tc->surface->format);
++   union util_color packed;
+ 
+    /* clear the scratch tile to the clear value */
+-   if (tc->depth_stencil) {
++   if (direct) {
++      util_format_write_4f(tc->surface->format, tc->clear_color.f, 4 * sizeof(float),
++                           &packed, 4, 0, 0, 1, 1);
++   } else if (tc->depth_stencil) {
+       clear_tile(tc->tile, pt->resource->format, tc->clear_val);
+    } else {
+       clear_tile_rgba(tc->tile, pt->resource->format, &tc->clear_color);
+@@ -364,7 +371,10 @@
+ 
+          if (is_clear_flag_set(tc->clear_flags, addr, tc->clear_flags_size)) {
+             /* write the scratch tile to the surface */
+-            if (tc->depth_stencil) {
++            if (direct) {
++               util_fill_rect(tc->transfer_map[layer], tc->surface->format, pt->stride,
++                              x, y, MIN2(TILE_SIZE, w-x), MIN2(TILE_SIZE, h-y), &packed);
++            } else if (tc->depth_stencil) {
+                pipe_put_tile_raw(pt, tc->transfer_map[layer],
+                                  x, y, TILE_SIZE, TILE_SIZE,
+                                  tc->tile->data.any, 0/*STRIDE*/);

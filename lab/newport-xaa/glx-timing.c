@@ -152,9 +152,9 @@ trace_offset(const char *path, const char *event)
     return 0;
 }
 
-/* Sample a horizontal band while dragging the mapped Maze window. */
+/* Drag the mapped Maze window, optionally sampling a band with XGetImage. */
 static int
-drag(Display *d, Window win, int width, const char *trace)
+drag(Display *d, Window win, int width, const char *trace, int sample)
 {
     int height = width == 900 ? 700 : 358;
     XResizeWindow(d, win, width, height);
@@ -182,6 +182,12 @@ drag(Display *d, Window win, int width, const char *trace)
         int step = samples % 24;
         XTestFakeMotionEvent(d, DefaultScreen(d), x + (step < 12 ? step : 24-step)*5,
             y + (step % 8)*3, 0);
+        if (!sample) {
+            XSync(d, False);
+            samples++;
+            usleep(100000);
+            continue;
+        }
         XImage *image = XGetImage(d, win, attr.width/4, attr.height/2,
             attr.width/2, 1, AllPlanes, ZPixmap);
         if (!image)
@@ -199,8 +205,11 @@ drag(Display *d, Window win, int width, const char *trace)
     int marked = trace_offset(trace, "drag_end");
     XTestFakeButtonEvent(d, 1, False, 0);
     XSync(d, False);
-    printf("Maze %dx%d: %d changed scanlines in %d reads over %.2fs\n",
-        attr.width, attr.height, changes, samples, now() - start);
+    if (!sample)
+        printf("Maze %dx%d: %d input events over %.2fs\n", width, height, samples, now()-start);
+    else
+        printf("Maze %dx%d: %d changed scanlines in %d reads over %.2fs\n",
+            attr.width, attr.height, changes, samples, now() - start);
     return !samples || marked < 0;
 }
 
@@ -212,9 +221,9 @@ main(int argc, char **argv)
         fprintf(stderr, "Cannot open the X display\n");
         return 1;
     }
-    if (argc == 3 || argc == 4)
+    if (argc == 3 || argc == 4 || (argc == 5 && !strcmp(argv[4], "--input-only")))
         return drag(d, strtoul(argv[1], NULL, 0), atoi(argv[2]),
-            argc == 4 ? argv[3] : NULL);
+            argc >= 4 ? argv[3] : NULL, argc != 5);
     int maze_face = argc == 2 && strcmp(argv[1], "--maze-face") == 0;
     if (argc != 1 && !maze_face)
         return 1;

@@ -26,6 +26,14 @@ save(const char *file, const void *buf, size_t size)
     return fclose(f) == 0 && ok;
 }
 
+/* Both Newport's native red-low visual and the older red-high visual
+ * use eight bits per channel. Compare logical RGB rather than X pixel words. */
+static unsigned char
+component(unsigned long pixel, unsigned long mask)
+{
+    return (pixel & mask) / (mask & -mask);
+}
+
 int
 main(void)
 {
@@ -107,9 +115,9 @@ main(void)
     for (int y = 0; y < H; y++) {
         for (int x = 0; x < W; x++) {
             unsigned long pixel = XGetPixel(image, x, y);
-            pixels[y][x][0] = pixel >> 16;
-            pixels[y][x][1] = pixel >> 8;
-            pixels[y][x][2] = pixel;
+            pixels[y][x][0] = component(pixel, v->red_mask);
+            pixels[y][x][1] = component(pixel, v->green_mask);
+            pixels[y][x][2] = component(pixel, v->blue_mask);
         }
     }
     ok = ok && save("screen.rgb", pixels, sizeof(pixels)) && glGetError() == GL_NO_ERROR;

@@ -24,10 +24,14 @@
      GCPtr swapgc;	/* GC for swapping the color buffers */
  };
  
-@@ -378,6 +381,27 @@
+@@ -378,8 +381,48 @@
  
      ValidateGC(pDraw, gc);
  
+-    gc->ops->PutImage(pDraw, gc, pDraw->depth,
+-		      x, y, w, h, 0, ZPixmap, data);
++    Bool presented = FALSE;
++    const char *timing = getenv("XIRI_NEWPORT_TIMING");
 +    if (op == __DRI_SWRAST_IMAGE_OP_SWAP && x == 0 && y == 0 &&
 +        w >= pDraw->width && h == pDraw->height &&
 +        drawable->base.type == GLX_DRAWABLE_WINDOW) {
@@ -45,14 +49,33 @@
 +                   frame->runs, frame->state, frame->projective, frame->other_shader, frame->late_depth, w);
 +            drawable->span_reports++;
 +        }
-+        if (probe)
++        const char *live = getenv("XIRI_NEWPORT_CONTINUOUS");
++        if (live && (!strcmp(live, "spans") || !strcmp(live, "tiles"))) {
++            typedef Bool (*Present)(DrawablePtr, RegionPtr, const char *, unsigned,
++                                    unsigned, unsigned, unsigned,
++                                    const struct newport_frame *, Bool);
++            Present present = (Present)dlsym(RTLD_DEFAULT, "NewportPresent");
++            if (present)
++                presented = present(pDraw, gc->pCompositeClip, data, w,
++                    drawable->base.config->redMask, drawable->base.config->greenMask,
++                    drawable->base.config->blueMask, frame, !strcmp(live, "spans"));
++        } else if (probe && !timing)
 +            probe(pDraw, gc->pCompositeClip, data, w, drawable->base.config->redMask,
 +                  drawable->base.config->greenMask, drawable->base.config->blueMask, frame, postdepth);
 +    }
-     gc->ops->PutImage(pDraw, gc, pDraw->depth,
- 		      x, y, w, h, 0, ZPixmap, data);
++    if (!presented)
++        gc->ops->PutImage(pDraw, gc, pDraw->depth, x, y, w, h, 0, ZPixmap, data);
++    if (timing && op == __DRI_SWRAST_IMAGE_OP_SWAP) {
++        typedef void (*Complete)(DrawablePtr);
++        Complete finish = (Complete)dlsym(RTLD_DEFAULT, "NewportCompleteSwap");
++        if (finish) finish(pDraw);
++        ErrorF("Newport swap complete: %lu %u %u %u\n",
++               (unsigned long)GetTimeInMillis(), pDraw->width, pDraw->height, presented);
++    }
  }
-@@ -431,6 +455,9 @@
+ 
+ static void
+@@ -431,6 +474,9 @@
  	    /* GLX_EXT_texture_from_pixmap is always enabled. */
  	}
  #endif
@@ -62,7 +85,7 @@
  	/* Ignore unknown extensions */
      }
  }
-@@ -531,7 +558,7 @@
+@@ -531,7 +577,7 @@
      return NULL;
  }
  

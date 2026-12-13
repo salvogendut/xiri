@@ -101,20 +101,100 @@ def verify_gears(directory, log):
     print(f'{directory}: 8 physical scanouts matched, {len(distinct)} distinct frames')
 
 
+def verify_window(directory, stock, native=False):
+    for phase in ('after-read', 'covered', 'moved-before-redraw', 'closed'):
+        same(read(directory, phase), read(stock, phase), phase)
+    for phase, x, y, color in [('second-flip', 80, 64, (98, 33, 178)),
+                               ('third-flip', 80, 64, (209, 82, 37)),
+                               ('patch-flip', 80, 64, (98, 33, 178)),
+                               ('moved-flip', 480, 364, (49, 156, 98))]:
+        expected = read(stock, phase)
+        expected.paste(tuple((c >> 4) * 17 for c in color), (x, y, x+301, y+300))
+        if phase == 'patch-flip':
+            expected.paste((17, 238, 51), (x+72,y+212,x+85,y+219))
+        same(read(directory, phase), expected, phase)
+    if native:
+        # Check the displayed RGB888 channels independently of the X server.
+        # A stock control with the same swapped channels would otherwise pass.
+        for phase, box, color in [
+                ('after-read', (80, 64, 381, 364), (209, 82, 37)),
+                ('covered', (195, 115, 380, 360), (49, 156, 98)),
+                ('moved-before-redraw', (480, 364, 781, 664), (209, 82, 37))]:
+            shown = read(directory, phase).crop(box)
+            same(shown, Image.new('RGB', shown.size, color), phase+' RGB888')
+    print(f'{directory}: eight window lifecycle scanouts matched')
+
+
+def verify_live(directory):
+    times = [float(t) for t in (directory/'seconds.txt').read_text().splitlines()]
+    if len(times) != 24 or any(b <= a for a, b in zip(times, times[1:])):
+        raise ValueError('invalid capture times')
+    frames = []
+    for n in range(len(times)):
+        frame = read(directory, f'gear-{n:02}').crop((80, 64, 380, 364))
+        colors = frame.getcolors(4096)
+        if not colors or len(colors) < 8 or any(c % 17 for _, rgb in colors for c in rgb):
+            raise ValueError(f'frame {n} is missing the RGB444 gears')
+        frames.append(frame)
+    changed = sum(ImageChops.difference(a, b).getbbox() is not None
+                  for a, b in zip(frames, frames[1:]))
+    if changed < 2:
+        raise ValueError('no sustained movement')
+    durations = [round(1000*(b-a)) for a, b in zip(times,times[1:])]
+    frames[0].save(directory/'gears.gif', save_all=True, append_images=frames[1:],
+                   duration=durations + [durations[-1]], loop=0, disposal=2)
+    print(f'{changed} changing positions in {times[-1]-times[0]:.2f}s of RGB444 scanout')
+
+
+def verify_maze_drag(directory, origin):
+    # A central patch of the original 900x700 gold board, clear of the pointer.
+    x, y = origin
+    box = (x+228, y+208, x+608, y+408)
+    previous = None
+    changed = 0
+    shares = []
+    for n in range(12):
+        region = read(directory, f'board-{n:02}').crop(box)
+        colors = region.getcolors(region.width * region.height)
+        gold = sum(count for count, (r,g,b) in colors if r > 100 and r > 1.3*b and g > b)
+        blue = sum(count for count, (r,g,b) in colors if b > 100 and b > 1.3*r and g > r)
+        area = region.width * region.height
+        if gold < area / 2 or blue > area / 20:
+            raise ValueError(f'frame {n}: {gold}/{area} gold pixels, {blue}/{area} blue')
+        shares.append(gold / area)
+        if previous is not None and ImageChops.difference(region, previous).getbbox():
+            changed += 1
+        previous = region
+    if changed < 2:
+        raise ValueError('the gold board did not move')
+    print(f'12 gold board captures, {changed} changing transitions, '
+          f'{min(shares):.0%} to {max(shares):.0%} gold in the sampled region')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('probe', type=Path)
     parser.add_argument('stock', type=Path, nargs='?')
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--gears-live', action='store_true')
+    mode.add_argument('--native-window', action='store_true')
+    mode.add_argument('--maze-drag', type=int, nargs=2, metavar=('WINDOW_X','WINDOW_Y'))
+    mode.add_argument('--window', action='store_true')
     mode.add_argument('--perspective', action='store_true')
     mode.add_argument('--board-log', type=Path, help='Xorg log from one full-size Maze probe')
     mode.add_argument('--gears-log', type=Path, help='Xorg log from the glxgears capture')
     args = parser.parse_args()
-    if args.gears_log and not args.stock:
+    if args.maze_drag and not args.stock:
+        verify_maze_drag(args.probe, args.maze_drag)
+    elif args.gears_live and not args.stock:
+        verify_live(args.probe)
+    elif (args.window or args.native_window) and args.stock:
+        verify_window(args.probe, args.stock, args.native_window)
+    elif args.gears_log and not args.stock:
         verify_gears(args.probe, args.gears_log)
     elif args.board_log and not args.stock:
         verify_board(args.probe, args.board_log)
-    elif args.stock and not (args.board_log or args.gears_log):
+    elif args.stock and not (args.board_log or args.gears_log or args.gears_live):
         verify(args.probe, args.stock, args.perspective)
     else:
         parser.error('supply a stock capture directory or a capture log')

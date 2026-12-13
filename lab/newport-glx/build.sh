@@ -21,6 +21,9 @@ out=$(directory "$6")
 tmp=$(mktemp -d "$out/build.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/xsrc/external/mit" "$tmp/glx" "$tmp/ddx"
+cp -R "$ddx" "$tmp/newport"
+ddx="$tmp/newport"
+(cd "$ddx" && GIT_CEILING_DIRECTORIES="$tmp" git apply "$lab/continuous-ddx.patch")
 stage="$tmp/xsrc/external/mit"
 cp -R "$xsrc/external/mit/xorg-server.old" "$stage/"
 cp "$lab/postdepth.h" "$lab/postdepth-dri.h" "$stage/xorg-server.old/dist/glx/"
@@ -30,6 +33,7 @@ ln -s "$xsrc/external/mit/MesaLib.old" "$stage/MesaLib.old"
     sha256sum -c "$lab/glx-inputs.sha256"
     GIT_CEILING_DIRECTORIES="$stage/xorg-server.old" git apply -p5 "$lab/../native-iso/swrast-loader.patch"
     GIT_CEILING_DIRECTORIES="$stage/xorg-server.old" git apply "$lab/swap-probe.patch"
+    GIT_CEILING_DIRECTORIES="$stage/xorg-server.old" git apply "$lab/native-color-glx.patch"
 )
 export NETBSDSRCDIR TOOLDIR MAKEOBJDIR="$tmp/glx" MAKE_OBJDIR_CHECK_WRITABLE=no
 export MACHINE=sgimips MACHINE_ARCH=mipseb MAKEWRAPPERMACHINE=sgimips
@@ -40,9 +44,9 @@ export MKUNPRIVED=yes HOST_SH=/bin/sh
     MKPROFILE=no MKPICLIB=no MKLINT=no DPADD= libglx.so.0
 cc="$TOOLDIR/bin/mipseb--netbsd-gcc"
 inc="$sdk/usr/X11R7/include"
-for name in newport_accel newport_cmap newport_cursor newport_driver newport_regs newport_shadow newport-swap-probe; do
+for name in newport_accel newport_cmap newport_cursor newport_driver newport_regs newport_shadow newport-swap-probe newport-present; do
     src="$ddx/$name.c"
-    if [ "$name" = newport-swap-probe ]; then src="$lab/$name.c"; fi
+    case "$name" in newport-swap-probe|newport-present) src="$lab/$name.c";; esac
     "$cc" --sysroot="$sdk" -std=gnu99 -O2 -fPIC -D_NETBSD_SOURCE -DHAVE_CONFIG_H \
         -I"$ddx" -I"$inc/xorg" -I"$inc" -I"$inc/pixman-1" -c "$src" -o "$tmp/ddx/$name.o"
 done
@@ -53,6 +57,14 @@ done
 "$cc" --sysroot="$sdk" -std=c99 -D_NETBSD_SOURCE -O2 -I"$inc" -L"$sdk/usr/X11R7/lib" \
     -Wl,-rpath-link,"$sdk/usr/X11R7/lib" -Wl,-rpath,/usr/X11R7/lib \
     "$lab/../newport-xaa/glx-timing.c" -lGL -lX11 -lXtst -o "$out/glx-timing"
+for client in window-cycle glx-color glx-depth32 glx-mixed; do
+    src="$lab/../newport-xaa/$client.c"
+    if [ "$client" = window-cycle ]; then src="$lab/window-cycle.c"; fi
+    "$cc" --sysroot="$sdk" -std=c99 -D_NETBSD_SOURCE -O2 -Wall -Wextra -Werror \
+        -I"$inc" -L"$sdk/usr/X11R7/lib" -Wl,-rpath-link,"$sdk/usr/X11R7/lib" \
+        -Wl,-rpath,/usr/X11R7/lib "$src" -lGL -lX11 -lm -o "$out/$client"
+done
+cp "$lab/run-continuous.sh" "$out/"
 mkdir -p "$out/modules/drivers" "$out/modules/extensions"
 cp "$tmp/glx/libglx.so.0" "$out/modules/extensions/libglx.so"
 cp "$tmp/newport_drv.so" "$out/modules/drivers/"

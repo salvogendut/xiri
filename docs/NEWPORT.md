@@ -29,6 +29,10 @@ The perspective path and a fallback for other shaders reproduce the first full-s
 
 NetBSD glxgears exposed a padded-row case in the GLX provider. With the row pitch handled, both Indys displayed eight distinct RGB444 gear frames matching Mesa. Ordinary indirect GLX reached 8.3 and 8.5 FPS in the paired timing run. [Animations and glxgears results](results/2026-12-13-newport-glxgears.md)
 
+Continuous swaps now keep an unobscured GL window in Newport’s two RGB444 buffers and restore full-precision X11 pixels for reads, overlap and moves. Direct Mesa tile access and changed-region uploads improved full-size Maze on both emulated Indys. [Measurements, moving gears and manual desktop tests](results/2026-12-13-newport-continuous.md)
+
+The Indy performance target is **sustained throughput above 20 completed frames per second** while dragging the original 900×700 SGI Maze under 4Dwm on both IRIX desktop releases. Check the gold board color with the window exposed, covered and moved. Report the full-drag frame rate, median interval, and number of intervals under 50 ms.
+
 ## Components to investigate
 
 | Component | Responsibility and current evidence |

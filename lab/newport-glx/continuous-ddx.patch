@@ -1,0 +1,66 @@
+--- a/newport.h
++++ b/newport.h
+@@ -80,6 +80,8 @@
+ 
+ 	/* wrapped funtions: */
+ 	CloseScreenProcPtr  CloseScreen;
++	ValidateTreeProcPtr savedValidateTree;
++	Bool presenting;
+ 
+ 	/* newport register backups: */
+ 	npireg_t txt_drawmode0;		/* Rex3 drawmode0 register */
+@@ -150,6 +152,8 @@
+ /* Newport_regs.c */
+ unsigned short NewportVc2Get(NewportRegsPtr, unsigned char vc2Ireg);
+ void NewportVc2Set(NewportRegsPtr pNewportRegs, unsigned char vc2Ireg, unsigned short val);
++void NewportEndPresentation(NewportPtr);
++void NewportInstallPresentation(ScreenPtr);
+ void NewportWait(NewportRegsPtr pNewportRegs);
+ void NewportBfwait(NewportRegsPtr pNewportRegs);
+ void NewportXmap9SetModeRegister(NewportRegsPtr pNewportRegs, CARD8 address, CARD32 mode);
+--- a/newport_accel.c
++++ b/newport_accel.c
+@@ -53,6 +53,7 @@
+ static void
+ NewportWaitIdle(NewportPtr pNewport, unsigned int uEntries)
+ {
++    if (pNewport->presenting) NewportEndPresentation(pNewport);
+     NewportRegsPtr pNewportRegs;
+     pNewportRegs = pNewport->pNewportRegs;
+     /* wait for the GFIFO to drain */
+@@ -119,6 +120,7 @@
+ static void
+ NewportWaitGFIFO(NewportPtr pNewport, unsigned int uEntries)
+ {
++    if (pNewport->presenting) NewportEndPresentation(pNewport);
+     if (uEntries > NEWPORT_GFIFO_ENTRIES)
+     {
+ 	uEntries = NEWPORT_GFIFO_ENTRIES;
+--- a/newport_driver.c
++++ b/newport_driver.c
+@@ -646,6 +646,7 @@
+ 	/* Wrap the current CloseScreen function */
+ 	pNewport->CloseScreen = pScreen->CloseScreen;
+ 	pScreen->CloseScreen = NewportCloseScreen;
++	NewportInstallPresentation(pScreen);
+ 
+ 	if (serverGeneration == 1) {
+ 		xf86ShowUnusedOptions(pScrn->scrnIndex, pScrn->options);
+@@ -667,6 +668,7 @@
+ NewportLeaveVT(int scrnIndex, int flags)
+ {
+ 	ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
++	NewportEndPresentation(NEWPORTPTR(pScrn));
+ 	NewportRestore(pScrn, FALSE);
+ }
+ 
+@@ -684,6 +686,9 @@
+ 	}
+ #endif	
+ 
++	NewportEndPresentation(pNewport);
++	if (pNewport->savedValidateTree)
++		pScreen->ValidateTree = pNewport->savedValidateTree;
+ 	NewportRestore(pScrn, TRUE);
+ 	free(pNewport->ShadowPtr);
+ 

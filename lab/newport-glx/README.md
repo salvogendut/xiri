@@ -69,3 +69,40 @@ From winterm in an ordinary desktop session run `LIBGL_ALWAYS_INDIRECT=1 /usr/X1
 4. On the workstation run `python3 lab/newport-glx/check-scanout.py "$work/gears" --gears-log "$work/gears-Xorg.log"`, using the Xorg or serial log from that capture. The checker verifies each visible window against Mesa's RGB444 reference and compares the surrounding screen across all frames.
 
 Restore the original Mesa before restarting xdm. [Paired results and animations](../../docs/results/2026-12-13-newport-glxgears.md)
+
+## Continuous swaps
+
+Build the GLX/DDX directory as above. Build a second Mesa with `build-softpipe.sh --direct-tiles` and copy its `gallium_dri.so.0` into the guest test directory as `direct.so`. With the lab GLX loader, `direct.so` selects Mesa surfaces matching the Newport root visual and uses the mapped stride for color tiles. The `--newport-postdepth` build records spans for the slower diagnostic backend. Keep a copy of the Mesa that was installed before testing.
+
+On the disposable guest, stop xdm and run these commands from the root-owned test directory. The software control uses the previous desktop Mesa. For a paired physical scanout check, install `direct.so` for both window runs so both use Newport’s red-low visual. Start the workstation watcher in `window` mode before each window test and give each capture its own directory.
+
+```sh
+driver=/usr/X11R7/lib/modules/dri/gallium_dri.so.0
+test ! -e previous.so && cp -p "$driver" previous.so
+./run-continuous.sh software gears
+./run-continuous.sh software maze-input
+install -m 555 direct.so "$driver"
+./run-continuous.sh software window
+./run-continuous.sh tiles window
+./run-continuous.sh tiles pixels
+./run-continuous.sh tiles gears
+./run-continuous.sh tiles maze-input
+install -m 555 previous.so "$driver"
+/etc/rc.d/xdm start
+```
+
+`maze-input` drags the full-size SGI Maze for 30 seconds. `maze` also samples the window using XGetImage, which forces the driver to restore RGB888. In both tests Xorg times swaps after the Newport graphics FIFO drains. The harness reports the median interval between completed swaps and counts how many used the two physical buffers. To compare the diagnostic span backend, install the post-depth Mesa and run the same commands with `spans`.
+
+On the workstation, compare the eight window stages and check the unpaused gear animation. Start the `gears-live` watcher **before** the guest's `tiles gears` test. For a timing comparison, also run gears once without capturing.
+
+```sh
+python3 lab/newport-glx/check-scanout.py --native-window "$work/tiles-window" "$work/software-window"
+python3 lab/newport-glx/capture-scanout.py gears-live "$serial_log" "$monitor_port" "$work/live-gears"
+python3 lab/newport-glx/check-scanout.py --gears-live "$work/live-gears"
+```
+
+With `XIRI_NEWPORT_TIMING=1` in the Xorg server environment, save the Xorg log and the output of `glx-timing WINDOW 900 /var/log/Xorg.0.log --input-only`. On the workstation run `python3 lab/newport-glx/report-swaps.py Xorg.0.log --drag-log drag.log` to report sustained FPS, median frame and presentation times, and the count of intervals under 50 ms.
+
+To sample the actual 4Dwm board, start the watcher in `maze-live` mode. From the authorized guest serial shell, run `echo 'Newport desktop drag: timing started'; ./glx-timing "$win" 900 /var/log/Xorg.0.log --input-only`. Get the top-level window's absolute X and Y coordinates with `xwininfo -id "$win"`. Supply them to `check-scanout.py CAPTURE_DIR --maze-drag X Y` to check twelve physical samples for moving gold geometry.
+
+[Full-size Maze measurements and manual desktop launchers](../../docs/results/2026-12-13-newport-continuous.md)

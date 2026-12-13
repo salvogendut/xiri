@@ -5,15 +5,15 @@
 #include "windowstr.h"
 #include "regionstr.h"
 #include "display-table.h"
-#include "postdepth.h"
+#include "presentation.h"
 #include <unistd.h>
 #include <string.h>
 
-enum { TABLE_BASE = 0x1800, TABLE_WORDS = 0x800, CARD_WIDTH = 256,
+enum { CARD_WIDTH = 256,
        CARD_HEIGHT = 96 };
 
-static void
-ram_address(NewportRegsPtr r, unsigned addr)
+void
+NewportTableAddress(NewportRegsPtr r, unsigned addr)
 {
     NewportBfwait(r);
     NewportVc2Set(r, VC2_IREG_RADDR, addr);
@@ -22,10 +22,10 @@ ram_address(NewportRegsPtr r, unsigned addr)
         NPORT_DMODE_W2 | VC2_PROTOCOL;
 }
 
-static void
-write_table(NewportRegsPtr r, const uint16_t *words, size_t count)
+void
+NewportWriteTable(NewportRegsPtr r, const uint16_t *words, size_t count)
 {
-    ram_address(r, TABLE_BASE);
+    NewportTableAddress(r, TABLE_BASE);
     for (size_t i = 0; i < count; i++) {
         NewportBfwait(r);
         r->set.dcbdata0.hwords.s1 = words[i];
@@ -72,8 +72,8 @@ submit_span(NewportRegsPtr r, int x, int end, int y, struct rgb c, struct rgb st
     r->go.xyendi = ((unsigned)(end - 1) << 16) | y;
 }
 
-static void
-set_span_mode(NewportRegsPtr r)
+void
+NewportSpanMode(NewportRegsPtr r)
 {
     NewportWait(r);
     r->set.drawmode0 = NPORT_DMODE0_DRAW | NPORT_DMODE0_SPAN |
@@ -88,7 +88,7 @@ set_span_mode(NewportRegsPtr r)
 static void
 draw_buffer(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n, const char *image, unsigned pitch)
 {
-    set_span_mode(r);
+    NewportSpanMode(r);
     r->set.wrmask = image ? 0xfff000 : 0x000fff;
     for (int i = 0; i < n; i++) {
         const BoxRec b = boxes[i];
@@ -123,8 +123,8 @@ draw_buffer(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n, const char *im
 
 /* Verify the complete attachment against Mesa before any hardware writes.
  * This also catches unrecorded blits, clears and precision differences. */
-static Bool
-matches_frame(const struct newport_frame *f, DrawablePtr d, const char *image, unsigned pitch, const char *audit)
+Bool
+NewportMatchesFrame(const struct newport_frame *f, DrawablePtr d, const char *image, unsigned pitch, Bool red_low, const char *audit)
 {
     if (!f || !f->cleared || (!audit && f->skipped) || f->overflow || !f->count)
         return FALSE;
@@ -159,6 +159,7 @@ matches_frame(const struct newport_frame *f, DrawablePtr d, const char *image, u
         for (unsigned x = 0; x < d->width; x++) {
             uint32_t v;
             memcpy(&v, row + 4*x, 4);
+            if (red_low) v = (v >> 16 & 255) | (v & 0xff00) | ((v & 255) << 16);
             if (pixels[y*d->width + x] != (v & 0xf0f0f0)) {
                 differences++;
                 if (!audit) break;
@@ -173,12 +174,11 @@ matches_frame(const struct newport_frame *f, DrawablePtr d, const char *image, u
     return ok && !differences;
 }
 
-static void
-submit_frame(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n,
-    const struct newport_frame *f)
+void
+NewportSubmitFrame(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n,
+    const struct newport_frame *f, unsigned mask)
 {
-    /* draw_buffer set RGB12 span mode while initializing A. */
-    r->set.wrmask = 0xfff000;
+    r->set.wrmask = mask;
     struct rgb clear = {(int)((f->clear_rgb >> 16) & 255) << 11,
         (int)((f->clear_rgb >> 8) & 255) << 11, (int)(f->clear_rgb & 255) << 11};
     for (int b = 0; b < n; b++) {
@@ -257,16 +257,16 @@ NewportProbeSwapPitched(DrawablePtr d, RegionPtr clip, const char *image, unsign
     if (board) {
         audited = TRUE;
         const char *enable = getenv("XIRI_NEWPORT_BOARD_SWAP");
-        if (!matches_frame(frame, d, image, pitch, "board") || frame->skipped ||
+        if (!NewportMatchesFrame(frame, d, image, pitch, FALSE, "board") || frame->skipped ||
             !enable || strcmp(enable, "1"))
             return;
     } else if (gears) {
-        Bool match = matches_frame(frame, d, image, pitch, "gears");
+        Bool match = NewportMatchesFrame(frame, d, image, pitch, FALSE, "gears");
         ErrorF("Newport gears frame %u: matched=%d skipped=%u spans=%u pitch=%u\n",
             ++gear_frames, match, frame ? frame->skipped : 0, frame ? frame->count : 0, pitch);
         if (!match || frame->skipped || strcmp(getenv("XIRI_NEWPORT_GEARS_AUDIT"), "capture"))
             return;
-    } else if (postdepth && !matches_frame(frame, d, image, pitch, NULL))
+    } else if (postdepth && !NewportMatchesFrame(frame, d, image, pitch, FALSE, NULL))
         return;
     NewportRegsPtr r = NEWPORTREGSPTR(s);
     NewportWait(r);
@@ -280,7 +280,7 @@ NewportProbeSwapPitched(DrawablePtr d, RegionPtr clip, const char *image, unsign
         NewportVc2Get(r, VC2_IREG_CENTRY) != 0x500 ||
         !(NewportVc2Get(r, VC2_IREG_CONTROL) & 8))
         return;
-    ram_address(r, TABLE_BASE);
+    NewportTableAddress(r, TABLE_BASE);
     for (size_t i = 0; i < used; i++) {
         NewportBfwait(r);
         old_data[i] = r->set.dcbdata0.hwords.s1;
@@ -297,11 +297,7 @@ NewportProbeSwapPitched(DrawablePtr d, RegionPtr clip, const char *image, unsign
     }
     const unsigned rgb444 = XM9_MREG_PIX_MODE_RGB2 |
         XM9_MREG_PIX_SIZE_12BPP | XM9_MREG_GAMMA_BYPASS;
-    unsigned dm0 = r->set.drawmode0, dm1 = r->set.drawmode1;
-    unsigned wrmask = r->set.wrmask, cm = r->cset.clipmode;
-    unsigned colori = r->set.colori;
-    unsigned red_dda = r->set.colorred, green_dda = r->set.colorgrn, blue_dda = r->set.colorblue;
-    unsigned dr = r->set.slopered, dg = r->set.slopegrn, db = r->set.slopeblue;
+    struct rex_state saved = NewportSaveDrawing(r);
     if (board || gears) {
         /* Hash the quantized GL back buffer in each visible box. The host
          * compares the independent IRIS monitor PNG to these exact colors. */
@@ -323,13 +319,13 @@ NewportProbeSwapPitched(DrawablePtr d, RegionPtr clip, const char *image, unsign
     }
     done = !gears;
     ErrorF("Newport swap probe: %d visible boxes, %u VC2 words\n", n, (unsigned)used);
-    write_table(r, table, used);
+    NewportWriteTable(r, table, used);
     r->cset.clipmode = 0xf << 9; /* Xorg supplied the intersected boxes. */
     if (gears) {
-        set_span_mode(r);
+        NewportSpanMode(r);
         NewportXmap9SetModeRegister(r, 1, rgb444);
         NewportVc2Set(r, VC2_IREG_DENTRY, TABLE_BASE);
-        submit_frame(r, d, boxes, n, frame);
+        NewportSubmitFrame(r, d, boxes, n, frame, 0xfff000);
         NewportXmap9SetModeRegister(r, 1, rgb444 | XM9_MREG_BUF_SEL);
         ErrorF("Newport gears: frame %u visible\n", ++gear_shown);
         sleep(2);
@@ -339,7 +335,7 @@ NewportProbeSwapPitched(DrawablePtr d, RegionPtr clip, const char *image, unsign
         NewportVc2Set(r, VC2_IREG_DENTRY, TABLE_BASE);
         mark_phase("A visible");
         if (postdepth) {
-            submit_frame(r, d, boxes, n, frame);
+            NewportSubmitFrame(r, d, boxes, n, frame, 0xfff000);
             ErrorF("Newport post-depth: submitted %u Mesa spans to REX3\n", frame->count);
         } else {
             draw_buffer(r, d, boxes, n, image, pitch);
@@ -352,19 +348,9 @@ NewportProbeSwapPitched(DrawablePtr d, RegionPtr clip, const char *image, unsign
     }
     NewportVc2Set(r, VC2_IREG_DENTRY, old_did);
     NewportXmap9SetModeRegister(r, 1, old_mode);
-    write_table(r, old_data, used);
+    NewportWriteTable(r, old_data, used);
     NewportVc2Set(r, VC2_IREG_RADDR, old_addr);
-    r->cset.clipmode = cm;
-    r->set.drawmode0 = dm0;
-    r->set.drawmode1 = dm1;
-    r->set.wrmask = wrmask;
-    r->set.colori = colori;
-    r->set.colorred = red_dda;
-    r->set.colorgrn = green_dda;
-    r->set.colorblue = blue_dda;
-    r->set.slopered = dr;
-    r->set.slopegrn = dg;
-    r->set.slopeblue = db;
+    NewportRestoreDrawing(r, &saved);
     /* The original swrast PutImage now repaints the drawable in RGB888. */
     ErrorF("Newport swap probe: RGB888 restored\n");
 }

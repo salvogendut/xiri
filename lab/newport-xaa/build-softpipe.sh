@@ -1,13 +1,18 @@
 #!/bin/sh
 # Cross-build Mesa in a separate object tree on the Linux workstation.
 set -eu
+direct=false
+if [ "${1:-}" = --direct-tiles ]; then
+    direct=true
+    shift
+fi
 postdepth=false
 if [ "${1:-}" = --newport-postdepth ]; then
     postdepth=true
     shift
 fi
 if [ "$#" -ne 5 ]; then
-    echo "usage: $0 [--newport-postdepth] NETBSD_SRC XSRC DESTDIR TOOLDIR OUTPUT" >&2
+    echo "usage: $0 [--direct-tiles] [--newport-postdepth] NETBSD_SRC XSRC DESTDIR TOOLDIR OUTPUT" >&2
     exit 2
 fi
 absolute_dir() { (cd "$1" && pwd -P); }
@@ -31,6 +36,13 @@ cp -R --reflink=auto "$vendor" "$stage/external/mit/MesaLib.old"
 gallium="$stage/external/mit/MesaLib.old/dist/src/gallium"
 (cd "$gallium" && GIT_CEILING_DIRECTORIES="$(dirname "$gallium")" git apply \
     "$script_dir/softpipe-constant-spans.patch" "$script_dir/softpipe-z32-lequal.patch")
+if "$direct"; then
+    probe="$script_dir/../newport-glx"
+    (cd "$gallium" && sha256sum -c "$probe/tile-inputs.sha256" &&
+        GIT_CEILING_DIRECTORIES="$(dirname "$gallium")" git apply "$probe/direct-tiles.patch")
+    (cd "$gallium/.." && sha256sum -c "$probe/native-color-inputs.sha256" &&
+        GIT_CEILING_DIRECTORIES="$(dirname "$gallium")" git apply "$probe/native-color.patch")
+fi
 if "$postdepth"; then
     probe="$script_dir/../newport-glx"
     (cd "$gallium" && sha256sum -c "$probe/mesa-inputs.sha256" &&
