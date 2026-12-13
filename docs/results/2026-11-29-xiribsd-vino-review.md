@@ -36,3 +36,17 @@ The earlier NetBSD result used a 32-bit NetBSD 11.0 kernel. Its saved PNGs conta
 NetBSD-xiri `7cec0e84f3d` uses one descriptor per 4 KiB of DMA storage and initializes the capture buffer to neutral UYVY black. On the 6.5.22f R4400, the same native four-frame read and separate reopen produced **320/320** correct bar rows in each of five frames, with motion in the ramp between captures. The uncorrected kernel on the same emulator produced **30/320** on every frame and zero ramp motion. This test used the generated NTSC pattern. A physical camera and composite input remain unqualified. [Installer and manual capture instructions](2026-11-29-indy-installer.md)
 
 IRIS `adac5cdd` restarts the VINO worker after paused operations. The IRQ acknowledgement fix from `d9df29db` was refined in `355b1de2`. The emulator now compares the previous and new pending masks before changing the IOC line. Acknowledging one of two pending channels keeps the line asserted until the last channel clears. IRIS upstream `9c0d4bf8` was integrated in `b3b9e2d5`. [VINO interrupt regression](https://github.com/salvogendut/iris/blob/355b1de2/src/dev/vino.rs#L1930)
+
+## Desktop camera icon and Video Panel
+
+On the original 6.5.22f R4400 Indy with the digital test pattern enabled, `hinv` reported an attached IndyCam and 4Dwm displayed **camera** at the upper right. The login's `DefaultDeviceList` maps VINO inventory class 12, type 3, state 0x10 to the filetype `camera`. The host icon directory contained the following SGI device-model link.
+
+```text
+camera -> 1:ImdDeviceModel:C%3a12 T%3a3 S%3a16 ftr%3acamera!o=
+```
+
+The donor's `devices.ftr` defines double-click as `/usr/sbin/mediarecorder -media movie -source video -jack camera`. The separate **ControlPanels → Video Panel** entry opened a 425×342 window with VINO device controls, IndyCam white balance and analog input settings. On this boot, `inetd` started `/usr/etc/videod` for SGI RPC program 391011, version 1. The guest had the local socket `/tmp/.vs-unix/vs0`, the character device `/dev/vino` and SGI's board module `vino.so`. [Original IRIX desktop and working Video Panel](2026-11-29-irix-indy-video-panel.png)
+
+On a private copy of the revision 02 CHD, `video0` attached to `vino0` and the device node existed. Starting Video Panel from `xiritest`'s winterm produced repeated pathname lookups for `/emul/irix/tmp/.vs-unix/vs0` and `/tmp/.vs-unix/vs0`. Both paths and the daemon executable were absent. At eight seconds the client had two 1×1 helper windows. The user observed the subsequent missing-daemon dialog during manual testing. The 6.5.22f import includes the client and its VINO panel resources and omits the daemon and board module. [6.5.22f import plan](../../packaging/xiriprep/plans/6.5.22f.plan)
+
+Xiri's desktop login publishes device icons for audio and optical media and has no VINO camera record. The NetBSD driver advertises an input named IndyCam without checking for an attached camera. Desktop parity needs a connection check, a corresponding per-user camera icon, and SGI Video Library support for the panel and recorder. Verify those with the camera enabled and disconnected, then double-click the icon and save a recording as the desktop user. [Desktop login](../../runtime/libexec/desktop-clients.sh) · [VINO driver](https://github.com/salvogendut/NetBSD-xiri/blob/7cec0e84f3d/sys/arch/sgimips/dev/vino.c)
