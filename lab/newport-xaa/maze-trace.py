@@ -4,6 +4,7 @@ import argparse
 from bisect import bisect_right
 from collections import Counter
 import json
+import os
 from pathlib import Path
 from statistics import median
 import struct
@@ -206,11 +207,49 @@ def summarize(raw, begin, end):
             "profiles": [{"frames": n, "counts": dict(counts)} for counts, n in profiles.most_common()]}
 
 
+def replay_frame(stream, begin, end, frame=10):
+    """Emit setup plus one repeatable, mid-drag frame for the big-endian Indy."""
+    output = bytearray()
+    swaps = 0
+    visual = None
+    for offset, _, op, req in stream:
+        if offset >= end:
+            break
+        if op == 3:  # CreateContext
+            if visual is not None:
+                raise ValueError("Expected one GLX context")
+            visual = u32(req, 8)
+            output.extend(struct.pack(">I", visual))
+        elif op in (1, 11, 101, 102, 103, 104):
+            if visual is None or (swaps == frame and op not in (1, 11)):
+                raise ValueError("Frame depends on changing display lists")
+            # Substitute the replay client's context tag and window. The
+            # Render payload is already in the Indy server's byte order.
+            payload = b"" if op == 11 else req[8:]
+            output.extend(struct.pack(">II", op, len(payload)))
+            output.extend(payload)
+            if op == 11 and offset >= begin:
+                swaps += 1
+                if swaps > frame:
+                    return output
+                if swaps == frame:
+                    output.extend(bytes(8))  # start of repeatable frame
+    raise ValueError("Trace ended before the requested frame")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ktrace", type=Path)
     parser.add_argument("markers", type=Path)
+    parser.add_argument("--replay", type=Path,
+                        help="also export one private frame for maze-replay on the Indy")
     args = parser.parse_args()
     markers = dict(line.split() for line in args.markers.read_text().splitlines() if line.startswith("drag_"))
-    print(json.dumps(summarize(args.ktrace.read_bytes(), int(markers["drag_begin"]),
-                               int(markers["drag_end"])), indent=2))
+    raw = args.ktrace.read_bytes()
+    begin, end = int(markers["drag_begin"]), int(markers["drag_end"])
+    print(json.dumps(summarize(raw, begin, end), indent=2))
+    if args.replay:
+        frame = replay_frame(requests(socket_io(raw)), begin, end)
+        fd = os.open(args.replay, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, "wb") as out:
+            out.write(frame)

@@ -60,6 +60,26 @@ class MazeTraceTest(unittest.TestCase):
         self.assertEqual(counts["quads"], 1)
         self.assertEqual(counts["textured or blended"], 0)
 
+    def test_replay_replaces_drawable_and_context_and_delimits_one_frame(self):
+        tag = 0x00400055
+        window = 0x00400042
+        visual = 0x295
+        create = request(155, 3, struct.pack(">IIII", tag, visual, 0, 0))
+        swap = request(155, 11, struct.pack(">II", tag, window))
+        commands = render(1, struct.pack(">I", 3))
+        draw = request(155, 1, struct.pack(">I", tag) + commands)
+        stream = [(0, 0, 3, create), (20, 1, 11, swap), (36, 2, 1, draw),
+                  (80, 3, 11, swap)]
+        frame = trace.replay_frame(stream, 20, 90, frame=1)
+        self.assertEqual(frame, struct.pack(">IIIII", visual, 11, 0, 0, 0)
+                         + struct.pack(">II", 1, len(commands)) + commands
+                         + struct.pack(">II", 11, 0))
+        with self.assertRaisesRegex(ValueError, "ended"):
+            trace.replay_frame(stream, 20, 80, frame=1)
+        mutation = (40, 2, 103, request(155, 103, struct.pack(">III", tag, 3, 1)))
+        with self.assertRaisesRegex(ValueError, "changing display lists"):
+            trace.replay_frame(stream[:3] + [mutation] + stream[3:], 20, 90, frame=1)
+
     def test_unknown_drawing_command_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "opcode"):
             trace.MazeContext().execute(193, b"")  # DrawArrays needs its own decoder.

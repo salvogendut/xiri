@@ -61,7 +61,7 @@ The span prototype clips a solid trapezoid, compares depth against an occluder a
 
 The five-iteration means exclude buffer initialization and readbacks. On the full-size window the visible-target depth/clip stage took 6.0 and 6.1 ms, respectively. All full-image checks passed at both sizes on both releases. These workloads use one pre-lit color and one clipped shape with a known depth gradient. They exclude vertex processing, material changes and the rest of the game. A direct speedup estimate for Maze would require measuring Maze with an integrated renderer.
 
-The next implementation target is an opaque constant-color path inside the guest renderer. Select it **after lighting** when all vertex colors agree, preserve Mesa’s own depth and color buffers, and keep the generic rasterizer for varying colors or unsupported state. This preserves GL readback and ordering across mixed draws. Measure complete Maze frames against the current traces, with pixel comparisons for both the uniform faces and the smoothly lit geometry. A separate RGB888 hardware render target would be needed to send those GL back-buffer writes directly to REX3 without changing the visual. Both manual-test disks retain their qualified renderer.
+The follow-up integrated constant-color shading into guest Mesa after vertex lighting. Replaying a tilted Maze frame took 40–42% less drawing time on the two emulated Indys, with byte-identical color and depth. The renderer keeps its RGB888 back buffer in guest RAM. Sending those draws directly to REX3 would require a hardware target that preserves the drawable’s color precision. [Mesa implementation and replay results](2026-12-13-indy-softpipe.md)
 
 ## Reproducing the measurements
 
