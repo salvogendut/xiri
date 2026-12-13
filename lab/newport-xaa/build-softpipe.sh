@@ -24,7 +24,8 @@ trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/external/mit"
 cp -R --reflink=auto "$vendor" "$stage/external/mit/MesaLib.old"
 gallium="$stage/external/mit/MesaLib.old/dist/src/gallium"
-(cd "$gallium" && GIT_CEILING_DIRECTORIES="$(dirname "$gallium")" git apply "$script_dir/softpipe-constant-spans.patch")
+(cd "$gallium" && GIT_CEILING_DIRECTORIES="$(dirname "$gallium")" git apply \
+    "$script_dir/softpipe-constant-spans.patch" "$script_dir/softpipe-z32-lequal.patch")
 export MACHINE=sgimips MACHINE_ARCH=mipseb MAKEWRAPPERMACHINE=sgimips
 export MKUNPRIVED=yes MAKE_OBJDIR_CHECK_WRITABLE=no HOST_SH=/bin/sh
 # The release sets provide linked dependencies directly in the sysroot.

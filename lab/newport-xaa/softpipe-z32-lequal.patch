@@ -1,0 +1,83 @@
+--- a/drivers/softpipe/sp_quad_depth_test.c
++++ b/drivers/softpipe/sp_quad_depth_test.c
+@@ -31,6 +31,7 @@
+  */
+ 
+ #include "pipe/p_defines.h"
++#include "util/u_debug.h"
+ #include "util/u_format.h"
+ #include "util/u_math.h"
+ #include "util/u_memory.h"
+@@ -851,6 +852,59 @@
+ }
+ 
+ 
++DEBUG_GET_ONCE_BOOL_OPTION(z32_lequal, "SOFTPIPE_Z32_LEQUAL", FALSE)
++
++/* Match (unsigned)((double)z * UINT32_MAX). For binary32 z in
++ * [2^-9, 1], n = z * 2^32 is integral. Truncating n - z gives n - 1,
++ * including at z = 1 where the unsigned shift wraps to zero. */
++static inline uint32_t
++z32_from_float(float z)
++{
++   union fi value = { .f = z };
++   if (value.ui >= 0x3b000000u && value.ui <= 0x3f800000u) {
++      unsigned exponent = value.ui >> 23;
++      uint32_t significand = (value.ui & 0x7fffffu) | 0x800000u;
++      return (significand << (exponent - 118)) - 1;
++   }
++   return (unsigned)((double)z * UINT32_MAX);
++}
++
++/* The generic path dispatches the same format, comparison and write
++ * mask for every quad. Here they are fixed for the whole batch. */
++static void
++depth_interp_z32_lequal_write(struct quad_stage *qs,
++                              struct quad_header *quads[], unsigned nr)
++{
++   struct softpipe_cached_tile *tile =
++      sp_get_cached_tile(qs->softpipe->zsbuf_cache, quads[0]->input.x0,
++                         quads[0]->input.y0, quads[0]->input.layer);
++   unsigned pass = 0;
++   for (unsigned i = 0; i < nr; ++i) {
++      struct quad_header *q = quads[i];
++      unsigned x = q->input.x0 & (TILE_SIZE - 1);
++      unsigned y = q->input.y0 & (TILE_SIZE - 1);
++      unsigned mask = q->inout.mask;
++      interpolate_quad_depth(q);
++      for (unsigned lane = 0; lane < TGSI_QUAD_SIZE; ++lane) {
++         unsigned bit = 1u << lane;
++         if (mask & bit) {
++            uint32_t *dst = &tile->data.depth32[y + (lane >> 1)][x + (lane & 1)];
++            uint32_t z = z32_from_float(q->output.depth[lane]);
++            if (z <= *dst)
++               *dst = z;
++            else
++               mask &= ~bit;
++         }
++      }
++      q->inout.mask = mask;
++      if (mask)
++         quads[pass++] = q;
++   }
++   if (pass)
++      qs->next->run(qs->next, quads, pass);
++}
++
++
+ /**
+  * Special-case Z testing for 16-bit Zbuffer and Z buffer writes enabled.
+  */
+@@ -940,7 +994,11 @@
+             !clipped &&
+             !stencil) 
+    {
+-      if (qs->softpipe->framebuffer.zsbuf->format == PIPE_FORMAT_Z16_UNORM) {
++      if (qs->softpipe->framebuffer.zsbuf->format == PIPE_FORMAT_Z32_UNORM &&
++          depthfunc == PIPE_FUNC_LEQUAL && debug_get_option_z32_lequal()) {
++         qs->run = depth_interp_z32_lequal_write;
++      }
++      else if (qs->softpipe->framebuffer.zsbuf->format == PIPE_FORMAT_Z16_UNORM) {
+          switch (depthfunc) {
+          case PIPE_FUNC_NEVER:
+             qs->run = depth_test_quads_fallback;

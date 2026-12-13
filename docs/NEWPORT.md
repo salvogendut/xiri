@@ -17,7 +17,7 @@ xmahjongg follow-up. This is user-observed responsiveness, not a controlled
 benchmark. Preserve its manual overlay/NVRAM and the earlier software image;
 run diagnostics on disposable copies of the frozen prepared disk.
 
-The [Open Inventor Maze rendering measurements](results/2026-12-13-indy-maze-rendering.md) cover the real game’s depth-tested geometry, timings at two window sizes, and the Newport solid-span prototype. The [Mesa softpipe experiment](results/2026-12-13-indy-softpipe.md) measures the subsequent renderer change against the same recorded tilt on both donor releases.
+SGI Inventor Maze spends most of its draw time in guest Mesa. The Indy experiments measure the [original GLX workload and Newport spans](results/2026-12-13-indy-maze-rendering.md), [constant-color shading](results/2026-12-13-indy-softpipe.md) and [32-bit depth testing](results/2026-12-13-indy-maze-depth.md) on both donor releases.
 
 ## Components to investigate
 

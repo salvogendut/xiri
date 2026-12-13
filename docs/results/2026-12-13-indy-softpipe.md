@@ -28,7 +28,7 @@ The measurements put the dominant cost inside guest software drawing. Presentati
 
 ## Building the experimental driver
 
-The workstation builder needs the NetBSD 11.0 release source tree, the corresponding X source tree, a sgimips/mipseb NetBSD tools directory, and a sysroot populated from the 11.0 sgimips `base`, `comp`, `xbase`, `xcomp` and `xserver` sets. The sysroot needs both `/lib` and `/usr/lib`. Use a dedicated output directory. The builder checks all six input source hashes, patches a temporary copy of Mesa and invokes NetBSD’s own `gallium.old` makefile. [Workstation builder](../../lab/newport-xaa/build-softpipe.sh)
+The workstation builder needs the NetBSD 11.0 release source tree, the corresponding X source tree, a sgimips/mipseb NetBSD tools directory, and a sysroot populated from the 11.0 sgimips `base`, `comp`, `xbase`, `xcomp` and `xserver` sets. The sysroot needs both `/lib` and `/usr/lib`. Use a dedicated output directory. The builder verifies the input source hashes, patches a temporary copy of Mesa and invokes NetBSD’s own `gallium.old` makefile. It also builds the independently selectable [Z32 depth path](2026-12-13-indy-maze-depth.md). [Workstation builder](../../lab/newport-xaa/build-softpipe.sh)
 
 ```sh
 lab/newport-xaa/build-softpipe.sh /path/to/src /path/to/xsrc /path/to/sysroot \
