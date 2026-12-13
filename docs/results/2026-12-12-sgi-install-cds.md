@@ -130,7 +130,7 @@ On the emulated R4400 Indy with 6.5.22f and R5000 Indy with 6.5.30f, the Xgifts-
 
 | SGI subsystem | Where to find it | XiriBSD result |
 | --- | --- | --- |
-| Open Inventor demo programs (`inventor_eoe.demo.progs`) | Base on Foundation 2. Updated on 6.5.22 Overlays 2 of 3 or 6.5.30 Overlays 3 of 3. Includes Maze, Noodle and SceneViewer. | In a separate 6.5.22f trial, SGI installed the files and registered entries on the **Demos** page. Some post-install commands failed and Software Manager exited on SIGBUS. Inventor Maze exited with status 1 before opening a window. |
+| Open Inventor demo programs (`inventor_eoe.demo.progs`) | Base on Foundation 2. Updated on 6.5.22 Overlays 2 of 3 or 6.5.30 Overlays 3 of 3. Includes Maze, Noodle and SceneViewer. | In a separate 6.5.22f trial, SGI installed the files and registered entries on the **Demos** page. Some post-install commands failed and Software Manager exited on SIGBUS. The [Maze follow-up](2026-12-13-inventor-maze.md) identifies the loader and Xorg fixes and records the interactive test. |
 | OpenGL Performer demos (`performer_demo.sw.demo`) | Overlays 3 of 3 for both releases, including the `perfly_N32` fly-through. | Located in the original disc inventories. Installation and rendering remain untested. |
 | Display PostScript demos (`dps_eoe.sw.dpsdemo`) | 6.5.22 Applications, November 2003. Includes `texteroids` and `dpsclock`. | Selecting this disc alone produced prerequisite conflicts. Runtime remains untested. |
 

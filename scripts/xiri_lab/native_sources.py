@@ -16,7 +16,8 @@ SOURCES = {
 }
 SAVER = Path('external/mit/xorg-server.old/dist')
 INPUTS = ('lab/native-iso/newport-current.patch', 'lab/sgi-saver/saver.patch',
-          'lab/sgi-saver/sgi-saver.inc', 'lab/native-iso/indy-sysinst.patch')
+          'lab/sgi-saver/sgi-saver.inc', 'lab/native-iso/indy-sysinst.patch',
+          'lab/native-iso/swrast-loader.patch')
 RECIPE = ('scripts/build-xiribsd-iso.py', 'scripts/xiri_lab/native_sources.py',
           'scripts/xiri_lab/native_iso.py', 'lab/ip28-kernel/build.sh',
           'lab/ip28-kernel/build-module.sh', 'lab/irix-module/XIRI_IRIX_MODULE',
@@ -95,6 +96,7 @@ def prepare_tree(name, work, pins, reference, expected):
             git(repo, 'checkout', '-q', '--detach', pins[name])
             git(repo, 'apply', '--index', str(ROOT / INPUTS[0]))
             git(repo, 'apply', '--index', '--directory=' + str(SAVER), str(ROOT / INPUTS[1]))
+            git(repo, 'apply', '--index', str(ROOT / 'lab/native-iso/swrast-loader.patch'))
             include = SAVER / 'Xext/sgi-saver.inc'
             if (repo / include).exists():
                 raise ValueError(f'Upstream already supplies {include}. Review the saver patch.')

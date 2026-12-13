@@ -13,6 +13,8 @@ original generic `/var/inst/machfile`. Extracted bytes remain private in
 
 For an Indy installed from the native XiriBSD ISO, see [original SGI Applications and overlay CDs](../../docs/results/2026-12-12-sgi-install-cds.md) for the installer bootstrap, optical formats and release-specific package selections.
 
+See [Open Inventor Maze](../../docs/results/2026-12-13-inventor-maze.md) for the Demos page, required SGI libraries and the rev04 Indy graphics update.
+
 ## Open Software Manager from the Indy desktop
 
 Start your v6 Indy with the supplement for its IRIX release and your own Freeware disc. The second CD contains the actual software. On the test workstation:
