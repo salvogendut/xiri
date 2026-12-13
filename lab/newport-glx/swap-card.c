@@ -9,8 +9,11 @@ enum { W = 256, H = 96, X = 100, Y = 120 };
 static GLubyte card[H][W][4], back[H][W][4];
 
 int
-main(void)
+main(int argc, char **argv)
 {
+    Bool triangles = argc == 2 && !strcmp(argv[1], "--triangles");
+    if (argc != 1 && !triangles)
+        return 2;
     Display *d = XOpenDisplay(NULL), *other = XOpenDisplay(NULL);
     if (!d || !other)
         return 1;
@@ -52,15 +55,26 @@ main(void)
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LESS);
     glClearDepth(1.0);
-    glClear(GL_DEPTH_BUFFER_BIT);
+    glClearColor(1, 0, 1, 1);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
     glEnable(GL_SCISSOR_TEST);
     glScissor(32, 16, 24, 32);
     glClearDepth(0.25);
-    glClearColor(1, 0, 1, 1);
-    glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
+    glClear(GL_DEPTH_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
-    glRasterPos3f(-1, -1, 0);
-    glDrawPixels(W, H, GL_RGBA, GL_UNSIGNED_BYTE, card);
+    if (triangles) {
+        glBegin(GL_TRIANGLE_STRIP);
+        glColor3ub(0, 255, 51);
+        glVertex2f(-1, -1);
+        glVertex2f(-1, 1);
+        glColor3ub(255, 0, 51);
+        glVertex2f(1, -1);
+        glVertex2f(1, 1);
+        glEnd();
+    } else {
+        glRasterPos3f(-1, -1, 0);
+        glDrawPixels(W, H, GL_RGBA, GL_UNSIGNED_BYTE, card);
+    }
     for (int y = 16; y < 48; y++)
         for (int x = 32; x < 56; x++) {
             card[y][x][0] = card[y][x][2] = 255;

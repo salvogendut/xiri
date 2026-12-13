@@ -23,10 +23,12 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/xsrc/external/mit" "$tmp/glx" "$tmp/ddx"
 stage="$tmp/xsrc/external/mit"
 cp -R "$xsrc/external/mit/xorg-server.old" "$stage/"
+cp "$lab/postdepth.h" "$lab/postdepth-dri.h" "$stage/xorg-server.old/dist/glx/"
 ln -s "$xsrc/external/mit/MesaLib.old" "$stage/MesaLib.old"
 (
     cd "$stage/xorg-server.old/dist"
     sha256sum -c "$lab/glx-inputs.sha256"
+    GIT_CEILING_DIRECTORIES="$stage/xorg-server.old" git apply -p5 "$lab/../native-iso/swrast-loader.patch"
     GIT_CEILING_DIRECTORIES="$stage/xorg-server.old" git apply "$lab/swap-probe.patch"
 )
 export NETBSDSRCDIR TOOLDIR MAKEOBJDIR="$tmp/glx" MAKE_OBJDIR_CHECK_WRITABLE=no

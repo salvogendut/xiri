@@ -1,6 +1,30 @@
 --- a/glx/glxdriswrast.c
 +++ b/glx/glxdriswrast.c
-@@ -378,6 +378,16 @@
+@@ -36,6 +36,7 @@
+ #include <dlfcn.h>
+ 
+ #include <GL/gl.h>
++#include "postdepth-dri.h"
+ #include <GL/internal/dri_interface.h>
+ #include <GL/glxtokens.h>
+ 
+@@ -70,6 +71,7 @@
+     __DRIscreen		*driScreen;
+     void		*driver;
+ 
++    const struct newport_span_extension *newport;
+     const __DRIcoreExtension *core;
+     const __DRIswrastExtension *swrast;
+     const __DRIcopySubBufferExtension *copySubBuffer;
+@@ -87,6 +89,7 @@
+     __GLXDRIscreen	*screen;
+ 
+     GCPtr gc;		/* scratch GC for span drawing */
++    unsigned span_reports;
+     GCPtr swapgc;	/* GC for swapping the color buffers */
+ };
+ 
+@@ -378,6 +381,27 @@
  
      ValidateGC(pDraw, gc);
  
@@ -8,16 +32,37 @@
 +        w == pDraw->width && h == pDraw->height &&
 +        drawable->base.type == GLX_DRAWABLE_WINDOW) {
 +        typedef void (*ProbeSwap)(DrawablePtr, RegionPtr, const char *,
-+                                  unsigned, unsigned, unsigned);
++                                  unsigned, unsigned, unsigned,
++                                  const struct newport_frame *, Bool);
 +        ProbeSwap probe = (ProbeSwap)dlsym(RTLD_DEFAULT, "NewportProbeSwap");
++        const struct newport_frame *frame = drawable->screen->newport ?
++            drawable->screen->newport->frame(drawable->driDrawable) : NULL;
++        const char *enabled = getenv("XIRI_NEWPORT_POSTDEPTH");
++        Bool postdepth = enabled && strcmp(enabled, "1") == 0;
++        if (postdepth && drawable->span_reports < 3 && frame) {
++            ErrorF("Newport post-depth: %dx%d clear=%d spans=%u skipped=%u overflow=%d runs=%u state=%u nonaffine=%u\n",
++                   w, h, frame->cleared, frame->count, frame->skipped, frame->overflow,
++                   frame->runs, frame->state, frame->nonaffine);
++            drawable->span_reports++;
++        }
 +        if (probe)
 +            probe(pDraw, gc->pCompositeClip, data, drawable->base.config->redMask,
-+                  drawable->base.config->greenMask, drawable->base.config->blueMask);
++                  drawable->base.config->greenMask, drawable->base.config->blueMask, frame, postdepth);
 +    }
      gc->ops->PutImage(pDraw, gc, pDraw->depth,
  		      x, y, w, h, 0, ZPixmap, data);
  }
-@@ -531,7 +541,7 @@
+@@ -431,6 +455,9 @@
+ 	    /* GLX_EXT_texture_from_pixmap is always enabled. */
+ 	}
+ #endif
++        if (extensions[i]->version == 1 &&
++            !strcmp(extensions[i]->name, XIRI_NEWPORT_SPANS))
++            screen->newport = (const struct newport_span_extension *)extensions[i];
+ 	/* Ignore unknown extensions */
+     }
+ }
+@@ -531,7 +558,7 @@
      return NULL;
  }
  

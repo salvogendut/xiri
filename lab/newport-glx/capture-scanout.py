@@ -31,14 +31,14 @@ def wait_marker(log, marker):
 
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('mode', choices=['stock', 'probe'])
+parser.add_argument('mode', choices=['stock', 'probe', 'postdepth'])
 parser.add_argument('serial_log', type=Path)
 parser.add_argument('monitor_port', type=int)
 parser.add_argument('output', type=Path)
 args = parser.parse_args()
 args.output.mkdir(mode=0o700)
 phases = [('GLX card: before swap', 'before-swap')]
-if args.mode == 'probe':
+if args.mode != 'stock':
     phases += [('Newport swap probe: '+phase, phase.replace(' ', '-')) for phase in
                ['A visible', 'B drawn behind A', 'B visible', 'A visible again']]
 phases.append(('GLX card: after swap', 'after-swap'))
