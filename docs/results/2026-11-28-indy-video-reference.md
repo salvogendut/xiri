@@ -67,6 +67,28 @@ machine down mid-run.
   record) and `scripts/boot-irix-vino-hold.py` (interactive hold used to decode
   frames and drive Video In).
 
+## Physical IndyCam input on December 2
+
+The revision 03 XiriBSD Indy bundle for IRIX 6.5.22f starts with IRIS's `test_pattern`. Both that source and a physical webcam appear as an IndyCam in SGI inventory and as Digital Video Input in Video Panel. The desktop camera icon invokes the donor's Media Recorder action. [Desktop camera qualification](https://github.com/salvogendut/xiri/blob/4494914/docs/results/2026-12-02-indy-camera-desktop.md)
+
+To use a host webcam for one boot, run this from the Xiri checkout on the workstation. `webcam:0` selects the first usable Linux video capture device. On the test workstation this was `/dev/video0`, the Logitech C922. IRIS reported its first live frame at 800×600 YUYV, 24 fps, and scaled it to 640×486 for the emulated NTSC input.
+
+```sh
+.work/images/xiribsd-indy-6.5.22f-rev03-20261202/run-iris.sh --device camera@video,backend=webcam:0,standard=ntsc
+```
+
+On original IRIX 6.5.22f, `hinv -c video` reported “IndyCam connected”. SGI's `vidtomem` exited zero on two separate captures a second apart. Both images decoded as 640×480 SGI RGB. Of 307,200 pixels, 292,854 changed, including 195,273 in the top 320 rows where the built-in pattern is static. A separate launch of SGI Video In mapped a 768×576 window on Xsgi. Only one window checksum completed within the 30-second probe, so moving preview remains unverified. Camera frames and disposable guest disks were discarded.
+
+On XiriBSD, `xiritest` read three 640×480 UYVY frames from the native guest device. Each was 614,400 bytes. The first two had the same checksum and the third differed. The following command can be run twice, a second apart, in a NetBSD shell to check capture without writing an image.
+
+```sh
+dd if=/dev/video0 bs=614400 count=1 2>/dev/null | cksum
+```
+
+On XiriBSD, SGI's `vidtomem` printed IDs for the digital source, the memory drain and the path, then exited 1 with `VL: Setup failed`. A repeat with the built-in pattern and `ktrace` attached to the running `videod` showed the server issuing VINO ioctl `0x76690000` on fd 5 and receiving `ENOSYS`. Its next call tried to open `/dev/dms` read/write and received `ENOENT` after looking under both the IRIX emulation root and the native root. The trace identifies two gaps in transfer setup. On original IRIX, the server and client use DMS to share completed frames. [SGI frame-pool trace](https://github.com/salvogendut/xiri/blob/4494914/docs/results/2026-12-02-indy-video-frame-pools.md)
+
+The comparison used disposable copies of the original-media IRIX 6.5.22f donor and the XiriBSD revision 03 Indy disk with Newport graphics and an R4400. IRIS fork build `b5fff198` included upstream `00124b26`, verified on December 2. The 6.5.30f O2 donor uses different video hardware. [IRIS build](https://github.com/salvogendut/iris/commit/b5fff1983faf53d69123edef00d38065d92f8c4a)
+
 ## Open items
 
 - **Video In preview tint.** `vidtomem` stills are pixel-correct, but the live
