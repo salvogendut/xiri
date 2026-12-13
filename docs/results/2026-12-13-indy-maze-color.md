@@ -40,6 +40,25 @@ Stock, previous, candidate and candidate with color optimization disabled produc
 
 ## Reproduction
 
+### Try the preconfigured desktop on the project workstation
+
+From the Xiri checkout, launch either private manual-test disk in its own IRIS window.
+
+```sh
+# Indy R4400 with the 6.5.22f desktop
+toolbox run -c xiri-iris .work/images/indy-maze-7088d44-6.5.22f/run-iris.sh
+# Indy R5000 with the 6.5.30f desktop
+toolbox run -c xiri-iris .work/images/indy-maze-7088d44-6.5.30f/run-iris.sh
+```
+
+Log in at xdm as `xiritest` with the password in the chosen disk’s `local-logins.txt`. Double-click **Icon Catalog → Demos → maze** and hold the left mouse button while dragging to tilt the board. You can also launch `/emul/irix/usr/demos/Inventor/maze` from winterm. The game opens at 900×700. Resize the window to compare how the board responds at a smaller size. The measurements above used a 446×358 game window.
+
+Both disks passed a cold boot through their launchers. The running Xorg had both options enabled, `xiritest` logged in through xdm, and the original SGI binary displayed the 900×700 board under 4Dwm. Each launcher directory contains a `maze-preview.png` from that check. The test sessions powered off and their overlays were discarded.
+
+Each disk creates its own writable overlay on launch. Its xdm server wrapper enables both Mesa options before starting Xorg. The saved release module and previous Xservers configuration sit next to their replacements with the suffix `.pre-maze`.
+
+### Build the module
+
 Build the experimental module against NetBSD 11.0 sgimips. With Xorg stopped, install it on a disposable disk. Set `SOFTPIPE_CONSTANT_SPANS=true` and `SOFTPIPE_Z32_LEQUAL=true` in the Xorg server environment before restarting it. The comparison used both options on the experimental modules and enabled `SOFTPIPE_SPAN_STATS=true` to count quads. The tested module is retained locally at `.work/builds/indy-softpipe-color-20261213/gallium_dri.so.0`, SHA-256 `8a3f174236f1c0fded620150f5cc50864f857aefd211f86f7620859d6e38b985`. [Build and install instructions](2026-12-13-indy-softpipe.md#building-the-experimental-driver)
 
 The guests used 256 MB of RAM and the same accelerated IRIS build `9481766e` as the earlier runs. IRIS upstream `3ec0f7dd` was already integrated in fork `xiri` at `46b21ae0`. All 115 Xiri workstation tests passed. The tuning is opt-in. The existing difference in Maze board color from IRIX and performance on a physical Indy remain open.
