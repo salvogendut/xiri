@@ -186,13 +186,25 @@ The 6.5.22f Indy profile imports three files for the placeholder that SGI
 Media Recorder displays while opening the camera. The image is
 `/usr/lib/dmedia/NoVideo.rgb`. SGI’s Image Format Library looks up the
 RGB reader in `/usr/lib/ifl/ifl_database` and loads `/usr/lib32/libiflSGI.so`.
-All three keep their paths under `/emul/irix`. The library needs execute
-permission for the NetBSD IRIX module to map it. Rerun the updated
-`xiriprep` with the same donor and login to add them to an existing desktop.
-[Recorder files and checksums](../packaging/xiriprep/plans/6.5.22f.recorder) · [Movie capture status](results/2026-12-02-indy-live-preview.md#media-recorder)
+For QuickTime movie export, the recorder also opens
+`/usr/lib32/dmedia/imageconverters/libqtvideo.so` to encode Apple Video
+(RPZA) samples. The importer follows the donor's library link, verifies the
+target's SHA-256, and installs the file at the path SGI opens under
+`/emul/irix`. The recorder supplement also imports the movie ports
+`mvaudio.so`, `mvrenderGL.so` and `mvopenglx.so` under
+`/emul/irix/usr/lib32/dmedia/movie/`. These libraries need mode 0555. Rerun the updated `xiriprep`
+with the same donor and login to add missing files to an existing desktop.
+[Recorder files and checksums](../packaging/xiriprep/plans/6.5.22f.recorder) · [Movie capture checks](results/2026-12-04-indy-recorder.md)
 
 After rebooting with an IndyCam attached, the desktop's `camera` icon uses
-SGI's original device artwork. Run `/emul/irix/usr/sbin/vlinfo` as the desktop
+SGI's original device artwork. Double-click it to open SGI Media Recorder.
+With the matching kernel and module, its **General** task records QuickTime
+video with sound to the desktop user's home directory. Double-click the
+saved file in File Manager to open SGI Media Player.
+[Standalone playback, audio clock and host webcam](results/2026-12-04-indy-recorder.md#opening-a-saved-movie-from-file-manager)
+[Recorder checks and required revisions](results/2026-12-04-indy-recorder.md#indycam-with-stereo-sound)
+
+Run `/emul/irix/usr/sbin/vlinfo` as the desktop
 user to check the video server connection. On the reference Indy it reports
 one `vino` device with the `EXT_camera` extension and five nodes.
 [Service configuration](../runtime/README.md#build-and-install) · [Guest results](results/2026-12-02-indy-camera-desktop.md)

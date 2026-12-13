@@ -88,12 +88,14 @@ ioctl(int fd, unsigned long op, void *arg)
     switch (op) {
     case 0x76690002:
         return capture_start(fd, peer, arg, peer_op);
+    case 0x76690009:
+        return capture_mask(fd, arg);
     case 0x7669000a:
         return capture_events(fd, arg);
     case 0x76690003:
-        return capture_wait(fd);
+        return capture_wait(fd, arg);
     case 0x76690004:
-        return capture_stop(fd, peer);
+        return capture_stop(fd, peer, (word)arg);
 
     case 0x64660001: case 0x64660002: /* create/attach pool */
     case 0x64660201: case 0x64660202: /* create/attach FIFO */

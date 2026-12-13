@@ -86,6 +86,8 @@ def assemble(work, output, source_lock):
         resources = {
             'netbsd': kernel / 'netbsd', 'netbsd.boot': kernel / 'netbsd.elf32',
             'netbsd.stock': stock,
+            'etc/myname': b'xiriindy\n',
+            'etc/rc.conf.d/mixerctl': ROOT / 'lab/irix-hdsp/mixerctl.conf',
             'etc/xiri/xdm/Xservers': ROOT / 'runtime/etc/xdm-Xservers',
             'etc/xiri/xdm/Xresources': ROOT / 'runtime/etc/xdm-Xresources',
             'usr/local/share/xiri/xdm-logo.xpm': ROOT / 'runtime/etc/xiri-logo.xpm',
