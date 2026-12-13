@@ -29,24 +29,24 @@
      ValidateGC(pDraw, gc);
  
 +    if (op == __DRI_SWRAST_IMAGE_OP_SWAP && x == 0 && y == 0 &&
-+        w == pDraw->width && h == pDraw->height &&
++        w >= pDraw->width && h == pDraw->height &&
 +        drawable->base.type == GLX_DRAWABLE_WINDOW) {
-+        typedef void (*ProbeSwap)(DrawablePtr, RegionPtr, const char *,
++        typedef void (*ProbeSwap)(DrawablePtr, RegionPtr, const char *, unsigned,
 +                                  unsigned, unsigned, unsigned,
 +                                  const struct newport_frame *, Bool);
-+        ProbeSwap probe = (ProbeSwap)dlsym(RTLD_DEFAULT, "NewportProbeSwap");
++        ProbeSwap probe = (ProbeSwap)dlsym(RTLD_DEFAULT, "NewportProbeSwapPitched");
 +        const struct newport_frame *frame = drawable->screen->newport ?
 +            drawable->screen->newport->frame(drawable->driDrawable) : NULL;
 +        const char *enabled = getenv("XIRI_NEWPORT_POSTDEPTH");
 +        Bool postdepth = enabled && strcmp(enabled, "1") == 0;
 +        if (postdepth && drawable->span_reports < 3 && frame) {
-+            ErrorF("Newport post-depth: %dx%d clear=%d spans=%u skipped=%u overflow=%d runs=%u state=%u projective=%u other_shader=%u late_depth=%u\n",
-+                   w, h, frame->cleared, frame->count, frame->skipped, frame->overflow,
-+                   frame->runs, frame->state, frame->projective, frame->other_shader, frame->late_depth);
++            ErrorF("Newport post-depth: %dx%d clear=%d spans=%u skipped=%u overflow=%d runs=%u state=%u projective=%u other_shader=%u late_depth=%u pitch=%d\n",
++                   pDraw->width, h, frame->cleared, frame->count, frame->skipped, frame->overflow,
++                   frame->runs, frame->state, frame->projective, frame->other_shader, frame->late_depth, w);
 +            drawable->span_reports++;
 +        }
 +        if (probe)
-+            probe(pDraw, gc->pCompositeClip, data, drawable->base.config->redMask,
++            probe(pDraw, gc->pCompositeClip, data, w, drawable->base.config->redMask,
 +                  drawable->base.config->greenMask, drawable->base.config->blueMask, frame, postdepth);
 +    }
      gc->ops->PutImage(pDraw, gc, pDraw->depth,

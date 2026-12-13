@@ -2,7 +2,7 @@
 
 This lab exercises indirect GLX on a disposable 24-bit Indy. In `postdepth` mode Mesa records horizontal runs of fragments that pass its depth test. Xorg verifies their colors against the software back buffer, then sends clipped shading commands to Newport REX3. A second X client covers part of the window during the swap. Each display stage lasts three seconds for monitor capture. The earlier `probe` mode derives its commands from the finished image. [Triangle and Maze results](../../docs/results/2026-12-13-newport-postdepth.md) · [Earlier swap experiment and screenshot](../../docs/results/2026-12-13-newport-glx-swap.md)
 
-On the qualified 1280×1024 Newport configuration, the probe can present a 256×96 test card or the first 896×696 SGI Inventor Maze board. The Xorg GC supplies the visible region and the GLX provider supplies the color masks. Keep the matching Mesa, GLX and Newport modules together on a disposable disk. [Full-size board result and screenshot](../../docs/results/2026-12-13-newport-maze-board.md)
+On the qualified 1280×1024 Newport configuration, the probe can present a 256×96 test card, the first 896×696 SGI Inventor Maze board, or eight frames of a moving 300×300 glxgears window. The Xorg GC supplies the visible region and the GLX provider supplies the color masks and row pitch. Keep the matching Mesa, GLX and Newport modules together on a disposable disk. [Full-size board result and screenshot](../../docs/results/2026-12-13-newport-maze-board.md)
 
 ## Build on the workstation
 
@@ -58,3 +58,14 @@ Use the Xorg log path printed by the runner, or its captured serial output from 
 ```sh
 python3 lab/newport-glx/check-scanout.py "$work/board" --board-log "$work/board-Xorg.log"
 ```
+
+## Moving gears
+
+From winterm in an ordinary desktop session run `LIBGL_ALWAYS_INDIRECT=1 /usr/X11R7/bin/glxgears -info` to exercise the same GLX route as the SGI client. The following diagnostic modes use a disposable Indy's root serial session with xdm stopped, as above.
+
+1. With the guest's original Mesa installed, run `./run-probe.sh gears-stock` for five frame-rate reports. Discard the first report, which includes queued requests.
+2. Install the matching lab Mesa and run `./run-probe.sh gears`. It checks the first twelve frames against the software buffer, then finishes the timing run.
+3. On the workstation start `python3 lab/newport-glx/capture-scanout.py gears-capture "$serial_log" "$monitor_port" "$work/gears"`. When it reports ready, run `./run-probe.sh gears-capture` in the guest. The driver holds each of eight gear positions for two seconds while the monitor captures the display.
+4. On the workstation run `python3 lab/newport-glx/check-scanout.py "$work/gears" --gears-log "$work/gears-Xorg.log"`, using the Xorg or serial log from that capture. The checker verifies each visible window against Mesa's RGB444 reference and compares the surrounding screen across all frames.
+
+Restore the original Mesa before restarting xdm. [Paired results and animations](../../docs/results/2026-12-13-newport-glxgears.md)

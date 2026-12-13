@@ -5,23 +5,28 @@ mode=${1:-}
 bundle=$(cd "$(dirname "$0")" && pwd -P)
 export PATH=/usr/X11R7/bin:$PATH DISPLAY=:0
 modules=/usr/X11R7/lib/modules
-unset XIRI_NEWPORT_SWAP_PROBE XIRI_NEWPORT_POSTDEPTH XIRI_NEWPORT_BOARD_SWAP
+unset XIRI_NEWPORT_SWAP_PROBE XIRI_NEWPORT_POSTDEPTH XIRI_NEWPORT_BOARD_SWAP XIRI_NEWPORT_GEARS_AUDIT
 set -- -nolisten tcp
 case "$mode" in
-    stock|perspective-stock) ;;
-    probe|postdepth|fallback|perspective|board)
+    stock|perspective-stock|gears-stock) ;;
+    probe|postdepth|fallback|perspective|board|gears|gears-capture)
         export XIRI_NEWPORT_SWAP_PROBE=1
         modules="$bundle/modules,$modules"
         if [ "$mode" != probe ]; then
             export XIRI_NEWPORT_POSTDEPTH=1 SOFTPIPE_CONSTANT_SPANS=true SOFTPIPE_Z32_LEQUAL=true
         fi
         if [ "$mode" = fallback ]; then export SOFTPIPE_CONSTANT_SPANS=false; fi
+        if [ "$mode" = gears ]; then export XIRI_NEWPORT_GEARS_AUDIT=1; fi
+        if [ "$mode" = gears-capture ]; then
+            export XIRI_NEWPORT_GEARS_AUDIT=capture
+            set -- -nolisten tcp -nocursor
+        fi
         if [ "$mode" = board ]; then
             export XIRI_NEWPORT_BOARD_SWAP=1 DISPLAY=127.0.0.1:0
             set -- -nocursor
         fi
         ;;
-    *) echo "usage: $0 stock|probe|postdepth|fallback|perspective|perspective-stock|board" >&2; exit 2;;
+    *) echo "usage: $0 stock|probe|postdepth|fallback|perspective|perspective-stock|board|gears|gears-stock|gears-capture" >&2; exit 2;;
 esac
 umask 077
 work=$(mktemp -d /var/tmp/newport-glx.XXXXXX)
@@ -52,7 +57,34 @@ done
 # Stream subsequent phase markers to the serial terminal.
 tail -n 0 -f "$work/server.log" &
 tailpid=$!
-if [ "$mode" = board ]; then
+if [ "$mode" = gears ] || [ "$mode" = gears-stock ] || [ "$mode" = gears-capture ]; then
+    export LIBGL_ALWAYS_INDIRECT=1
+    glxgears -info -geometry 300x300+80+64 > "$work/gears.log" 2>&1 &
+    client=$!
+    for i in $(seq 1 60); do
+        periods=$(grep -c ' FPS$' "$work/gears.log" || true)
+        if [ "$mode" = gears-capture ]; then
+            restored=$(grep -c 'Newport swap probe: RGB888 restored' "$work/server.log" || true)
+            [ "$restored" -eq 8 ] && break
+        elif [ "$periods" -ge 5 ]; then
+            break
+        fi
+        kill -0 "$client" || exit 1
+        sleep 1
+    done
+    kill "$client" 2>/dev/null || true
+    wait "$client" 2>/dev/null || true
+    if [ "$mode" = gears-capture ]; then
+        [ "$restored" -eq 8 ] && grep -q 'Newport gears: frame 8 visible' "$work/server.log"
+        exit $?
+    fi
+    grep -E 'GL_RENDERER|frames in' "$work/gears.log"
+    [ "$periods" -ge 5 ]
+    if [ "$mode" = gears ]; then
+        [ "$(grep -c 'Newport gears frame .*matched=1 skipped=0' "$work/server.log")" -eq 12 ]
+    fi
+    exit 0
+elif [ "$mode" = board ]; then
     # The SGI application uses TCP and a different Xauthority address family.
     clientdir=$(mktemp -d /var/tmp/newport-maze.XXXXXX)
     xauth nlist "$DISPLAY" | sed 's/^..../ffff/' | xauth -f "$clientdir/auth" nmerge -

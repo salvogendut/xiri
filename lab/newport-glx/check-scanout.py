@@ -55,18 +55,24 @@ def verify_board(directory, log):
     same(a, read(directory, 'B-drawn-behind-A'), 'draw to hidden B')
     same(a, read(directory, 'A-visible-again'), 'flip back to A')
     b = read(directory, 'B-visible')
-    expected = a.copy()
     boxes = re.findall(r'Newport board box: (\d+) (\d+) (\d+) (\d+) ([0-9a-f]{8})', log.read_text())
+    pixels = verify_boxes(a, b, boxes, check_red=True)
+    print(f'{directory}: {pixels} displayed board pixels checked in {len(boxes)} clip boxes')
+
+
+def verify_boxes(background, displayed, boxes, check_red=False):
     if not boxes:
-        raise ValueError('missing reference checksums from the board swap')
+        raise ValueError('missing reference checksums from the swap')
+    expected = background.copy()
     pixels = 0
     for *bounds, checksum in boxes:
         box = tuple(map(int, bounds))
         left, top, right, bottom = box
-        if not (0 <= left < right <= a.width and 0 <= top < bottom <= a.height):
+        if not (0 <= left < right <= background.width and 0 <= top < bottom <= background.height):
             raise ValueError(f'invalid visible box {box}')
-        same(a.crop(box), Image.new('RGB', (right-left, bottom-top), 'red'), 'buffer A')
-        region = b.crop(box)
+        if check_red:
+            same(background.crop(box), Image.new('RGB', (right-left, bottom-top), 'red'), 'buffer A')
+        region = displayed.crop(box)
         digest = 2166136261
         for red, green, blue in struct.iter_unpack('BBB', region.tobytes()):
             if red % 17 or green % 17 or blue % 17:
@@ -77,8 +83,22 @@ def verify_board(directory, log):
             raise ValueError(f'physical buffer B differs from the Mesa reference in {box}')
         expected.paste(region, box)
         pixels += region.width * region.height
-    same(b, expected, 'screen outside the visible board')
-    print(f'{directory}: {pixels} displayed board pixels checked in {len(boxes)} clip boxes')
+    same(displayed, expected, 'screen outside the visible drawable')
+    return pixels
+
+
+def verify_gears(directory, log):
+    text = log.read_text()
+    background = read(directory, 'gear-1')
+    distinct = set()
+    for n in range(1, 9):
+        boxes = re.findall(rf'Newport gears box {n}: (\d+) (\d+) (\d+) (\d+) ([0-9a-f]{{8}})', text)
+        if verify_boxes(background, read(directory, f'gear-{n}'), boxes) != 300 * 300:
+            raise ValueError('expected the entire glxgears window to be visible')
+        distinct.add(tuple(box[-1] for box in boxes))
+    if len(distinct) < 2:
+        raise ValueError('all glxgears frames were identical')
+    print(f'{directory}: 8 physical scanouts matched, {len(distinct)} distinct frames')
 
 
 if __name__ == '__main__':
@@ -88,10 +108,13 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--perspective', action='store_true')
     mode.add_argument('--board-log', type=Path, help='Xorg log from one full-size Maze probe')
+    mode.add_argument('--gears-log', type=Path, help='Xorg log from the glxgears capture')
     args = parser.parse_args()
-    if args.board_log and not args.stock:
+    if args.gears_log and not args.stock:
+        verify_gears(args.probe, args.gears_log)
+    elif args.board_log and not args.stock:
         verify_board(args.probe, args.board_log)
-    elif args.stock and not args.board_log:
+    elif args.stock and not (args.board_log or args.gears_log):
         verify(args.probe, args.stock, args.perspective)
     else:
-        parser.error('specify a stock capture directory or --board-log')
+        parser.error('supply a stock capture directory or a capture log')

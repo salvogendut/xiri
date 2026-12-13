@@ -31,18 +31,21 @@ def wait_marker(log, marker):
 
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('mode', choices=['stock', 'probe', 'postdepth', 'perspective', 'perspective-stock', 'board'])
+parser.add_argument('mode', choices=['stock', 'probe', 'postdepth', 'perspective', 'perspective-stock', 'board', 'gears-capture'])
 parser.add_argument('serial_log', type=Path)
 parser.add_argument('monitor_port', type=int)
 parser.add_argument('output', type=Path)
 args = parser.parse_args()
 args.output.mkdir(mode=0o700)
-phases = [] if args.mode == 'board' else [('GLX card: before swap', 'before-swap')]
-if args.mode not in ('stock', 'perspective-stock'):
-    phases += [('Newport swap probe: '+phase, phase.replace(' ', '-')) for phase in
-               ['A visible', 'B drawn behind A', 'B visible', 'A visible again']]
-if args.mode != 'board':
-    phases.append(('GLX card: after swap', 'after-swap'))
+if args.mode == 'gears-capture':
+    phases = [(f'Newport gears: frame {n} visible', f'gear-{n}') for n in range(1, 9)]
+else:
+    phases = [] if args.mode == 'board' else [('GLX card: before swap', 'before-swap')]
+    if args.mode not in ('stock', 'perspective-stock'):
+        phases += [('Newport swap probe: '+phase, phase.replace(' ', '-')) for phase in
+                   ['A visible', 'B drawn behind A', 'B visible', 'A visible again']]
+    if args.mode != 'board':
+        phases.append(('GLX card: after swap', 'after-swap'))
 with args.serial_log.open('rb') as log, socket.create_connection(('127.0.0.1', args.monitor_port), 10) as stream:
     log.seek(0, 2)
     monitor_reply(stream)

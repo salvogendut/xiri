@@ -27,6 +27,8 @@ Mesa can pass depth-tested triangle spans directly to Xorg for Newport shading. 
 
 The perspective path and a fallback for other shaders reproduce the first full-size SGI Maze frame. Both emulated Indys displayed the board from Newport's RGB444 back buffer. [Full-board verification, timing and screenshot](results/2026-12-13-newport-maze-board.md)
 
+NetBSD glxgears exposed a padded-row case in the GLX provider. With the row pitch handled, both Indys displayed eight distinct RGB444 gear frames matching Mesa. Ordinary indirect GLX reached 8.3 and 8.5 FPS in the paired timing run. [Animations and glxgears results](results/2026-12-13-newport-glxgears.md)
+
 ## Components to investigate
 
 | Component | Responsibility and current evidence |

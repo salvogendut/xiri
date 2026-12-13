@@ -72,10 +72,8 @@ submit_span(NewportRegsPtr r, int x, int end, int y, struct rgb c, struct rgb st
     r->go.xyendi = ((unsigned)(end - 1) << 16) | y;
 }
 
-/* Convert each visible run of pixels with constant RGB increments to a REX3
- * shaded span. This swap-time experiment still pays Mesa's raster cost. */
 static void
-draw_buffer(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n, const char *image)
+set_span_mode(NewportRegsPtr r)
 {
     NewportWait(r);
     r->set.drawmode0 = NPORT_DMODE0_DRAW | NPORT_DMODE0_SPAN |
@@ -83,6 +81,14 @@ draw_buffer(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n, const char *im
     r->set.drawmode1 = DM1_RGBPLANES | NPORT_DMODE1_DD12 |
         NPORT_DMODE1_RGBMD | NPORT_DMODE1_LOSRC |
         NPORT_DMODE1_CCLT | NPORT_DMODE1_CCEQ | NPORT_DMODE1_CCGT;
+}
+
+/* Convert each visible run of pixels with constant RGB increments to a REX3
+ * shaded span. This swap-time experiment still pays Mesa's raster cost. */
+static void
+draw_buffer(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n, const char *image, unsigned pitch)
+{
+    set_span_mode(r);
     r->set.wrmask = image ? 0xfff000 : 0x000fff;
     for (int i = 0; i < n; i++) {
         const BoxRec b = boxes[i];
@@ -91,7 +97,7 @@ draw_buffer(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n, const char *im
                 submit_span(r, b.x1, b.x2, y, (struct rgb){255 << 11,0,0}, (struct rgb){0,0,0});
                 continue;
             }
-            const char *row = image + 4 * ((y - d->y) * d->width + b.x1 - d->x);
+            const char *row = image + 4 * ((y - d->y) * (size_t)pitch + b.x1 - d->x);
             for (int x = b.x1; x < b.x2;) {
                 struct rgb first = unpack(row), last = first, step = {0,0,0};
                 int end = x + 1;
@@ -118,7 +124,7 @@ draw_buffer(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n, const char *im
 /* Verify the complete attachment against Mesa before any hardware writes.
  * This also catches unrecorded blits, clears and precision differences. */
 static Bool
-matches_frame(const struct newport_frame *f, DrawablePtr d, const char *image, Bool audit)
+matches_frame(const struct newport_frame *f, DrawablePtr d, const char *image, unsigned pitch, const char *audit)
 {
     if (!f || !f->cleared || (!audit && f->skipped) || f->overflow || !f->count)
         return FALSE;
@@ -148,17 +154,21 @@ matches_frame(const struct newport_frame *f, DrawablePtr d, const char *image, B
         }
     }
     unsigned differences = 0;
-    for (unsigned i = 0; ok && i < d->width * d->height; i++) {
-        uint32_t v;
-        memcpy(&v, image + 4*i, 4);
-        if (pixels[i] != (v & 0xf0f0f0)) {
-            differences++;
-            if (!audit) break;
+    for (unsigned y = 0; ok && y < d->height; y++) {
+        const char *row = image + 4*(size_t)pitch*y;
+        for (unsigned x = 0; x < d->width; x++) {
+            uint32_t v;
+            memcpy(&v, row + 4*x, 4);
+            if (pixels[y*d->width + x] != (v & 0xf0f0f0)) {
+                differences++;
+                if (!audit) break;
+            }
         }
+        if (differences && !audit) break;
     }
     if (audit)
-        ErrorF("Newport board audit: valid=%d differing_pixels=%u total=%u\n",
-            ok, differences, d->width * d->height);
+        ErrorF("Newport %s audit: valid=%d differing_pixels=%u total=%u\n",
+            audit, ok, differences, d->width * d->height);
     free(pixels);
     return ok && !differences;
 }
@@ -195,7 +205,7 @@ submit_frame(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n,
 }
 
 _X_EXPORT void
-NewportProbeSwap(DrawablePtr d, RegionPtr clip, const char *image,
+NewportProbeSwapPitched(DrawablePtr d, RegionPtr clip, const char *image, unsigned pitch,
     unsigned red, unsigned green, unsigned blue, const struct newport_frame *frame, Bool postdepth)
 {
     ScreenPtr screen = d->pScreen;
@@ -203,12 +213,23 @@ NewportProbeSwap(DrawablePtr d, RegionPtr clip, const char *image,
     uint16_t table[TABLE_WORDS], old_data[TABLE_WORDS];
     struct did_box bounds[32];
     static Bool done, audited;
+    static unsigned gear_frames, gear_shown;
+    static XID gear_window;
+    Bool gears = postdepth && d->width == 300 && d->height == 300;
     Bool board = postdepth && d->width == 896 && d->height == 696;
     if (done || !clip || d->type != DRAWABLE_WINDOW ||
-        (!board && (d->width != CARD_WIDTH || d->height != CARD_HEIGHT)))
+        (!gears && !board && (d->width != CARD_WIDTH || d->height != CARD_HEIGHT)))
         return;
     if (board && (audited || !frame || !frame->count))
         return;
+    if (gears) {
+        const char *mode = getenv("XIRI_NEWPORT_GEARS_AUDIT");
+        if (!mode || (strcmp(mode, "1") && strcmp(mode, "capture")) ||
+            gear_frames >= 12 || gear_shown >= 8 ||
+            (gear_window && gear_window != d->id))
+            return;
+        gear_window = d->id;
+    }
     BoxPtr boxes = REGION_RECTS(clip);
     int n = REGION_NUM_RECTS(clip);
     ErrorF("Newport swap probe: drawable %ux%u, depth %u/%u, %s %dx%d, %d boxes\n",
@@ -236,10 +257,16 @@ NewportProbeSwap(DrawablePtr d, RegionPtr clip, const char *image,
     if (board) {
         audited = TRUE;
         const char *enable = getenv("XIRI_NEWPORT_BOARD_SWAP");
-        if (!matches_frame(frame, d, image, TRUE) || frame->skipped ||
+        if (!matches_frame(frame, d, image, pitch, "board") || frame->skipped ||
             !enable || strcmp(enable, "1"))
             return;
-    } else if (postdepth && !matches_frame(frame, d, image, FALSE))
+    } else if (gears) {
+        Bool match = matches_frame(frame, d, image, pitch, "gears");
+        ErrorF("Newport gears frame %u: matched=%d skipped=%u spans=%u pitch=%u\n",
+            ++gear_frames, match, frame ? frame->skipped : 0, frame ? frame->count : 0, pitch);
+        if (!match || frame->skipped || strcmp(getenv("XIRI_NEWPORT_GEARS_AUDIT"), "capture"))
+            return;
+    } else if (postdepth && !matches_frame(frame, d, image, pitch, NULL))
         return;
     NewportRegsPtr r = NEWPORTREGSPTR(s);
     NewportWait(r);
@@ -275,7 +302,7 @@ NewportProbeSwap(DrawablePtr d, RegionPtr clip, const char *image,
     unsigned colori = r->set.colori;
     unsigned red_dda = r->set.colorred, green_dda = r->set.colorgrn, blue_dda = r->set.colorblue;
     unsigned dr = r->set.slopered, dg = r->set.slopegrn, db = r->set.slopeblue;
-    if (board) {
+    if (board || gears) {
         /* Hash the quantized GL back buffer in each visible box. The host
          * compares the independent IRIS monitor PNG to these exact colors. */
         for (int i = 0; i < n; i++) {
@@ -283,32 +310,46 @@ NewportProbeSwap(DrawablePtr d, RegionPtr clip, const char *image,
             uint32_t hash = 2166136261u;
             for (int y = b.y1; y < b.y2; y++)
                 for (int x = b.x1; x < b.x2; x++) {
-                    struct rgb c = unpack(image + 4*((y - d->y)*d->width + x - d->x));
+                    struct rgb c = unpack(image + 4*((y - d->y)*(size_t)pitch + x - d->x));
                     unsigned rgb = ((c.r >> 4) << 8) | ((c.g >> 4) << 4) | (c.b >> 4);
                     hash = (hash ^ rgb) * 16777619u;
                 }
-            ErrorF("Newport board box: %d %d %d %d %08x\n", b.x1, b.y1, b.x2, b.y2, hash);
+            if (gears)
+                ErrorF("Newport gears box %u: %d %d %d %d %08x\n", gear_shown + 1,
+                    b.x1, b.y1, b.x2, b.y2, hash);
+            else
+                ErrorF("Newport board box: %d %d %d %d %08x\n", b.x1, b.y1, b.x2, b.y2, hash);
         }
     }
-    done = TRUE;
+    done = !gears;
     ErrorF("Newport swap probe: %d visible boxes, %u VC2 words\n", n, (unsigned)used);
     write_table(r, table, used);
     r->cset.clipmode = 0xf << 9; /* Xorg supplied the intersected boxes. */
-    draw_buffer(r, d, boxes, n, NULL);
-    NewportXmap9SetModeRegister(r, 1, rgb444);
-    NewportVc2Set(r, VC2_IREG_DENTRY, TABLE_BASE);
-    mark_phase("A visible");
-    if (postdepth) {
+    if (gears) {
+        set_span_mode(r);
+        NewportXmap9SetModeRegister(r, 1, rgb444);
+        NewportVc2Set(r, VC2_IREG_DENTRY, TABLE_BASE);
         submit_frame(r, d, boxes, n, frame);
-        ErrorF("Newport post-depth: submitted %u Mesa spans to REX3\n", frame->count);
+        NewportXmap9SetModeRegister(r, 1, rgb444 | XM9_MREG_BUF_SEL);
+        ErrorF("Newport gears: frame %u visible\n", ++gear_shown);
+        sleep(2);
     } else {
-        draw_buffer(r, d, boxes, n, image);
+        draw_buffer(r, d, boxes, n, NULL, pitch);
+        NewportXmap9SetModeRegister(r, 1, rgb444);
+        NewportVc2Set(r, VC2_IREG_DENTRY, TABLE_BASE);
+        mark_phase("A visible");
+        if (postdepth) {
+            submit_frame(r, d, boxes, n, frame);
+            ErrorF("Newport post-depth: submitted %u Mesa spans to REX3\n", frame->count);
+        } else {
+            draw_buffer(r, d, boxes, n, image, pitch);
+        }
+        mark_phase("B drawn behind A");
+        NewportXmap9SetModeRegister(r, 1, rgb444 | XM9_MREG_BUF_SEL);
+        mark_phase("B visible");
+        NewportXmap9SetModeRegister(r, 1, rgb444);
+        mark_phase("A visible again");
     }
-    mark_phase("B drawn behind A");
-    NewportXmap9SetModeRegister(r, 1, rgb444 | XM9_MREG_BUF_SEL);
-    mark_phase("B visible");
-    NewportXmap9SetModeRegister(r, 1, rgb444);
-    mark_phase("A visible again");
     NewportVc2Set(r, VC2_IREG_DENTRY, old_did);
     NewportXmap9SetModeRegister(r, 1, old_mode);
     write_table(r, old_data, used);
