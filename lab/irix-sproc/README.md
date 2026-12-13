@@ -145,3 +145,28 @@ record word, exact errors and termination, complete matrix coverage, frozen
 fixture/source hashes and before/after native/vendor controls. Reference
 fixtures and their expected records are unchanged. Only the two measured
 blocked cases use the native watchdog; a watchdog on any other case fails.
+
+## Indy Media Recorder workers
+
+Build the freestanding controls with the NetBSD cross-toolchain. The first
+two arguments to `build-fullshare.sh` still build the Sound Editor o32 test.
+
+```sh
+sh lab/irix-sproc/build-fullshare.sh "$TOOLDIR" workers-n32 recorder-workers n32
+sh lab/irix-sproc/build-fullshare.sh "$TOOLDIR" workers-o32 recorder-workers o32
+```
+
+Copy the executables onto the guest. Run each mode as an ordinary user and
+check for exit status zero. Use a supervisor with a timeout when testing a
+new kernel. The parent and child can both sleep if synchronization fails.
+
+| Mode | ABI | What must happen |
+| --- | --- | --- |
+| `hup` | n32 | An armed child receives SIGHUP when its real parent exits. |
+| `inherit` | n32 | The parent's request is absent in a new child. Its timed signal wait expires. |
+| `tree` | n32, o32 | Three members have distinct process identities. A grandchild changes a newly grown heap page and the founder reads the change after both workers exit. |
+| `sync` | n32 | The parent releases a worker on one word. Two grants on a second word reach the parent, including one consumed after the worker exits. |
+| `cache` | n32, o32 | The MIPS data-cache flush succeeds on a user buffer and an invalid selector returns EINVAL. |
+
+The full-sharing worker tests extend the earlier two-member cases above.
+Partial share masks keep the earlier restrictions. [Indy recording results](../../docs/results/2026-12-04-indy-recorder.md)

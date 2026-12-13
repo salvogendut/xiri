@@ -18,15 +18,20 @@ enum {
     WIDTH = 640, HEIGHT = 480, NATIVE_BYTES = WIDTH * HEIGHT * 2,
     ATTACH_POOL = 0x64660002, ATTACH_FIFO = 0x64660202,
     ALLOC = 0x64660101, RELEASE = 0x64660103, MAP_BLOCK = 0x64660104,
-    ENQUEUE = 0x64660204, EVENTS = 0x7669000a, WATCH_CAPTURE = 0x78760001, FRAME_READY = 0x40
+    ENQUEUE = 0x64660204, SET_MASK = 0x76690009, EVENTS = 0x7669000a, WATCH_CAPTURE = 0x78760001, FRAME_READY = 0x40
 };
 struct transfer {
-    int control, client, camera, pool, fifo;
-    word limit, delivered, height;
-    int watching, completion[2];
-    unsigned char *pixels;
+    int control, client, pool, fifo;
+    word limit, delivered, width, height, bytes_per_pixel;
+    int running, completion[2];
 };
-static struct transfer active = { .control = -1, .client = -1, .camera = -1, .pool = -1, .fifo = -1, .completion = { -1, -1 } };
+#define EMPTY_TRANSFER { .control = -1, .client = -1, .pool = -1, .fifo = -1, .completion = { -1, -1 } }
+static struct transfer paths[2] = { EMPTY_TRANSFER, EMPTY_TRANSFER };
+static struct {
+    int control, camera;
+    word mask;
+    unsigned char *pixels;
+} source = { .control = -1, .camera = -1 };
 
 static int
 fail(int error)
@@ -42,14 +47,20 @@ stop_camera(struct transfer *t)
         _close(t->completion[1]);
         t->completion[1] = -1;
     }
-    if (t->watching) {
-        int drain = -1;
-        _ioctl(t->control, WATCH_CAPTURE, &drain);
-        t->watching = 0;
-    }
-    if (t->camera >= 0) {
-        _close(t->camera);
-        t->camera = -1;
+    if (!t->running)
+        return;
+    t->running = 0;
+    int drain = -1;
+    for (unsigned i = 0; i < 2; i++)
+        if (paths[i].running)
+            drain = i;
+    _ioctl(source.control, WATCH_CAPTURE, &drain);
+    if (drain < 0) {
+        _ioctl(source.control, SET_MASK, &source.mask);
+        _close(source.camera);
+        free(source.pixels);
+        source.camera = source.control = -1;
+        source.pixels = 0;
     }
 }
 
@@ -63,8 +74,7 @@ release_transfer(struct transfer *t)
         _close(t->pool);
     if (t->fifo >= 0)
         _close(t->fifo);
-    free(t->pixels);
-    *t = (struct transfer){ .control = -1, .client = -1, .camera = -1, .pool = -1, .fifo = -1, .completion = { -1, -1 } };
+    *t = (struct transfer)EMPTY_TRANSFER;
 }
 
 static int
@@ -82,23 +92,29 @@ private_open(const char *path, int flags)
 int
 capture_start(int control, int client, const word *args, peer_request attach)
 {
-    struct transfer t = { .control = control, .client = client, .camera = -1, .pool = -1, .fifo = -1, .completion = { -1, -1 } };
+    struct transfer t = EMPTY_TRANSFER;
     word params[14] = { 0 }, queue[10] = { 0 }, board[2];
+    unsigned channel = args[0];
     if (client < 0)
         return fail(13);
-    if (active.control >= 0)
-        return fail(16);
-    if (_ioctl(control, EVENTS, board) < 0)
-        return -1;
-    if (!(board[0] & FRAME_READY))
+    if (channel >= 2 || args[1] != 0 || args[16] != WIDTH - 1 || args[22] != 0x200)
         return fail(122);
-    /* Digital NTSC stills use all 480 lines. Video In requests the
-     * active field pair, 476 lines with the same width and packing. */
+    if (paths[channel].control >= 0 || (source.camera >= 0 && source.control != control))
+        return fail(16);
+    t.control = control;
+    t.client = client;
     t.limit = args[9];
-    t.height = t.limit ? HEIGHT : 476;
-    if (args[0] != 0 || args[1] != 0 ||
-        args[10] != WIDTH * t.height * 4 || args[16] != WIDTH - 1 ||
-        args[17] != WIDTH * 4 || args[22] != 0x200)
+    t.bytes_per_pixel = args[12] == 0 ? 4 : 2;
+    if (args[12] != 0 && args[12] != 2)
+        return fail(122);
+    t.width = args[17] / t.bytes_per_pixel;
+    if (t.width == WIDTH && t.bytes_per_pixel == 4)
+        t.height = t.limit ? HEIGHT : 476;
+    else if (t.width == WIDTH / 2)
+        t.height = HEIGHT / 2;
+    else
+        return fail(122);
+    if (args[17] != t.width * t.bytes_per_pixel || args[10] != args[17] * t.height)
         return fail(122);
     params[6] = args[24];
     queue[0] = args[23];
@@ -112,29 +128,40 @@ capture_start(int control, int client, const word *args, peer_request attach)
         setoserror(22);
         goto error;
     }
-    t.pixels = malloc(NATIVE_BYTES);
-    if (!t.pixels) {
-        setoserror(12);
-        goto error;
-    }
     if (pipe(t.completion) < 0 ||
         fcntl(t.completion[0], 2, 1) < 0 || fcntl(t.completion[1], 2, 1) < 0)
         goto error;
-    t.camera = private_open("/dev/video0", 0x80); /* O_NONBLOCK */
-    if (t.camera < 0)
-        goto error;
-    int drain = args[1];
-    if (_ioctl(control, WATCH_CAPTURE, &drain) < 0)
-        goto error;
-    t.watching = 1;
-    struct poll_record p = { t.camera, 1, 0 };
-    if (_poll(&p, 1, 0) < 0)
-        goto error;
-    if (p.revents & (8 | 16 | 32)) {
-        setoserror(5);
-        goto error;
+    if (source.camera < 0) {
+        if (_ioctl(control, EVENTS, board) < 0)
+            goto error;
+        source.pixels = malloc(NATIVE_BYTES);
+        if (!source.pixels) {
+            setoserror(12);
+            goto error;
+        }
+        source.camera = private_open("/dev/video0", 0x80);
+        if (source.camera < 0) {
+            free(source.pixels);
+            source.pixels = 0;
+            goto error;
+        }
+        source.control = control;
+        source.mask = board[0];
+        t.running = 1;
+        word mask = source.mask | FRAME_READY;
+        int drain = channel;
+        if (_ioctl(control, SET_MASK, &mask) < 0 || _ioctl(control, WATCH_CAPTURE, &drain) < 0)
+            goto error;
+        struct poll_record p = { source.camera, 1, 0 };
+        if (_poll(&p, 1, 0) < 0)
+            goto error;
+        if (p.revents & (8 | 16 | 32)) {
+            setoserror(5);
+            goto error;
+        }
     }
-    active = t;
+    t.running = 1;
+    paths[channel] = t;
     return 0;
 error: {
     int error = oserror();
@@ -151,12 +178,12 @@ component(int x)
 
 /* BT.601 studio-range UYVY, two neighbouring pixels per chroma sample. */
 static void
-convert(const unsigned char *src, word *dst, unsigned pixels)
+convert(const unsigned char *src, word *dst, unsigned pixels, unsigned step)
 {
     for (unsigned i = 0; i < pixels; i += 2, src += 4) {
         int u = src[0] - 128, v = src[2] - 128;
         int red = 409*v + 128, green = -100*u - 208*v + 128, blue = 516*u + 128;
-        for (unsigned j = 0; j < 2; j++) {
+        for (unsigned j = 0; j < 2; j += step) {
             int y = 298 * (src[1 + 2*j] - 16);
             *dst++ = 0xff000000U | (component((y + blue) >> 8) << 16) |
                 (component((y + green) >> 8) << 8) | component((y + red) >> 8);
@@ -166,19 +193,10 @@ convert(const unsigned char *src, word *dst, unsigned pixels)
 
 /* Return one after publishing a frame, zero for temporary backpressure. */
 static int
-publish(struct transfer *t)
+publish(struct transfer *t, unsigned long long ust, struct timeval32 tv)
 {
     word block[16] = { 0 }, select_block[2], record[(128+264)/4] = { 0 };
-    unsigned length = t->height * WIDTH * 4;
-    struct timeval32 tv;
-    unsigned long long ust;
-    int count = _read(t->camera, t->pixels, NATIVE_BYTES);
-    if (count < 0 && oserror() == 11)
-        return 0;
-    if (count != NATIVE_BYTES)
-        return count < 0 ? -1 : fail(5);
-    if (syssgi(130, &ust, &tv) < 0)
-        return -1;
+    unsigned length = t->height * t->width * t->bytes_per_pixel;
     if (_ioctl(t->pool, ALLOC, block) < 0)
         return oserror() == 11 ? 0 : -1;
     int result = -1;
@@ -187,8 +205,21 @@ publish(struct transfer *t)
     if (_ioctl(t->pool, MAP_BLOCK, select_block) == 0) {
         void *map = _mmap(0, length, 3, 1, t->pool, 0);
         if (map != (void *)-1) {
-            convert(t->pixels + (HEIGHT - t->height) * WIDTH * 2,
-                map, WIDTH * t->height);
+            unsigned step = WIDTH / t->width;
+            unsigned first = HEIGHT - t->height * step;
+            for (unsigned y = 0; y < t->height; y++) {
+                const unsigned char *row = source.pixels + (first + y * step) * WIDTH * 2;
+                if (t->bytes_per_pixel == 4) {
+                    convert(row, (word *)map + y * t->width, WIDTH, step);
+                } else {
+                    unsigned char *dst = (unsigned char *)map + y * t->width * 2;
+                    /* UYVY pairs retain the first pixel's chroma. */
+                    for (unsigned x = 0; x < WIDTH; x += 4, dst += 4, row += 8) {
+                        dst[0] = row[0]; dst[1] = row[1];
+                        dst[2] = row[2]; dst[3] = row[5];
+                    }
+                }
+            }
             result = _munmap(map, length);
         }
     }
@@ -221,58 +252,80 @@ publish(struct transfer *t)
 }
 
 int
+capture_mask(int fd, word *mask)
+{
+    if (fd != source.control)
+        return _ioctl(fd, SET_MASK, mask);
+    word internal = *mask | FRAME_READY;
+    if (_ioctl(fd, SET_MASK, &internal) < 0)
+        return -1;
+    source.mask = *mask;
+    return 0;
+}
+
+int
 capture_events(int fd, word *events)
 {
     if (_ioctl(fd, EVENTS, events) < 0)
         return -1;
-    if (fd != active.control || active.camera < 0 || !(events[1] & FRAME_READY))
+    if (fd != source.control)
         return 0;
-    events[1] &= ~FRAME_READY;
-    /* The vendor client can fold several VL notifications into one while it
-     * writes the previous image. Keep finite captures in step with dequeue.
-     * The last dequeue also completes the worker's transfer. */
-    if (active.delivered) {
-        struct poll_record fifo = { active.fifo, 1, 0 };
-        int ready = _poll(&fifo, 1, 0);
-        if (ready < 0)
-            return -1;
-        if (fifo.revents & (8 | 16 | 32))
-            return fail(5);
-        if (fifo.revents & 1)
-            return 0;
-        if (active.limit && active.delivered == active.limit) {
-            stop_camera(&active);
-            return 0;
+    int ready = events[1] & FRAME_READY;
+    events[0] = source.mask;
+    events[1] &= source.mask & ~FRAME_READY;
+    if (!ready)
+        return 0;
+    int count = _read(source.camera, source.pixels, NATIVE_BYTES);
+    if (count < 0 && oserror() == 11)
+        return 0;
+    if (count != NATIVE_BYTES)
+        return count < 0 ? -1 : fail(5);
+    unsigned long long ust;
+    struct timeval32 tv;
+    if (syssgi(130, &ust, &tv) < 0)
+        return -1;
+    for (unsigned channel = 0; channel < 2; channel++) {
+        struct transfer *t = &paths[channel];
+        if (!t->running)
+            continue;
+        if (t->delivered) {
+            struct poll_record fifo = { t->fifo, 1, 0 };
+            if (_poll(&fifo, 1, 0) < 0)
+                return -1;
+            if (fifo.revents & (8 | 16 | 32))
+                return fail(5);
+            if (fifo.revents & 1)
+                continue;
+            if (t->limit && t->delivered == t->limit) {
+                stop_camera(t);
+                continue;
+            }
         }
+        int done = publish(t, ust, tv);
+        if (done < 0) {
+            int error = oserror();
+            stop_camera(t);
+            return fail(error);
+        }
+        if (done)
+            events[1] |= events[0] & (FRAME_READY << channel);
     }
-    struct poll_record p = { active.camera, 1, 0 };
-    int ready = _poll(&p, 1, 0);
-    if (ready <= 0)
-        return ready;
-    int done = publish(&active);
-    if (done < 0) {
-        int error = oserror();
-        stop_camera(&active);
-        return fail(error);
-    }
-    if (done)
-        events[1] |= events[0] & FRAME_READY;
     return 0;
 }
 
 /* The vendor's shared-process worker enters this call after START. Original
  * IRIX returns after the final frame or an explicit transfer cancellation. */
 int
-capture_wait(int control)
+capture_wait(int control, const word *args)
 {
     char byte;
-    if (active.control != control)
+    if (args[0] >= 2 || paths[args[0]].control != control)
         return fail(22);
     /* The original server calls this synchronously for a continuous path.
      * Returning permits its own event loop to deliver the first frame. */
-    if (!active.limit)
+    if (!paths[args[0]].limit)
         return 0;
-    int fd = fcntl(active.completion[0], 0, 0); /* F_DUPFD */
+    int fd = fcntl(paths[args[0]].completion[0], 0, 0); /* F_DUPFD */
     if (fd < 0)
         return -1;
     int result = _read(fd, &byte, 1);
@@ -282,19 +335,20 @@ capture_wait(int control)
 }
 
 int
-capture_stop(int control, int client)
+capture_stop(int control, int client, word channel)
 {
-    if (active.control != control)
+    if (channel >= 2 || paths[channel].control != control)
         return fail(22);
-    if (client >= 0 && client != active.client)
+    if (client >= 0 && client != paths[channel].client)
         return fail(13);
-    release_transfer(&active);
+    release_transfer(&paths[channel]);
     return 0;
 }
 
 void
 capture_closed(int fd)
 {
-    if (active.control >= 0 && (fd == active.control || fd == active.client))
-        release_transfer(&active);
+    for (unsigned i = 0; i < 2; i++)
+        if (paths[i].control >= 0 && (fd == paths[i].control || fd == paths[i].client))
+            release_transfer(&paths[i]);
 }

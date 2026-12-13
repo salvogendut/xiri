@@ -26,6 +26,16 @@ TYPE XiriAudioMicrophone
         include("/emul/irix/usr/lib/filetype/devices/iconlib/microphone.fti");
     }
 
+# Preserve the SGI camera artwork while using the Indy X11 preview adapter.
+TYPE XiriIndyCamera
+    MATCH glob("camera") && string(0,14) == "XiriIndyCamera";
+    LEGEND :758:camera
+    CMD OPEN /usr/local/bin/mediarecorder -media movie -source video -device vino -jack indycam
+    CMD ALTOPEN /usr/local/bin/mediarecorder -media movie -source video -device vino -jack indycam
+    ICON {
+        include("/emul/irix/usr/lib/filetype/devices/iconlib/vidcam.fti");
+    }
+
 # The native optical service publishes one of these markers for cd0.
 TYPE XiriCDROMEmpty
     MATCH glob("CDROM") && string(0,12) == "XiriCD-empty";

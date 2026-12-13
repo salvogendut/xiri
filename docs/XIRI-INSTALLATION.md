@@ -5,7 +5,7 @@
 The Indy BlueSCSI images use `.work/images/xiribsd-11.99.11-04-2026-12-05.iso`
 (NetBSD 11.99.11, XiriBSD revision 04). It includes the native kernel, module,
 desktop runtime and `xiriprep`. Supply your IRIX disk after installation.
-[Revision 04 qualification](https://github.com/salvogendut/xiri/blob/4c8f603/docs/results/2026-12-05-indy-installer.md) · [Prepare a BlueSCSI v1 card and boot a physical Indy](INSTALL-INDY-BLUESCSI.md)
+[Revision 04 qualification](results/2026-12-05-indy-installer.md) · [Prepare a BlueSCSI v1 card and boot a physical Indy](INSTALL-INDY-BLUESCSI.md)
 
 1. Install the native XiriBSD ISO on a blank disk and boot the installed
    system. The same native ISO serves both IRIX release lines. [Indy install guide](INSTALL-INDY-PRISMATIC.md)
@@ -48,7 +48,7 @@ existing Toolbox while the workstation assembles and reads back the media.
 Run the build from the Xiri checkout.
 
 ```sh
-scripts/build-xiribsd-iso.py --work .work/native-indy --xiri-version 03
+scripts/build-xiribsd-iso.py --work .work/native-indy --xiri-version 04
 ```
 
 The builder writes `.work/images/xiribsd-OO.RR.rr-vv-YYYY-MM-DD.iso`.

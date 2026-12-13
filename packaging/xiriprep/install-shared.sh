@@ -99,6 +99,10 @@ if test -e "$famd" || test -L "$famd"; then
 else
     install -m 555 "$work/native/build/famd" "$famd"
 fi
+# SGI File Manager resolves its own IPv4 name when moving local files.
+if test "$(hostname)" = xiriindy && ! getent hosts xiriindy | grep -Eq '^[0-9]+([.][0-9]+){3}[[:space:]]'; then
+    printf '\n127.0.0.1\txiriindy\n' >> /etc/hosts
+fi
 sh "$work/native/install.sh" --enable-xdm
 mkdir -p /emul/irix/etc
 mkfontdir "$share/fonts"
