@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import signal
@@ -17,10 +18,10 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from xiri_lab import Guest, load_probe, sha256
 
 
-def open_lab(probe, directory, cpu, disk, prom, cd=None, *, cd_id=4):
+def open_lab(probe, directory, cpu, disk, prom, cd=None, *, cd_id=4, banks_mb=(128, 128)):
     directory.mkdir()
     shutil.copyfile(prom, directory / 'nvram.bin')
-    config = ('ci = true\nno_audio = true\nbanks = [128,128,0,0]\n'
+    config = (f'ci = true\nno_audio = true\nbanks = {json.dumps([*banks_mb, 0, 0])}\n'
               f'[machine]\nprofile = "indy_ip24"\ncpu = "{cpu}"\n'
               '[graphics]\nboard = "newport"\n[scsi.1]\noverlay = false\n'
               f'path = {json.dumps(str(disk))}\n')
@@ -38,7 +39,7 @@ def enter(lab, text=''):
     lab.send('')
 
 
-def installer(lab, password, *, cd_id=4):
+def installer(lab, password, *, cd_id=4, disk_size='6.0G'):
     lab.start(boot=False)
     menu = lab.wait(r'press <Esc>|Option\?', 120)
     if 'Esc' in menu.group():
@@ -56,7 +57,7 @@ def installer(lab, password, *, cd_id=4):
     choose('Installation messages in English')
     choose('Install NetBSD to hard disk')
     choose('Shall we continue', 'b')
-    choose(r'sd0 \(6\.0G')
+    choose(r'sd0 \(' + re.escape(disk_size))
     choose('Use default partition sizes', 'b')
     choose('Partition sizes ok')
     choose('Shall we continue', 'b')

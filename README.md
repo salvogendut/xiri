@@ -54,7 +54,7 @@ ctwm with the 6.5.22 and 6.5.30 disk images. Physical testing is still ahead.
 
 - **Desktop compatibility.** Complete everyday workflows in the original desktop and applications, including file operations, saved sessions and multimedia.
 - **Installation and updates.** Keep reproducible original-media installs for both releases and test independently supplied disks. Extend update and recovery coverage on installed desktops. [Installation plan](docs/XIRI-INSTALLATION.md#donor-preparation-roadmap)
-- **Physical workstations.** Qualify the Indy on real hardware, then extend testing to the Indigo2, Octane and O2.
+- **Physical workstations.** Qualify the Indy on real hardware, then extend testing to the Indigo2, Octane and O2. [Boot an Indy using BlueSCSI v1](docs/INSTALL-INDY-BLUESCSI.md)
 
 [Full roadmap](docs/ROADMAP.md) · [Development history and test results](docs/HISTORY.md)
 
