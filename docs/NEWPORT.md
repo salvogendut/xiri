@@ -19,6 +19,8 @@ run diagnostics on disposable copies of the frozen prepared disk.
 
 SGI Inventor Maze spends most of its draw time in guest Mesa. The Indy experiments cover the original GLX workload, Newport spans, shading and depth testing on both donor releases. [Original measurements](results/2026-12-13-indy-maze-rendering.md) · [Constant-color shading](results/2026-12-13-indy-softpipe.md) · [32-bit depth testing](results/2026-12-13-indy-maze-depth.md) · [Smooth color shading and latest timings](results/2026-12-13-indy-maze-color.md)
 
+At its default size, Maze selects a hardware double-buffered RGB444 visual on original IRIX and a software-rendered RGB888 visual on XiriBSD. [Full-size comparison and Newport driver work](results/2026-12-13-indy-maze-irix-visual.md)
+
 ## Components to investigate
 
 | Component | Responsibility and current evidence |
