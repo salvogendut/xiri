@@ -25,6 +25,33 @@ legacy_matches() {
     test "$(sha256 -q "$1/baseline.otr")" = "$2"
 }
 
+# SGI's Desktop Base installation can put its shipped table back even when
+# other packages are still enrolled. This is the copy the runtime retained
+# before adding Xiri's device and executable types.
+artwork_is_original() {
+    test -s "$table.xiri-state" && test -s "$table.before-xiri" &&
+        cmp -s "$table" "$table.before-xiri"
+}
+
+artwork_restore() {
+    artwork_is_original || return 0
+    if test -f "$art/published.sha256"; then
+        expected=$(cat "$art/published.sha256")
+        test "$current" != "$expected" || return 0
+        artwork_build
+        restored=$(sha256 -q "$stage/desktop.otr")
+        if test "$restored" != "$expected"; then
+            test -f "$art/pending.sha256" && test "$restored" = "$(cat "$art/pending.sha256")" ||
+                fail 'The rebuilt artwork differs from the package receipt. The live table was preserved.'
+        fi
+        artwork_is_original || fail 'The desktop table changed during recovery.'
+        mv -f "$stage/desktop.otr" "$table"
+    elif test ! -d "$art" && test ! -f "$game_state/baseline.otr" && test ! -f "$zip_state/baseline.otr"; then
+        /usr/local/sbin/xiri-update-filetypes
+    fi
+    current=$(sha256 -q "$table")
+}
+
 artwork_open() {
     mkdir -p -m 700 "$game_state" "$zip_state"
     # These are also the locks taken by the original single-product helpers.
@@ -34,6 +61,7 @@ artwork_open() {
     own_zip_lock=yes
     stage=$(mktemp -d "$types/.xiri-filetypes.XXXXXX")
     current=$(sha256 -q "$table")
+    artwork_restore
     if test ! -d "$art"; then
         initial=$game_state/lock/receipt
         mkdir -m 700 "$initial"
@@ -73,12 +101,13 @@ artwork_release_base() {
 # Rebuild from the installed SGI sources in a fixed order. Put the selected
 # types ahead of the original table and preserve that table verbatim when
 # the last managed rule is removed.
-artwork_publish() {
+artwork_build() {
+    omit=${1:-}
     set --
     for mark in "$art/xmahjongg" "$art/unzip" "$art/gimp" "$art"/rule.*; do
         test -e "$mark" || continue
         product=${mark##*/}; product=${product#rule.}
-        if test "$package" = "$product" && test "$action" = remove; then continue; fi
+        if test "$product" = "$omit"; then continue; fi
         (cd "$types/install" && "$root/usr/sbin/fftr" -o "$stage/$product.otr" "$product.ftr") || fail "Cannot compile $product artwork."
         set -- "$@" "$stage/$product.otr"
     done
@@ -89,7 +118,11 @@ artwork_publish() {
         test -s "$tmp"
         chmod 444 "$tmp"
     fi
-    test "$(sha256 -q "$table")" = "$current" || fail 'The desktop table changed during package maintenance.'
+}
+
+artwork_publish() {
+    if test "$action" = remove; then artwork_build "$package"; else artwork_build; fi
+    test "$(sha256 -q "$table")" = "$current" || artwork_is_original || fail 'The desktop table changed during package maintenance.'
     sha256 -q "$tmp" >"$game_state/lock/next"
     mv "$game_state/lock/next" "$art/pending.sha256"
     mv -f "$tmp" "$table"

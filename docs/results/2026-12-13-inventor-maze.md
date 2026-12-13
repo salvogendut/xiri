@@ -13,11 +13,21 @@ SGI ships Maze in `inventor_eoe.demo.progs`. On an Indy with the updated Xorg, o
 The two private workstation images have Maze installed. From the Xiri checkout, run one:
 
 ```sh
-.work/images/indy-inventor-6.5.22f/run-iris.sh
-.work/images/indy-inventor-6.5.30f/run-iris.sh
+.work/images/indy-inventor-icons-6.5.22f/run-iris.sh
+.work/images/indy-inventor-icons-6.5.30f/run-iris.sh
 ```
 
 Log in as `xiritest`. Each image has its own `local-logins.txt` alongside the launcher. These are manual-test disks for the emulated Indy. The native installer ISO remains a separate artifact.
+
+## Desktop icons and rendering speed
+
+The pre-Inventor 6.5.22f Indy shows the loaded CD drive and microphone. On both original Maze test disks, the installed `desktop.otr` matched the untouched SGI table byte for byte. SGI's file-type library consequently identified both desktop markers as `AsciiTextFile`. The repaired table identified the same markers as `XiriCDROMData` and `XiriAudioMicrophone` on both releases. Double-clicking the disc opened File Manager at `/CDROM`. Double-clicking the microphone opened the original 576×360 Media Recorder as `xiritest`. [Restored icons on 6.5.22f](2026-12-13-maze-device-icons.png)
+
+For an existing Maze disk, attach the local `.work/builds/indy-inventor-20261213/desktop-artwork-update.iso` as the first CD. From the NetBSD root shell run `sh /CDROM/install-entry.sh` (substitute the actual mount point), then log out of 4Dwm and log back in. The update also corrects the root-owned, mode-0755 `/emul/irix/var/tmp` left by the installer. Media Recorder uses that directory for its shared arena and needs the standard sticky mode 1777. The update contains only Xiri scripts.
+
+The graphical installer now recognizes a restored SGI table by comparing it with the original saved at import. On 6.5.22f it reconstructed the previously published table, including the xmahjongg rules, and matched its SHA-256 `0e170458dc917c5c42a96ef67b34b0f0a7cd0adbbef12150e55087bea8aecb22`. On 6.5.30f there were no managed package rules, so it reapplied the Xiri runtime rules and matched the pre-install hash `3d07902cb95f2874531b3e0b5d970f25965f2b867a79bef03a03fd62bcee0213`. Repeating the repair preserved the same table inode and modification time. After a later direct SGI `inst` transaction, root can run `/usr/local/libexec/xiri-software/manage --repair-artwork` to check for the same replacement.
+
+On both test disks, native indirect `glxinfo` reported `softpipe`. Xorg loaded Mesa's `swrast_dri.so`. The Indy Newport driver accelerates 2D operations. Maze's OpenGL drawing runs on the emulated CPU. Drag the bottom-right window frame inward to reduce the rendering area. On the R4400 Indy the 900×700 game resized to 446×358.
 
 ## Installing the SGI prerequisites
 

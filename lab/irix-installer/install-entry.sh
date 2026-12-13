@@ -34,6 +34,15 @@ if test "$current" != "$original" && ! cmp -s software-manager "$entry"; then
     }
 fi
 root=/emul/irix
+# inst can create /var/tmp as 0755 in its alternate root. Media Recorder
+# creates its shared arena there as the desktop user.
+scratch=$root/var/tmp
+if test ! -e "$scratch" && test ! -L "$scratch"; then
+    mkdir -m 1777 "$scratch"
+elif test -d "$scratch" && test ! -L "$scratch" &&
+    test "$(/usr/bin/stat -f '%u:%Op' "$scratch")" = 0:40755; then
+    chmod 1777 "$scratch"
+fi
 editor=$root/usr/sbin/iconbookedit
 test -x "$root/usr/sbin/iconcatalogedit"
 if test ! -e "$editor" && test ! -L "$editor"; then
@@ -64,4 +73,5 @@ mv -f "$entry.xiri-new" "$entry"
 sha256 -q "$entry" >"$dest/launcher.sha256.new"
 mv "$dest/launcher.sha256.new" "$dest/launcher.sha256"
 if test ! -L "$alias"; then ln -s "$entry" "$alias"; fi
+"$dest/manage" --repair-artwork
 echo 'Software Manager is ready in Toolchest and the DesktopTools catalog.'
