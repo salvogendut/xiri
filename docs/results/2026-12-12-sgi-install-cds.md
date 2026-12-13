@@ -104,6 +104,36 @@ part=6522m  # use 6530m for 6.5.30f
 
 The suffix is SGI's distribution filename. Both test desktops used the Feature stream. Keep all other products unselected and review conflicts before starting the transaction.
 
+## Try the SGI X11 demos
+
+SGI shipped **X11 Unsupported Demos & Gifts** (`x_eoe.sw.Xgifts`) on IRIX 6.5 Foundation 1. Pair the base `dist/x_eoe` with `dist/x_eoe_6522m` or `dist/x_eoe_6530m` from the release’s first overlay disc. The corresponding Indy installer supplement already carries both distributions, copied from the original SGI media. Its normal **Product** prompt searches only the top-level `dist` directory. The following command opens the two distributions directly.
+
+On the prepared 6.5.22f Indy, log in as `xiritest` and run this in winterm. The NetBSD xterm prompts once for the root password and preserves access to the current desktop display. The test Indy already has `xiritest` in `wheel` and a lowercase `/mnt/xiri-cdrom` alias for the mounted supplement.
+
+```sh
+/usr/X11R7/bin/xterm -e /usr/bin/su -m root -c 'd=/mnt/xiri-cdrom; exec /emul/irix/usr/sbin/swmgr -V background:off -r /emul/irix -f "$d/foundation/x_eoe" -f "$d/overlay/x_eoe_6522m" -K "*" -I x_eoe.sw.Xgifts'
+```
+
+For 6.5.30f, attach its own supplement and substitute `x_eoe_6530m`. On a fresh setup, open **System → Software Manager** and choose the supplement once to create the lowercase alias. In the demo installation window, choose the **Feature** stream if asked, then **Customize Installation → Start**. When SGI reports success, select **Exit, installations completed**. Back in the ordinary user's winterm, run any of the following:
+
+```sh
+/emul/irix/usr/bin/X11/puzzle &
+/emul/irix/usr/bin/X11/ico &
+/emul/irix/usr/bin/X11/xeyes &
+```
+
+The absolute paths select the installed IRIX programs. The package supplies no Icon Catalog page. Click tile 15 next to the empty square in `puzzle` to move it. Plain `ico` draws a rotating wireframe.
+
+On the emulated R4400 Indy with 6.5.22f and R5000 Indy with 6.5.30f, the Xgifts-only transaction exited with status 0. SGI’s `versions -r /emul/irix x_eoe.sw.Xgifts` recorded the matching X11 release, and the previously absent `/emul/irix/usr/bin/X11/muncher` appeared. All three demo windows opened under `xiritest` on each release. Clicking tile 15 changed the board on both. [Screenshot of the three demos on 6.5.30f](2026-12-13-sgi-x11-demos.png)
+
+### Other demos on the original CDs
+
+| SGI subsystem | Where to find it | XiriBSD result |
+| --- | --- | --- |
+| Open Inventor demo programs (`inventor_eoe.demo.progs`) | Base on Foundation 2. Updated on 6.5.22 Overlays 2 of 3 or 6.5.30 Overlays 3 of 3. Includes Maze, Noodle and SceneViewer. | In a separate 6.5.22f trial, SGI installed the files and registered entries on the **Demos** page. Some post-install commands failed and Software Manager exited on SIGBUS. Inventor Maze exited with status 1 before opening a window. |
+| OpenGL Performer demos (`performer_demo.sw.demo`) | Overlays 3 of 3 for both releases, including the `perfly_N32` fly-through. | Located in the original disc inventories. Installation and rendering remain untested. |
+| Display PostScript demos (`dps_eoe.sw.dpsdemo`) | 6.5.22 Applications, November 2003. Includes `texteroids` and `dpsclock`. | Selecting this disc alone produced prerequisite conflicts. Runtime remains untested. |
+
 ## Native EFS verification
 
 The NetBSD kernel change translates the device pointer and version from the eight-byte `netbsd32` EFS structure to the sixteen-byte native structure. `MNT_GETARGS` translates the result back to the caller's layout. The matching change to sgimips `MAKEDEV` adds `cdNh` and `rcdNh` when creating an optical drive. [NetBSD PR #16](https://github.com/salvogendut/NetBSD-xiri/pull/16).

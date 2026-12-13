@@ -43,6 +43,8 @@ The launcher offers mounted ISO-9660 and EFS discs containing a top-level `dist`
 
 The original installer keeps its inventory under `/emul/irix/var/inst`. The desktop launcher saves the original release-specific launcher bytes under `/usr/local/libexec/xiri-software/SoftwareManager.sgi` and runs the vendor's `/emul/irix/usr/sbin/swmgr`. Requests that supply vendor command-line arguments continue to run the original program as the caller. Use the release-specific GIMP procedure below for its additional runtime libraries. [Game installation, removal and screenshots](../../docs/results/2026-11-26-desktop-installer.md).
 
+For a small install from the original SGI system CDs, try the [X11 Demos & Gifts walkthrough](../../docs/results/2026-12-12-sgi-install-cds.md#try-the-sgi-x11-demos). It covers both releases and launches SGI’s sliding puzzle, wireframe polyhedron and pointer-following eyes.
+
 ## Use the complete Freeware CD 4 with a clean Mozilla Indy
 
 Use the clean Mozilla CHD for your release and the matching installer

@@ -73,6 +73,8 @@ On December 13 the fork integration topic merged upstream `23f715cd`. It include
 
 Later that day upstream merged the iPad frontend at `06f7a656`. The updated integration at `113b4ed8` passed the accelerated Linux library suite (5,996 passed, 63 ignored). Apple builds and on-device testing are pending. GitHub requires a PR to update the existing integration topic. [IRIS PR 11 into PR 10](https://github.com/salvogendut/iris/pull/11)
 
+The next upstream check reached `3ec0f7dd`, including fixes for saved-state disk size and the CHD conversion prompt. At `a597fa97`, the accelerated Linux library suite passed 6,017 tests (68 ignored) and iris-gui-core passed 191 (one ignored). The submission includes the preceding two integration topics. [IRIS PR 12](https://github.com/salvogendut/iris/pull/12)
+
 On December 12 upstream merged Newport RGB24 drawing at `0bcb206c` and
 IndyCam/VINO at `64a60e2b`. Both are in the fork’s `xiri` at `c4b7a8e3`.
 The fork uses the upstream drawing paths, camera backend and VINO worker.
