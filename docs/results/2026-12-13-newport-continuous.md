@@ -11,7 +11,7 @@ The target is **above 20 sustained FPS** during a 30-second drag under the real 
 | R4400, 6.5.22f | **1.68** | 553 ms | 28 ms | 51 of 51 | 0 of 50 |
 | R5000, 6.5.30f | **1.75** | 569.5 ms | 29 ms | 47 of 47 | 0 of 46 |
 
-Each desktop logged in through xdm. The test launched the original Inventor Maze as `xiritest`, dragged it under 4Dwm and recorded the interval between completed swaps. Presentation time includes the wait for the graphics engine. A roughly twelvefold increase in delivered throughput is needed. The next measurement belongs between consecutive swaps, in SGI client processing, GLX dispatch and Mesa shading and depth work. Even eliminating the entire measured presentation cost leaves most of the gap.
+Each desktop logged in through xdm. The test launched the original Inventor Maze as `xiritest`, dragged it under 4Dwm and recorded the interval between completed swaps. Presentation time includes the wait for the graphics engine. A roughly twelvefold increase in delivered throughput is needed. Even eliminating the entire measured presentation cost leaves most of the gap. A subsequent [full-size desktop profile](2026-12-15-indy-maze-profile.md) measured the SGI client and identified the busiest Mesa routines.
 
 Twelve independent monitor samples per desktop showed gold geometry throughout each drag. The sampled board interior changed on 10 of 11 transitions on the R4400 and all 11 on the R5000. The comparison uses the board surface away from the mouse pointer.
 

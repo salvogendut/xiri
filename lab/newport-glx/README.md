@@ -106,3 +106,47 @@ With `XIRI_NEWPORT_TIMING=1` in the Xorg server environment, save the Xorg log a
 To sample the actual 4Dwm board, start the watcher in `maze-live` mode. From the authorized guest serial shell, run `echo 'Newport desktop drag: timing started'; ./glx-timing "$win" 900 /var/log/Xorg.0.log --input-only`. Get the top-level window's absolute X and Y coordinates with `xwininfo -id "$win"`. Supply them to `check-scanout.py CAPTURE_DIR --maze-drag X Y` to check twelve physical samples for moving gold geometry.
 
 [Full-size Maze measurements and manual desktop launchers](../../docs/results/2026-12-13-newport-continuous.md)
+
+## Profile a full-size desktop drag
+
+On the workstation, cross-build the optional Xorg sampler for a disposable sgimips guest. Place the resulting library in a mode-0700 directory owned by root on the guest.
+
+```sh
+"$tooldir/bin/mipseb--netbsd-gcc" --sysroot="$sysroot" -O2 -Wall -Wextra -Werror \
+    -shared -fPIC lab/newport-glx/sample-xorg.c -o "$work/sample.so"
+```
+
+For one xdm session, add the following exports before the final Xorg invocation in the test image’s Newport server wrapper. Start with a new PC filename. The sampler records one big-endian 32-bit instruction address per delivered 10 ms process CPU timer signal. The sampled PC belongs to Xorg. The SGI client has separate CPU accounting.
+
+```sh
+export XIRI_NEWPORT_TIMING=1
+export LD_PRELOAD=/root/mazeprof/sample.so
+export XIRI_MAZE_PC_FILE=/root/mazeprof/server.pcs
+```
+
+Log in through xdm, open Inventor Maze, and use an X-authorized root shell with the same display. Record the server map after the board appears and retain the unstripped modules from the exact build. Run one drag with the Xorg log as its trace, then a second drag with the sample file as its trace. The byte offsets from each drag refer to that file alone.
+
+```sh
+cd /root/mazeprof
+xp=$(ps -axww -o pid,args | awk '$2=="/usr/X11R7/bin/Xorg" { print $1; exit }')
+if ! pmap -l "$xp" > server.maps || ! grep -q gallium_dri server.maps; then
+    cat "/proc/$xp/maps" > server.maps
+fi
+win=$(xwininfo -root -tree | awk '/"Inventor Maze".*900x700/ { print $1; exit }')
+tool=/usr/local/lib/xiri-newport-glx/glx-timing
+"$tool" "$win" 900 /var/log/Xorg.0.log --input-only > timed.drag
+ps -axww -o pid,utime,stime,time,comm > sampled.before
+"$tool" "$win" 900 /root/mazeprof/server.pcs --input-only > sampled.drag
+ps -axww -o pid,utime,stime,time,comm > sampled.after
+```
+
+For Mesa function names, build the matching driver with `MKSTRIPSYM=no OBJCOPYLIBFLAGS=-X` in the builder environment to retain local symbols. Use the same binary on the guest and for symbol lookup when preparing a new test build.
+
+Copy the samples, map, drag reports, and corresponding Xorg log to the workstation. Compare the same PIDs across the two process lists. Their deltas include the timing helper’s three-second setup pause. Symbol percentages use all Xorg samples strictly within the second drag’s byte range. Remove the diagnostic exports and restart xdm before measuring normal performance.
+
+```sh
+python3 lab/newport-glx/report-swaps.py Xorg.0.log --drag-log timed.drag
+python3 lab/newport-glx/report-profile.py server.pcs server.maps sampled.drag \
+    --object gallium_dri.so.0=direct.so --object newport_drv.so=modules/drivers/newport_drv.so \
+    --object libglx.so=modules/extensions/libglx.so
+```

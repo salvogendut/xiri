@@ -31,6 +31,8 @@ NetBSD glxgears exposed a padded-row case in the GLX provider. With the row pitc
 
 Continuous swaps now keep an unobscured GL window in Newport’s two RGB444 buffers and restore full-precision X11 pixels for reads, overlap and moves. Direct Mesa tile access and changed-region uploads improved full-size Maze on both emulated Indys. [Measurements, moving gears and manual desktop tests](results/2026-12-13-newport-continuous.md)
 
+Full-size desktop sampling attributed 82–84% of Xorg CPU samples to Mesa. Both guests spent about 19% packing and unpacking RGBX8 color tiles and another 11–13% in Z32 depth testing. [CPU measurements on both Indys](results/2026-12-15-indy-maze-profile.md)
+
 The Indy performance target is **sustained throughput above 20 completed frames per second** while dragging the original 900×700 SGI Maze under 4Dwm on both IRIX desktop releases. Check the gold board color with the window exposed, covered and moved. Report the full-drag frame rate, median interval, and number of intervals under 50 ms.
 
 ## Components to investigate
