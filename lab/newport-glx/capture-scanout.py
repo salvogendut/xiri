@@ -43,7 +43,11 @@ parser.add_argument('mode', choices=['stock', 'probe', 'postdepth', 'perspective
 parser.add_argument('serial_log', type=Path)
 parser.add_argument('monitor_port', type=int)
 parser.add_argument('output', type=Path)
+parser.add_argument('--extended', action='store_true',
+                    help='sample 72 frames during a 30-second maze-live drag')
 args = parser.parse_args()
+if args.extended and args.mode != 'maze-live':
+    parser.error('--extended requires maze-live')
 args.output.mkdir(mode=0o700)
 if args.mode == 'window':
     phases = [('Newport window test: '+name, name.replace(' ', '-')) for name in
@@ -66,9 +70,9 @@ with args.serial_log.open('rb') as log, socket.create_connection(('127.0.0.1', a
     if args.mode == 'maze-live':
         wait_marker(log, 'Newport desktop drag: timing started')
         time.sleep(7)
-        for n in range(12):
+        for n in range(72 if args.extended else 12):
             screenshot(stream, args.output / f'board-{n:02}.png')
-            time.sleep(.65)
+            time.sleep(.205 if args.extended else .65)
     elif args.mode == 'gears-live':
         wait_marker(log, 'Newport glxgears: timing started')
         start = time.monotonic()

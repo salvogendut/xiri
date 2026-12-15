@@ -1,0 +1,85 @@
+--- a/auxiliary/draw/draw_vs_exec.c
++++ b/auxiliary/draw/draw_vs_exec.c
+@@ -42,11 +42,15 @@
+ #include "tgsi/tgsi_parse.h"
+ #include "tgsi/tgsi_scan.h"
+ #include "tgsi/tgsi_exec.h"
++#include "transform.h"
+ 
+ 
+ struct exec_vertex_shader {
+    struct draw_vertex_shader base;
+    struct tgsi_exec_machine *machine;
++   enum transform_kind kind;
++   boolean specialize, checked, audit;
++   unsigned audited, errors;
+ };
+ 
+ 
+@@ -75,6 +79,10 @@
+                                     draw->vs.tgsi.sampler,
+                                     draw->vs.tgsi.image,
+                                     draw->vs.tgsi.buffer);
++   }
++   if (evs->specialize && !evs->checked && evs->machine->Tokens == shader->state.tokens) {
++      evs->kind = transform_match(evs->machine, &shader->info);
++      evs->checked = TRUE;
+    }
+ }
+ 
+@@ -102,7 +110,18 @@
+    unsigned slot;
+    boolean clamp_vertex_color = shader->draw->rasterizer->clamp_vertex_color;
+ 
++   boolean audit = FALSE;
++
+    debug_assert(!shader->draw->llvm);
++   if (evs->kind && machine->Tokens == shader->state.tokens && constants[0] &&
++       const_size[0] >= (evs->kind == TRANSFORM_LIT ? 12 : 4) * 4 * sizeof(float)) {
++      transform_run(evs->kind, constants[0], clamp_vertex_color, input, output,
++                    count, input_stride, output_stride);
++      if (!evs->audit)
++         return;
++      audit = TRUE;
++   }
++
+    tgsi_exec_set_constant_buffers(machine, PIPE_MAX_CONSTANT_BUFFERS,
+                                   constants, const_size);
+ 
+@@ -172,6 +191,9 @@
+       for (j = 0; j < max_vertices; j++) {
+          for (slot = 0; slot < shader->info.num_outputs; slot++) {
+             enum tgsi_semantic name = shader->info.output_semantic_name[slot];
++            float expected[4];
++            if (audit)
++               memcpy(expected, output[slot], sizeof(expected));
+             if (clamp_vertex_color &&
+                 (name == TGSI_SEMANTIC_COLOR || name == TGSI_SEMANTIC_BCOLOR)) {
+                output[slot][0] = CLAMP(machine->Outputs[slot].xyzw[0].f[j], 0.0f, 1.0f);
+@@ -184,7 +206,16 @@
+                output[slot][2] = machine->Outputs[slot].xyzw[2].f[j];
+                output[slot][3] = machine->Outputs[slot].xyzw[3].f[j];
+             }
+-         }
++            if (audit && memcmp(expected, output[slot], sizeof(expected))) {
++               if (evs->errors++ == 0)
++                  fprintf(stderr, "Transform mismatch kind=%u slot=%u\n", evs->kind, slot);
++            }
++         }
++         if (audit)
++            ++evs->audited;
++         if (audit && (evs->audited & (evs->audited - 1)) == 0)
++            fprintf(stderr, "Transform audit kind=%u vertices=%u errors=%u\n",
++                    evs->kind, evs->audited, evs->errors);
+ 
+ #if 0
+          debug_printf("%d) Post xform vert:\n", i + j);
+@@ -237,6 +268,8 @@
+    vs->base.delete = vs_exec_delete;
+    vs->base.create_variant = draw_vs_create_variant_generic;
+    vs->machine = draw->vs.tgsi.machine;
++   vs->specialize = debug_get_bool_option("SOFTPIPE_TRANSFORM", FALSE);
++   vs->audit = debug_get_bool_option("SOFTPIPE_TRANSFORM_AUDIT", FALSE);
+ 
+    return &vs->base;
+ }

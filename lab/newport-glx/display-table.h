@@ -7,6 +7,20 @@
 
 struct did_box { int16_t x1, y1, x2, y2; };
 
+/* REX3 mask 0 includes both endpoints. X boxes exclude the last one.
+ * The XAA solid-fill and line setup programs this mask in screen
+ * coordinates. Copies and readback can still need the source pixels.
+ */
+static inline int
+newport_mask_excludes(unsigned mode, uint32_t mx, uint32_t my, struct did_box box)
+{
+    unsigned x = mx >> 16, y = my >> 16, right = mx & 65535, bottom = my & 65535;
+    if ((mode & 31) != 1 || x > right || y > bottom || right >= 1280 || bottom >= 1024)
+        return 0;
+    return (int)x >= box.x2 || (int)y >= box.y2 ||
+        (int)right < box.x1 || (int)bottom < box.y1;
+}
+
 /* Return the number of SRAM words or zero if the region cannot be encoded.
  * Output is private staging memory until the caller installs a complete table. */
 static size_t

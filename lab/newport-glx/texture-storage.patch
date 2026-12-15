@@ -1,0 +1,76 @@
+--- a/drivers/softpipe/sp_tex_tile_cache.h
++++ b/drivers/softpipe/sp_tex_tile_cache.h
+@@ -88,8 +88,6 @@
+    struct pipe_resource *texture;  /**< if caching a texture */
+    unsigned timestamp;
+ 
+-   struct softpipe_tex_cached_tile entries[NUM_TEX_TILE_ENTRIES];
+-
+    struct pipe_transfer *tex_trans;
+    void *tex_trans_map;
+    int tex_level, tex_z;
+@@ -100,7 +98,10 @@
+    unsigned swizzle_a;
+    enum pipe_format format;
+ 
+-   struct softpipe_tex_cached_tile *last_tile;  /**< most recently retrieved tile */
++   struct softpipe_tex_cached_tile *last_tile;  /**< NULL until first view */
++
++   /* Keep last. Only initialize this storage when a view uses it. */
++   struct softpipe_tex_cached_tile entries[NUM_TEX_TILE_ENTRIES];
+ };
+ 
+ 
+--- a/drivers/softpipe/sp_tex_tile_cache.c
++++ b/drivers/softpipe/sp_tex_tile_cache.c
+@@ -32,6 +32,8 @@
+  *    Brian Paul
+  */
+ 
++#include <stddef.h>
++#include <string.h>
+ #include "util/u_inlines.h"
+ #include "util/u_memory.h"
+ #include "util/u_tile.h"
+@@ -47,18 +49,18 @@
+ sp_create_tex_tile_cache( struct pipe_context *pipe )
+ {
+    struct softpipe_tex_tile_cache *tc;
+-   uint pos;
+ 
+    /* make sure max texture size works */
+    assert((TEX_TILE_SIZE << TEX_Y_BITS) >= (1 << (SP_MAX_TEXTURE_2D_LEVELS-1)));
+ 
+-   tc = CALLOC_STRUCT( softpipe_tex_tile_cache );
++   /* A context reserves six stages of 128 caches, each holding 256 KiB
++    * of texels. Keep the allocation and its failure at context creation.
++    * Touching even the invalid bit of every tile here pages out the
++    * desktop on a 256 MiB Indy. Only the metadata is needed until bind. */
++   tc = MALLOC_STRUCT(softpipe_tex_tile_cache);
+    if (tc) {
++      memset(tc, 0, offsetof(struct softpipe_tex_tile_cache, entries));
+       tc->pipe = pipe;
+-      for (pos = 0; pos < ARRAY_SIZE(tc->entries); pos++) {
+-         tc->entries[pos].addr.bits.invalid = 1;
+-      }
+-      tc->last_tile = &tc->entries[0]; /* any tile */
+    }
+    return tc;
+ }
+@@ -127,6 +129,16 @@
+    uint i;
+ 
+    assert(!tc->transfer);
++
++   if (!view && !tc->texture)
++      return;
++
++   if (!tc->last_tile) {
++      /* First binding. Preserve calloc's zero padding on edge tiles and
++       * invalidate all tags below before publishing this sampler view. */
++      memset(tc->entries, 0, sizeof(tc->entries));
++      tc->last_tile = &tc->entries[0];
++   }
+ 
+    if (!sp_tex_tile_is_compat_view(tc, view)) {
+       pipe_resource_reference(&tc->texture, texture);

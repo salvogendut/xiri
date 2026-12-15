@@ -9,33 +9,144 @@
  
  	/* newport register backups: */
  	npireg_t txt_drawmode0;		/* Rex3 drawmode0 register */
-@@ -150,6 +152,8 @@
+@@ -150,6 +152,10 @@
  /* Newport_regs.c */
  unsigned short NewportVc2Get(NewportRegsPtr, unsigned char vc2Ireg);
  void NewportVc2Set(NewportRegsPtr pNewportRegs, unsigned char vc2Ireg, unsigned short val);
 +void NewportEndPresentation(NewportPtr);
++void NewportCheckArea(NewportPtr, int, int, int, int);
++void NewportCheckClipped(NewportPtr, int, int, int, int);
 +void NewportInstallPresentation(ScreenPtr);
  void NewportWait(NewportRegsPtr pNewportRegs);
  void NewportBfwait(NewportRegsPtr pNewportRegs);
  void NewportXmap9SetModeRegister(NewportRegsPtr pNewportRegs, CARD8 address, CARD32 mode);
 --- a/newport_accel.c
 +++ b/newport_accel.c
-@@ -53,6 +53,7 @@
+@@ -50,6 +50,28 @@
+ /*******************************************************************************
+ 
+ *******************************************************************************/
++/* This XAA driver has no linear framebuffer. Sync and register setup do
++ * not access pixels. Check each drawing, upload, download or copy extent
++ * before it touches VRAM, including both ends of a screen copy. */
++static void
++NewportCheckCopy(NewportPtr p, int x, int y, int dx, int dy, int w, int h)
++{
++    NewportCheckArea(p, x, y, w, h);
++    if (p->presenting)
++        NewportCheckArea(p, dx, dy, w, h);
++}
++
++static void
++NewportCheckLine(NewportPtr p, int x, int y, int dx, int dy)
++{
++    if ((unsigned)x >= 1280 || (unsigned)dx >= 1280 ||
++        (unsigned)y >= 1024 || (unsigned)dy >= 1024)
++        NewportEndPresentation(p);
++    else
++        NewportCheckClipped(p, x < dx ? x : dx, y < dy ? y : dy,
++                            abs(dx - x) + 1, abs(dy - y) + 1);
++}
++
  static void
  NewportWaitIdle(NewportPtr pNewport, unsigned int uEntries)
  {
-+    if (pNewport->presenting) NewportEndPresentation(pNewport);
+@@ -435,6 +457,8 @@
      NewportRegsPtr pNewportRegs;
-     pNewportRegs = pNewport->pNewportRegs;
-     /* wait for the GFIFO to drain */
-@@ -119,6 +120,7 @@
- static void
- NewportWaitGFIFO(NewportPtr pNewport, unsigned int uEntries)
- {
-+    if (pNewport->presenting) NewportEndPresentation(pNewport);
-     if (uEntries > NEWPORT_GFIFO_ENTRIES)
-     {
- 	uEntries = NEWPORT_GFIFO_ENTRIES;
+     NewportPtr pNewport;
+     pNewport = NEWPORTPTR(pScrn);
++    if (pNewport->presenting)
++        NewportCheckCopy(pNewport, x1, y1, x2, y2, width, height);
+     pNewportRegs = NEWPORTREGSPTR(pScrn);
+     
+     dx = x2 - x1;
+@@ -544,6 +568,8 @@
+     NewportRegsPtr pNewportRegs;
+     NewportPtr pNewport;
+     pNewport = NEWPORTPTR(pScrn);
++    if (pNewport->presenting)
++        NewportCheckClipped(pNewport, x, y, w, h);
+     pNewportRegs = NEWPORTREGSPTR(pScrn);
+     
+     if (w == 0) w = 1;
+@@ -599,6 +625,8 @@
+     NewportRegsPtr pNewportRegs;
+     NewportPtr pNewport;
+     pNewport = NEWPORTPTR(pScrn);
++    if (pNewport->presenting)
++        NewportCheckLine(pNewport, x1, y1, x2, y2);
+     pNewportRegs = NEWPORTREGSPTR(pScrn);
+     
+     NewportUpdateDRAWMODE0(pNewport, 
+@@ -672,6 +700,8 @@
+     unsigned int dwords;
+     
+     pNewport = NEWPORTPTR(pScrn);
++    if (pNewport->presenting)
++        NewportCheckLine(pNewport, x1, y1, x2, y2);
+     pNewportRegs = NEWPORTREGSPTR(pScrn);
+ 
+     dx = x2 - x1; if (dx < 0) dx = -dx; dx++;
+@@ -759,6 +789,8 @@
+     NewportRegsPtr pNewportRegs;
+     NewportPtr pNewport;
+     pNewport = NEWPORTPTR(pScrn);
++    if (pNewport->presenting)
++        NewportCheckArea(pNewport, x, y, w, h);
+     pNewportRegs = NEWPORTREGSPTR(pScrn);
+     
+     if (w == 0) w = 1;
+@@ -832,6 +864,8 @@
+     NewportRegsPtr pNewportRegs;
+     NewportPtr pNewport;
+     pNewport = NEWPORTPTR(pScrn);
++    if (pNewport->presenting)
++        NewportCheckArea(pNewport, x, y, w, h);
+     pNewportRegs = NEWPORTREGSPTR(pScrn);
+     
+     if (w == 0) w = 1;
+@@ -957,6 +991,8 @@
+     NewportRegsPtr pNewportRegs;
+     NewportPtr pNewport;
+     pNewport = NEWPORTPTR(pScrn);
++    if (pNewport->presenting)
++        NewportCheckArea(pNewport, x, y, w, h);
+     pNewportRegs = NEWPORTREGSPTR(pScrn);
+ 
+     if (w == 0) w = 1;
+@@ -1022,6 +1058,8 @@
+     NewportRegsPtr pNewportRegs;
+     NewportPtr pNewport;
+     pNewport = NEWPORTPTR(pScrn);
++    if (pNewport->presenting)
++        NewportCheckArea(pNewport, x, y, w, h);
+     pNewportRegs = NEWPORTREGSPTR(pScrn);
+     
+     if (w == 0) w = 1;
+@@ -1175,6 +1213,14 @@
+ 	return;
+ 
+     pNewport = NEWPORTPTR(pScrn);
++    if (pNewport->presenting)
++    {
++        BoxPtr clips = REGION_RECTS(pGC->pCompositeClip);
++        for (rect = 0; rect < numRects && pNewport->presenting; ++rect)
++            NewportCheckArea(pNewport, clips[rect].x1, clips[rect].y1,
++                             clips[rect].x2 - clips[rect].x1,
++                             clips[rect].y2 - clips[rect].y1);
++    }
+     pNewportRegs = NEWPORTREGSPTR(pScrn);
+ 
+     x = pDraw->x;
+@@ -1564,6 +1610,8 @@
+     NewportRegsPtr pNewportRegs;
+     NewportPtr pNewport;
+     pNewport = NEWPORTPTR(pScrn);
++    if (pNewport->presenting)
++        NewportCheckArea(pNewport, x, y, w, h);
+     pNewportRegs = NEWPORTREGSPTR(pScrn);
+     
+     if (w == 0) w = 1;
 --- a/newport_driver.c
 +++ b/newport_driver.c
 @@ -646,6 +646,7 @@

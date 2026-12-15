@@ -6,10 +6,11 @@
 #include "display-table.h"
 #include "presentation.h"
 #include <string.h>
+#include "row-fifo.h"
 
 /* Only a completely visible GL window can own the two physical RGB444 planes.
- * Keep both original RGB888 images in RAM. XAA reads, writes and tree changes
- * must see the exact current front image before any ordinary operation. */
+ * Retain RGB888 images or lossless commands for release. Overlapping XAA
+ * operations and tree changes must first see the exact current front. */
 static struct {
     NewportPtr owner;
     XID window;
@@ -19,6 +20,8 @@ static struct {
     uint16_t saved[TABLE_WORDS];
     uint32_t *image[2];
     Bool valid[2];
+    unsigned queued, masked;
+    uint32_t clear_rgb;
 } presentation;
 
 
@@ -86,14 +89,49 @@ NewportEndPresentation(NewportPtr p)
     NewportXmap9SetModeRegister(r, 1, presentation.mode);
     NewportWriteTable(r, presentation.saved, presentation.words);
     NewportVc2Set(r, VC2_IREG_RADDR, presentation.addr);
-    host_mode(p, 0xffffff, FALSE);
-    upload(r, &presentation.box, presentation.image[presentation.front], presentation.box.x2-presentation.box.x1, FALSE);
+    uint32_t *front = presentation.image[presentation.front];
+    if (presentation.queued) {
+        /* Replay exactly the validated commands, this time in RGB888.
+         * No framebuffer-wide CPU expansion or HOSTRW upload is needed. */
+        struct newport_frame replay = {
+            .commands = (struct newport_row *)front, .queued = presentation.queued,
+            .masked = presentation.masked, .clear_rgb = presentation.clear_rgb
+        };
+        r->cset.clipmode = 0xf << 9;
+        row_submit(r, &presentation.box, &replay, 0xffffff);
+    } else {
+        host_mode(p, 0xffffff, FALSE);
+        unsigned width = presentation.box.x2 - presentation.box.x1;
+        upload(r, &presentation.box, front, width, FALSE);
+    }
     NewportRestoreDrawing(r, &saved);
     free(presentation.image[0]);
     free(presentation.image[1]);
     if (getenv("XIRI_NEWPORT_TIMING"))
         ErrorF("Newport continuous: released after %u flips\n", presentation.flips);
     memset(&presentation, 0, sizeof(presentation));
+}
+
+void
+NewportCheckArea(NewportPtr p, int x, int y, int width, int height)
+{
+    const BoxRec *b = &presentation.box;
+    /* Reject out-of-range extents before arithmetic. Some XAA callbacks
+     * turn a zero dimension into a one-pixel operation. */
+    if ((unsigned)x >= 1280 || (unsigned)y >= 1024 ||
+        width <= 0 || height <= 0 || width > 1280 - x || height > 1024 - y ||
+        (x < b->x2 && x + width > b->x1 && y < b->y2 && y + height > b->y1))
+        NewportEndPresentation(p);
+}
+
+void
+NewportCheckClipped(NewportPtr p, int x, int y, int width, int height)
+{
+    const BoxRec *b = &presentation.box;
+    struct did_box box = {b->x1, b->y1, b->x2, b->y2};
+    if (!newport_mask_excludes(p->pNewportRegs->cset.clipmode,
+                                p->shadow_smask0x, p->shadow_smask0y, box))
+        NewportCheckArea(p, x, y, width, height);
 }
 
 static int
@@ -114,7 +152,7 @@ NewportInstallPresentation(ScreenPtr screen)
 {
     NewportPtr p = NEWPORTPTR(xf86Screens[screen->myNum]);
     const char *mode = getenv("XIRI_NEWPORT_CONTINUOUS");
-    if (mode && (!strcmp(mode, "spans") || !strcmp(mode, "tiles"))) {
+    if (mode && (!strcmp(mode, "spans") || !strcmp(mode, "tiles") || !strcmp(mode, "fifo"))) {
         p->savedValidateTree = screen->ValidateTree;
         screen->ValidateTree = present_validate_tree;
     }
@@ -159,9 +197,10 @@ begin_presentation(NewportPtr p, DrawablePtr d, BoxRec b)
     return TRUE;
 }
 
-_X_EXPORT Bool
-NewportPresent(DrawablePtr d, RegionPtr clip, const char *image, unsigned pitch,
-    unsigned red, unsigned green, unsigned blue, const struct newport_frame *frame, Bool spans)
+
+static Bool
+present(DrawablePtr d, RegionPtr clip, const char *image, unsigned pitch,
+    unsigned red, unsigned green, unsigned blue, const struct newport_frame *frame, Bool spans, Bool fifo)
 {
     ScreenPtr screen = d->pScreen;
     ScrnInfoPtr s = xf86Screens[screen->myNum];
@@ -178,6 +217,10 @@ NewportPresent(DrawablePtr d, RegionPtr clip, const char *image, unsigned pitch,
     BoxRec b = *REGION_RECTS(clip);
     if (b.x1 != d->x || b.y1 != d->y || b.x2 != d->x+d->width || b.y2 != d->y+d->height ||
         b.x1 < 0 || b.y1 < 0 || b.x2 > 1280 || b.y2 > 1024) goto fallback;
+    if (fifo)
+        fifo = red == 0xff && row_validate(frame, d, (const uint32_t *)image, pitch);
+    if (!image && (!fifo || frame->queued * sizeof(*frame->commands) >=
+                   4u * d->width * d->height)) goto fallback;
     if (spans && !NewportMatchesFrame(frame, d, image, pitch, red == 0xff, NULL)) goto fallback;
     if (presentation.owner && (presentation.owner != p || d->id != presentation.window ||
         memcmp(&b, &presentation.box, sizeof(b)))) NewportEndPresentation(presentation.owner);
@@ -188,7 +231,12 @@ NewportPresent(DrawablePtr d, RegionPtr clip, const char *image, unsigned pitch,
     NewportRegsPtr r = p->pNewportRegs;
     struct rex_state saved = NewportSaveDrawing(r);
     r->cset.clipmode = 0xf << 9;
-    if (spans) {
+    if (fifo) {
+        row_submit(r, &b, frame, mask);
+        if (image && getenv("XIRI_NEWPORT_TIMING"))
+            ErrorF("Newport FIFO: linear %u commands, %u masked\n",
+                   frame->queued, frame->masked);
+    } else if (spans) {
         NewportSpanMode(r);
         NewportSubmitFrame(r, d, &b, 1, frame, mask);
     } else {
@@ -197,7 +245,16 @@ NewportPresent(DrawablePtr d, RegionPtr clip, const char *image, unsigned pitch,
     const uint32_t *src = (const uint32_t *)image;
     uint32_t *dst = presentation.image[target];
     BoxRec band = {0, 0, 0, 0};
-    for (unsigned y = 0; y < d->height; y++) {
+    /* Keep a compact RGB888 snapshot when it fits in the existing shadow.
+     * Always invalidate a compact target before later differential uploads. */
+    presentation.queued = 0;
+    if (fifo && frame->queued * sizeof(*frame->commands) < 4u * d->width * d->height) {
+        presentation.queued = frame->queued;
+        presentation.clear_rgb = frame->clear_rgb;
+        presentation.masked = frame->masked;
+        memcpy(dst, frame->commands, frame->queued * sizeof(*frame->commands));
+    }
+    for (unsigned y = 0; !presentation.queued && y < d->height; y++) {
         const uint32_t *row = src+y*pitch;
         uint32_t *previous = dst+y*d->width;
         unsigned left = 0, right = d->width;
@@ -211,7 +268,7 @@ NewportPresent(DrawablePtr d, RegionPtr clip, const char *image, unsigned pitch,
                 right -= 32;
         }
         memcpy(previous+left, row+left, 4*(right-left));
-        if (spans) continue;
+        if (fifo || spans) continue;
         BoxRec next = {b.x1+left, b.y1+y, b.x1+right, b.y1+y+1};
         if (band.y2 > band.y1 && band.y2 == next.y1 &&
             band.x1 == next.x1 && band.x2 == next.x2) {
@@ -228,7 +285,7 @@ NewportPresent(DrawablePtr d, RegionPtr clip, const char *image, unsigned pitch,
     unsigned mode = XM9_MREG_PIX_MODE_RGB2 | XM9_MREG_PIX_SIZE_12BPP | XM9_MREG_GAMMA_BYPASS;
     NewportXmap9SetModeRegister(r, 1, mode | (target ? XM9_MREG_BUF_SEL : 0));
     if (!presentation.flips) NewportVc2Set(r, VC2_IREG_DENTRY, TABLE_BASE);
-    presentation.front = target; presentation.valid[target] = TRUE; presentation.flips++;
+    presentation.front = target; presentation.valid[target] = !presentation.queued; presentation.flips++;
     DamageDamageRegion(d, clip);
     return TRUE;
 fallback:
@@ -246,4 +303,27 @@ NewportCompleteSwap(DrawablePtr d)
         while (r->cset.stat & (NPORT_STAT_GLMSK | NPORT_STAT_GBUSY))
             ;
     }
+}
+
+_X_EXPORT Bool
+NewportPresent(DrawablePtr d, RegionPtr clip, const char *image, unsigned pitch,
+    unsigned red, unsigned green, unsigned blue, const struct newport_frame *frame, Bool spans)
+{
+    return present(d, clip, image, pitch, red, green, blue, frame, spans, FALSE);
+}
+
+/* Separate symbol so a v2 loader never passes a shorter frame to this code. */
+_X_EXPORT Bool
+NewportPresentFIFO(DrawablePtr d, RegionPtr clip, const char *image, unsigned pitch,
+    unsigned red, unsigned green, unsigned blue, const struct newport_frame *frame, Bool spans)
+{
+    return present(d, clip, image, pitch, red, green, blue, frame, FALSE, TRUE);
+}
+
+/* A separate symbol prevents older drivers from receiving a null image.
+ * The v4 loader verified the native masks and the exact drawable size. */
+_X_EXPORT Bool
+NewportOfferFIFO(DrawablePtr d, RegionPtr clip, const struct newport_frame *frame)
+{
+    return present(d, clip, NULL, d->width, 0xff, 0xff00, 0xff0000, frame, FALSE, TRUE);
 }

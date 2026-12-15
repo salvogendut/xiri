@@ -26,6 +26,13 @@ def main():
         rf'Newport swap complete: (\d+) {width} {height} ([01])\b', text)]
     durations = [int(ms) for ms in re.findall(
         rf'Newport presentation ms: {width} {height} (\d+)\b', text)]
+    # A fallback image upload can also flip a Newport buffer. Attribute a
+    # FIFO list only when the adjacent records describe this same swap.
+    prefix = r'(?:\[\s*\d+(?:\.\d+)?\]\s*)?'
+    lists = re.findall(
+        r'Newport FIFO: (stream|linear) (\d+) commands, (\d+) masked\r?\n'
+        + prefix + rf'Newport presentation ms: {width} {height} \d+\r?\n'
+        + prefix + rf'Newport swap complete: \d+ {width} {height} 1\b', text)
     intervals = [(b[0] - a[0]) % (1 << 32) for a, b in zip(swaps, swaps[1:])]
     if not intervals or not sum(intervals):
         parser.error('need at least two completed swaps with elapsed time')
@@ -34,6 +41,12 @@ def main():
           f'of {len(swaps)} swaps, {fps:.2f} FPS, median {median(intervals):g} ms')
     if durations:
         print(f'Median GLX presentation time including device completion: {median(durations):g} ms')
+    if lists:
+        streamed = sum(kind == 'stream' for kind, _, _ in lists)
+        print(f'FIFO swaps ({streamed} direct, {len(lists)-streamed} linear), '
+              f'median {median(int(n) for _, n, _ in lists):g} commands, '
+              f'{sum(int(n) for _, _, n in lists)} masked commands total')
+    print(f'95th percentile {sorted(intervals)[(95 * len(intervals) - 1) // 100]} ms')
     print(f'{sum(dt < 50 for dt in intervals)} of {len(intervals)} intervals under 50 ms')
 
 

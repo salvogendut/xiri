@@ -1,0 +1,79 @@
+--- a/auxiliary/draw/draw_pt.c
++++ b/auxiliary/draw/draw_pt.c
+@@ -107,6 +107,9 @@
+          middle = draw->pt.middle.general;
+    }
+ 
++   if (opt == (PT_SHADE | PT_CLIPTEST) && draw_exec_batch(draw, prim, start, count))
++      return TRUE;
++
+    frontend = draw->pt.frontend;
+ 
+    if (frontend) {
+--- a/auxiliary/draw/draw_pt_emit.c
++++ b/auxiliary/draw/draw_pt_emit.c
+@@ -28,6 +28,7 @@
+ #include "util/u_memory.h"
+ #include "draw/draw_context.h"
+ #include "draw/draw_private.h"
++#include "draw/draw_vs.h"
+ #include "draw/draw_vbuf.h"
+ #include "draw/draw_vertex.h"
+ #include "draw/draw_pt.h"
+@@ -264,6 +265,7 @@
+       }
+    }
+ 
++   draw_exec_verify_batch(draw, hw_verts, count, translate->key.output_stride);
+    render->unmap_vertices(render, 0, count - 1);
+ 
+    for (start = i = 0;
+--- a/auxiliary/draw/draw_vs.h
++++ b/auxiliary/draw/draw_vs.h
+@@ -157,6 +157,12 @@
+  * Internal functions:
+  */
+ 
++bool
++draw_exec_batch(struct draw_context *, unsigned, unsigned, unsigned);
++
++void
++draw_exec_verify_batch(struct draw_context *, const void *, unsigned, unsigned);
++
+ struct draw_vertex_shader *
+ draw_create_vs_exec(struct draw_context *draw,
+ 		    const struct pipe_shader_state *templ);
+--- a/auxiliary/draw/draw_vs_exec.c
++++ b/auxiliary/draw/draw_vs_exec.c
+@@ -51,6 +51,9 @@
+    enum transform_kind kind;
+    boolean specialize, checked, audit;
+    unsigned audited, errors;
++   bool batch;
++   void *expected;
++   unsigned expected_count, expected_stride, checked_batches;
+ };
+ 
+ 
+@@ -235,9 +238,12 @@
+ }
+ 
+ 
++#include "vertex-batch.h"
++
+ static void
+ vs_exec_delete(struct draw_vertex_shader *dvs)
+ {
++   FREE(exec_vertex_shader(dvs)->expected);
+    FREE((void*) dvs->state.tokens);
+    FREE(dvs);
+ }
+@@ -271,5 +277,8 @@
+    vs->specialize = debug_get_bool_option("SOFTPIPE_TRANSFORM", FALSE);
+    vs->audit = debug_get_bool_option("SOFTPIPE_TRANSFORM_AUDIT", FALSE);
+ 
++   vs->batch = vs->specialize && draw->pipe && draw->pipe->screen &&
++      debug_get_bool_option("SOFTPIPE_BATCH", FALSE) &&
++      !strcmp(draw->pipe->screen->get_name(draw->pipe->screen), "softpipe");
+    return &vs->base;
+ }

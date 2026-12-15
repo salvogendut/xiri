@@ -35,11 +35,13 @@ frame(Display *d, Window win, unsigned r, unsigned g, unsigned b, Bool patch)
         quad(19, 229, 52);
         glDisable(GL_SCISSOR_TEST);
     }
-    glReadBuffer(GL_BACK);
-    glReadPixels(10, 10, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, out);
-    if (glGetError() || out[0] != r || out[1] != g || out[2] != b) {
-        fprintf(stderr, "GL back-buffer read failed\n");
-        exit(1);
+    if (!getenv("XIRI_WINDOW_STREAM")) {
+        glReadBuffer(GL_BACK);
+        glReadPixels(10, 10, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, out);
+        if (glGetError() || out[0] != r || out[1] != g || out[2] != b) {
+            fprintf(stderr, "GL back-buffer read failed\n");
+            exit(1);
+        }
     }
     glXSwapBuffers(d, win);
     XSync(d, False);
@@ -81,6 +83,15 @@ main(void)
     glDepthFunc(GL_LEQUAL);
     glViewport(0,0,301,300);
     frame(d,win,30,70,120,False);
+    /* A second client can access the desktop right up to a GL edge. */
+    GC gc = XCreateGC(other, root, 0, NULL);
+    XSetForeground(other, gc, WhitePixel(other, v->screen));
+    XFillRectangle(other, root, gc, 68, 64, 12, 12);
+    XCopyArea(other, root, root, gc, 68, 64, 12, 12, 381, 64);
+    check(other, root, 381, 64, WhitePixel(other, v->screen));
+    XClearArea(other, root, 68, 64, 12, 12, False);
+    XClearArea(other, root, 381, 64, 12, 12, False);
+    XSync(other, False);
     frame(d,win,98,33,178,False);
     stage("second flip");
     frame(d,win,209,82,37,False);
@@ -90,6 +101,15 @@ main(void)
     frame(d,win,209,82,37,False);
     check(other, win, 7, 7, (v->red_mask/255)*209 + (v->green_mask/255)*82 + (v->blue_mask/255)*37);
     stage("after read");
+    frame(d,win,209,82,37,False);
+    XCopyArea(other, win, root, gc, 0, 0, 12, 12, 381, 64);
+    check(other, root, 381, 64, (v->red_mask/255)*209 + (v->green_mask/255)*82 + (v->blue_mask/255)*37);
+    frame(d,win,209,82,37,False);
+    XFillRectangle(other, win, gc, 300, 299, 1, 1);
+    check(other, win, 300, 299, WhitePixel(other, v->screen));
+    XClearArea(other, root, 381, 64, 12, 12, False);
+    XFreeGC(other, gc);
+    XSync(other, False);
     frame(d,win,209,82,37,False);
     Window cover = XCreateSimpleWindow(other,root,120,100,60,40,0,0,WhitePixel(other,v->screen));
     XMapRaised(other, cover);

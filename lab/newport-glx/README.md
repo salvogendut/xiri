@@ -136,6 +136,148 @@ To sample the actual 4Dwm board, start the watcher in `maze-live` mode. From the
 
 [Full-size Maze measurements and manual desktop launchers](../../docs/results/2026-12-13-newport-continuous.md)
 
+## Generate visible rows during rasterization
+
+This lab path uses the 24-bit Indy, the matching MesaLib.old build and both
+Xorg modules from the same checkout. Keep each release on its own disposable
+image. Follow the [build steps](#build-on-the-workstation) above for Xorg,
+then build Mesa into a fresh directory. An existing object directory can
+contain a different softpipe resource layout.
+
+```sh
+lab/newport-xaa/build-softpipe.sh --raster-spans ../NetBSD-xiri "$xsrc" "$sysroot" "$tooldir" "$work/mesa-rows"
+cp "$work/mesa-rows/gallium_dri.so.0" "$work/swap-test/rows.so"
+cc -std=c11 -O3 -ffp-contract=off -Wall -Wextra -Werror -pedantic lab/newport-glx/check-rows.c -lm -o "$work/check-rows"
+"$work/check-rows"
+```
+
+In the guest, stop xdm and use the serial console in the copied test
+directory. Preserve the reference Mesa first. Use the same native-color
+visual for both sides of the comparison. The following assumes the
+December 13 native-color image as the starting point.
+
+```sh
+driver=/usr/X11R7/lib/modules/dri/gallium_dri.so.0
+test ! -e native-color.so && cp -p "$driver" native-color.so
+./run-continuous.sh tiles pixels
+install -m 555 rows.so "$driver"
+./run-continuous.sh fifo pixels
+XIRI_WINDOW_STREAM=1 ./run-continuous.sh fifo window
+./run-continuous.sh fifo window
+./run-continuous.sh fifo gears
+./run-continuous.sh fifo maze-fast
+```
+
+Match all six SHA-256 values across the two pixel runs. The extra rows
+client includes interleaved depth and color clears, repeated swaps, readback,
+lighting, scissor, stipple and ordinary fallback drawing. It also checks
+texture samples against the uploaded bytes at texel centers. Require
+`Texture bind, rebind and subimage readbacks passed` on both drivers.
+This tests the [deferred texture initialization](texture-storage.patch)
+with a first bind, a partial tile, reuse of the first texture and an
+update spanning four tiles. The stream window
+test omits the GL back read, so the first X11 read exercises a retained
+command list. The ordinary window test still checks the GL back buffer.
+Both exercise an adjacent client, a screen copy, the last window pixel,
+cover, move and close.
+
+Run diagnostics separately from timing. Use the printed server directory
+for each test and inspect `server.out` as well as `server.log`.
+
+```sh
+SOFTPIPE_TRANSFORM_AUDIT=true ./run-continuous.sh fifo maze-fast
+XIRI_NEWPORT_ROW_AUDIT=1 ./run-continuous.sh fifo maze-fast
+SOFTPIPE_ROW_STATS=true XIRI_NEWPORT_ROW_AUDIT=1 ./run-continuous.sh fifo pixels
+```
+
+The first audit compares both vertex programs against the interpreter
+and checks the packed vertex batches after normal Mesa viewport conversion.
+Require both kinds, zero errors and no missed batches. The second forces
+the linear color image and independently replays the commands in RGB888.
+Require zero differing pixels. Check for actual `Newport FIFO: stream`
+records in a separate normal timed run. A hardware flip alone can also
+mean an ordinary image upload. Use `maze-live` to queue input with XFlush
+instead of the synchronized `maze-fast` test.
+
+For xdm, install the matching driver and GLX module in the private module
+path used by the native-color Xorg wrapper. Add the following exports
+before its final `exec` and cold-boot the disposable system.
+
+```sh
+export XIRI_NEWPORT_SWAP_PROBE=1 XIRI_NEWPORT_CONTINUOUS=fifo XIRI_NEWPORT_POSTDEPTH=1
+export SOFTPIPE_ROWS=true SOFTPIPE_ROW_FIFO=true SOFTPIPE_TRANSFORM=true SOFTPIPE_BATCH=true
+export SOFTPIPE_ROW_INTERVALS=true SOFTPIPE_ROW_RETAIN=true SOFTPIPE_ROW_COMPOSE=true SOFTPIPE_ROW_STREAM=true
+```
+
+Add `export XIRI_NEWPORT_TIMING=1` only for measurements. Use the desktop
+procedure below with `--input-fast` and without the CPU sampler. Run the
+scanout watcher on a separate drag. Restore the original Mesa, both Xorg
+modules and the saved wrapper together with xdm stopped, or discard the
+test disk. [Measurements and limitations](../../docs/results/2026-12-15-indy-maze-rows.md)
+
+To compare startup memory, cold-boot a clean copy of each version with
+the same RAM, virtual disks and desktop windows. Before the first drag,
+read the resident sizes in KiB and the system swap counters.
+
+```sh
+ps axo pid,state,vsz,rss,wchan,ucomm | grep -E 'Xorg|4Dwm|maze|fm'
+getconf PAGESIZE
+vmstat -s | grep -E 'swap|free|pagein|pageout'
+```
+
+The test guests use 8 KiB pages. The texture patch reserves the same
+address space up front and touches the texels only when first bound.
+Check resident size and swap use separately from virtual size.
+
+### Check what reaches the IRIS window
+
+Use `capture-scanout.py maze-live SERIAL_LOG MONITOR_PORT CAPTURE_DIR --extended`
+on a separate 30-second drag. It takes 72 unpaused screenshots. The
+ordinary 12-sample check is still available. Run
+`check-scanout.py CAPTURE_DIR --maze-drag X Y` on either set. The center
+and six horizontal bands have to stay gold. A partial redraw can pass
+a test confined to the center.
+
+To check the actual desktop after the drag, let the board settle. From
+a second connection to the same X server, use `xwininfo -root -tree`
+to find the 896×696 GL child. Run `xwd -id "$child" -silent -out /dev/null`.
+Save a monitor screenshot as `maze-readback.png`. Cover the board with
+`xmessage -geometry 180x80+300+265 'Overlap test'`, capture
+`maze-covered.png`, close the dialog and capture `maze-uncovered.png`.
+Keep the pointer still during these three captures. Move the window by
+its 4Dwm title bar and capture `maze-moved.png` with the pointer still
+on the title bar. Use the original and new absolute positions of the
+900×700 window reported by `xwininfo`.
+
+```sh
+python3 lab/newport-glx/check-scanout.py "$captures" --maze-restore 32 32 182 132
+```
+
+The checker compares all 896×696 pixels at RGB444 precision. A title
+drag can remove the red and white pointer from the board. The moved
+comparison allows just those pointer colors inside one 16×16 box.
+
+The optional host sampler measures visible changes independently of
+the guest's swap count. Use the same private Xvfb display as IRIS, with
+no window manager, a scale of one and the 16-pixel status bar enabled.
+The sampler selects the emulator by its host PID. It hashes a vertical
+strip left of the simulated pointer and retains only timestamps, hashes
+and color counts. It sends no requests to guest Xorg.
+
+```sh
+cc -std=c99 -O2 -Wall -Wextra -Werror -pedantic lab/newport-glx/observe-window.c -lX11 -o "$work/observe-window"
+"$work/observe-window" "$iris_pid" 32 32 37 > "$work/maze.seen"
+python3 lab/newport-glx/check-scanout.py "$work/maze.seen" --observer
+```
+
+Replace `32 32` with the absolute guest window origin. Start on a
+stationary, fully visible board and trigger the drag from a second shell
+as soon as the log has a header. The input helper waits three seconds
+before moving. The checker counts each new image only after two consecutive
+polls agree, over a fixed 30 seconds starting with the first change. It
+reports the sampling gaps. A short-lived frame can fall between polls.
+Keep this run separate from the unobserved timing runs.
+
 ## Profile a full-size desktop drag
 
 On the workstation, cross-build the optional Xorg sampler for a disposable sgimips guest. Place the resulting library in a mode-0700 directory owned by root on the guest.

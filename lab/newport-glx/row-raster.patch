@@ -1,0 +1,635 @@
+--- a/drivers/softpipe/sp_quad_depth_test.c
++++ b/drivers/softpipe/sp_quad_depth_test.c
+@@ -854,20 +854,7 @@
+ 
+ DEBUG_GET_ONCE_BOOL_OPTION(z32_lequal, "SOFTPIPE_Z32_LEQUAL", FALSE)
+ 
+-/* Match (unsigned)((double)z * UINT32_MAX). For binary32 z in
+- * [2^-9, 1], n = z * 2^32 is integral. Truncating n - z gives n - 1,
+- * including at z = 1 where the unsigned shift wraps to zero. */
+-static inline uint32_t
+-z32_from_float(float z)
+-{
+-   union fi value = { .f = z };
+-   if (value.ui >= 0x3b000000u && value.ui <= 0x3f800000u) {
+-      unsigned exponent = value.ui >> 23;
+-      uint32_t significand = (value.ui & 0x7fffffu) | 0x800000u;
+-      return (significand << (exponent - 118)) - 1;
+-   }
+-   return (unsigned)((double)z * UINT32_MAX);
+-}
++#include "row-depth.h"
+ 
+ /* The generic path dispatches the same format, comparison and write
+  * mask for every quad. Here they are fixed for the whole batch. */
+--- a/drivers/softpipe/sp_tile_cache.h
++++ b/drivers/softpipe/sp_tile_cache.h
+@@ -86,6 +86,10 @@
+    struct pipe_transfer **transfer;
+    void **transfer_map;
+    int num_maps;
++   bool rows_current;  /* mapped rows include all outstanding tile writes */
++   bool row_clear, row_pending;
++   struct row_visibility *visibility;
++   struct softpipe_tile_cache *row_partner;
+ 
+    union tile_address tile_addrs[NUM_ENTRIES];
+    struct softpipe_cached_tile *entries[NUM_ENTRIES];
+@@ -114,6 +118,12 @@
+ 
+ extern struct pipe_surface *
+ sp_tile_cache_get_surface(struct softpipe_tile_cache *tc);
++
++extern void
++sp_compose_rows(struct softpipe_tile_cache *c, bool linear);
++
++void
++sp_resolve_rows(struct softpipe_tile_cache *tc);
+ 
+ extern void
+ sp_flush_tile_cache(struct softpipe_tile_cache *tc);
+@@ -148,6 +158,9 @@
+                    int x, int y, int layer )
+ {
+    union tile_address addr = tile_address( x, y, layer );
++   if (tc->row_pending || tc->row_partner)
++      sp_resolve_rows(tc);
++   tc->row_clear = tc->rows_current = false;
+ 
+    if (tc->last_tile_addr.value == addr.value)
+       return tc->last_tile;
+--- a/drivers/softpipe/sp_tile_cache.c
++++ b/drivers/softpipe/sp_tile_cache.c
+@@ -38,6 +38,9 @@
+ #include "util/u_tile.h"
+ #include "sp_tile_cache.h"
+ #include "util/u_surface.h"
++#include "row-visibility.h"
++#include "sp_texture.h"
++#include "row-compose.h"
+ 
+ static struct softpipe_cached_tile *
+ sp_alloc_tile(struct softpipe_tile_cache *tc);
+@@ -147,6 +150,9 @@
+          /*assert(tc->entries[pos].x < 0);*/
+          FREE( tc->entries[pos] );
+       }
++      if (tc->row_pending || tc->row_partner)
++         sp_resolve_rows(tc);
++      FREE(tc->visibility);
+       FREE( tc->tile );
+ 
+       if (tc->num_maps) {
+@@ -178,6 +184,8 @@
+    if (tc->num_maps) {
+       if (ps == tc->surface)
+          return;
++      if (tc->row_pending || tc->row_partner)
++         sp_resolve_rows(tc);
+ 
+       for (i = 0; i < tc->num_maps; i++) {
+          pipe->transfer_unmap(pipe, tc->transfer[i]);
+@@ -192,6 +200,7 @@
+       tc->clear_flags_size = 0;
+    }
+ 
++   tc->rows_current = tc->row_clear = false;
+    tc->surface = ps;
+ 
+    if (ps) {
+@@ -453,9 +462,45 @@
+  * any tiles "flagged" as cleared will be "really" cleared.
+  */
+ void
++sp_compose_rows(struct softpipe_tile_cache *c, bool linear)
++{
++   struct newport_frame *f = softpipe_resource(c->transfer[0]->resource)->newport;
++   union util_color packed;
++   util_format_write_4f(c->surface->format, c->clear_color.f, 4 * sizeof(float),
++                        &packed, 4, 0, 0, 1, 1);
++   /* This pair represents everything since the full clear. A second swap
++    * or an intervening read must not append the same commands again. */
++   f->queued = f->masked = f->recent[0] = f->recent[1] = 0;
++   row_compose(f, c->row_partner->visibility, packed.ui[0], c->transfer_map[0],
++               c->transfer[0]->stride / 4, linear);
++}
++
++void
++sp_resolve_rows(struct softpipe_tile_cache *tc)
++{
++   if (tc->row_partner) {
++      struct softpipe_tile_cache *c = tc->row_pending ? tc->row_partner : tc;
++      struct softpipe_tile_cache *z = c->row_partner;
++      sp_compose_rows(c, true);
++      softpipe_resource(c->transfer[0]->resource)->held_rows = NULL;
++      c->row_partner = z->row_partner = NULL;
++      c->rows_current = true;
++      if (tc == c)
++         return;
++   }
++   row_resolve(tc->visibility, tc->transfer_map[0], tc->transfer[0]->stride / 4);
++   softpipe_resource(tc->transfer[0]->resource)->held_rows = NULL;
++   tc->row_pending = false;
++   tc->rows_current = true;
++}
++
++void
+ sp_flush_tile_cache(struct softpipe_tile_cache *tc)
+ {
+    int inuse = 0, pos;
++   if (tc->row_pending || tc->row_partner)
++      sp_resolve_rows(tc);
++   tc->row_clear = false;
+    int i;
+    if (tc->num_maps) {
+       /* caching a drawing transfer */
+@@ -649,6 +694,20 @@
+ {
+    uint pos;
+ 
++   if (tc->row_partner) {
++      if (tc->row_pending) {
++         /* A depth-only clear must preserve previous color. */
++         sp_resolve_rows(tc->row_partner);
++      } else {
++         softpipe_resource(tc->transfer[0]->resource)->held_rows = NULL;
++         tc->row_partner->row_partner = NULL;
++         tc->row_partner = NULL;
++      }
++   }
++   if (tc->row_pending)
++      softpipe_resource(tc->transfer[0]->resource)->held_rows = NULL;
++   tc->rows_current = tc->row_pending = false;
++   tc->row_clear = true;
+    tc->clear_color = *color;
+ 
+    tc->clear_val = clearValue;
+--- a/drivers/softpipe/sp_setup.c
++++ b/drivers/softpipe/sp_setup.c
+@@ -41,6 +41,7 @@
+ #include "pipe/p_shader_tokens.h"
+ #include "util/u_math.h"
+ #include "util/u_memory.h"
++#include "row-constant.h"
+ 
+ 
+ #define DEBUG_VERTS 0
+@@ -73,6 +74,11 @@
+  */
+ struct setup_context {
+    struct softpipe_context *softpipe;
++   struct newport_frame *rows;
++   uint32_t row_color;
++   unsigned row_plane_index;
++   bool row_alpha, row_uniform, row_flat, row_constant;
++   struct row_bounds row_box;
+ 
+    /* Vertices are just an array of floats making up each attribute in
+     * turn.  Currently fixed at 4 floats, but should change in time.
+@@ -114,6 +120,9 @@
+    unsigned cull_face;		/* which faces cull */
+    unsigned nr_vertex_attrs;
+ };
++
++#include "row-visibility.h"
++#include "row-raster.h"
+ 
+ 
+ 
+@@ -600,10 +609,24 @@
+    v[2] = setup->vmax[0][2];
+    tri_linear_coeff(setup, &setup->posCoef, 2, v);
+ 
++   /* The row shader consumes either a constant or one unwrapped color.
++    * A constant needs only Z. RGBX ignores the fourth color coefficient. */
++   if (setup->rows && setup->row_uniform)
++      return;
+    v[0] = setup->vmin[0][3];
+    v[1] = setup->vmid[0][3];
+    v[2] = setup->vmax[0][3];
+    tri_linear_coeff(setup, &setup->posCoef, 3, v);
++   if (setup->rows && sinfo->attrib[0].interp == SP_INTERP_PERSPECTIVE) {
++      const uint source = sinfo->attrib[0].src_index;
++      for (uint j = 0; j < (setup->row_alpha ? 4 : 3); ++j) {
++         v[0] = setup->vmin[source][j];
++         v[1] = setup->vmid[source][j];
++         v[2] = setup->vmax[source][j];
++         tri_persp_coeff(setup, &setup->coef[0], j, v);
++      }
++      return;
++   }
+ 
+    /* setup interpolation for all the remaining attributes:
+     */
+@@ -664,6 +687,16 @@
+ }
+ 
+ 
++static inline float
++edge_ceil(float y)
++{
++   if (fabsf(y) < 0x1p23f) {
++      int k = (int)y;
++      return (float)(k + (y > (float)k));
++   }
++   return ceilf(y);
++}
++
+ static void
+ setup_tri_edges(struct setup_context *setup)
+ {
+@@ -674,18 +707,18 @@
+    float vmid_y = setup->vmid[0][1] - setup->pixel_offset;
+    float vmax_y = setup->vmax[0][1] - setup->pixel_offset;
+ 
+-   setup->emaj.sy = ceilf(vmin_y);
+-   setup->emaj.lines = (int) ceilf(vmax_y - setup->emaj.sy);
++   setup->emaj.sy = edge_ceil(vmin_y);
++   setup->emaj.lines = (int) edge_ceil(vmax_y - setup->emaj.sy);
+    setup->emaj.dxdy = setup->emaj.dy ? setup->emaj.dx / setup->emaj.dy : .0f;
+    setup->emaj.sx = vmin_x + (setup->emaj.sy - vmin_y) * setup->emaj.dxdy;
+ 
+-   setup->etop.sy = ceilf(vmid_y);
+-   setup->etop.lines = (int) ceilf(vmax_y - setup->etop.sy);
++   setup->etop.sy = edge_ceil(vmid_y);
++   setup->etop.lines = (int) edge_ceil(vmax_y - setup->etop.sy);
+    setup->etop.dxdy = setup->etop.dy ? setup->etop.dx / setup->etop.dy : .0f;
+    setup->etop.sx = vmid_x + (setup->etop.sy - vmid_y) * setup->etop.dxdy;
+ 
+-   setup->ebot.sy = ceilf(vmin_y);
+-   setup->ebot.lines = (int) ceilf(vmid_y - setup->ebot.sy);
++   setup->ebot.sy = edge_ceil(vmin_y);
++   setup->ebot.lines = (int) edge_ceil(vmid_y - setup->ebot.sy);
+    setup->ebot.dxdy = setup->ebot.dy ? setup->ebot.dx / setup->ebot.dy : .0f;
+    setup->ebot.sx = vmin_x + (setup->ebot.sy - vmin_y) * setup->ebot.dxdy;
+ }
+@@ -728,6 +761,10 @@
+    /*
+    debug_printf("%s %d %d\n", __FUNCTION__, start_y, finish_y);
+    */
++
++   if (setup->rows && !setup->rows->stats && setup->row_constant &&
++       setup->softpipe->zsbuf_cache->row_partner)
++      start_y = row_sweep(setup, eleft, eright, sy, start_y, finish_y, minx, maxx);
+ 
+    for (y = start_y; y < finish_y; y++) {
+ 
+@@ -748,6 +785,10 @@
+ 
+       if (left < right) {
+          int _y = sy + y;
++         if (setup->rows) {
++            row_draw_general(setup, left, right, _y);
++            continue;
++         }
+          if (block(_y) != setup->span.y) {
+             flush_spans(setup);
+             setup->span.y = block(_y);
+@@ -826,6 +867,10 @@
+ 
+    setup_tri_coefficients( setup );
+    setup_tri_edges( setup );
++   if (setup->rows) {
++      row_color_prepare(setup, det);
++      row_depth_prepare(setup);
++   }
+ 
+    assert(setup->softpipe->reduced_prim == PIPE_PRIM_TRIANGLES);
+ 
+@@ -860,7 +905,8 @@
+       subtriangle(setup, &setup->etop, &setup->emaj, setup->etop.lines, viewport_index);
+    }
+ 
+-   flush_spans( setup );
++   if (!setup->rows)
++      flush_spans( setup );
+ 
+    if (setup->softpipe->active_statistics_queries) {
+       setup->softpipe->pipeline_statistics.c_primitives++;
+@@ -1478,6 +1524,7 @@
+    setup->max_layer = max_layer;
+ 
+    sp->quad.first->begin( sp->quad.first );
++   row_prepare(setup);
+ 
+    if (sp->reduced_api_prim == PIPE_PRIM_TRIANGLES &&
+        sp->rasterizer->fill_front == PIPE_POLYGON_MODE_FILL &&
+--- a/drivers/softpipe/sp_clear.c
++++ b/drivers/softpipe/sp_clear.c
+@@ -34,10 +34,12 @@
+ 
+ #include "pipe/p_defines.h"
+ #include "util/u_pack_color.h"
++#include "util/u_format.h"
+ #include "util/u_surface.h"
+ #include "sp_clear.h"
+ #include "sp_texture.h"
+ #include "postdepth.h"
++#include <stdio.h>
+ #include "sp_context.h"
+ #include "sp_query.h"
+ #include "sp_tile_cache.h"
+@@ -74,12 +76,28 @@
+             struct pipe_surface *surface = softpipe->framebuffer.cbufs[i];
+             struct newport_frame *f = surface ? softpipe_resource(surface->texture)->newport : NULL;
+             if (f) {
++               if (f->stats && f->cleared)
++                  fprintf(stderr, "Rows %ux%u spans=%u pixels=%u pass=%u uniform=%u alpha=%u fallback=%u queue=%u masked=%u compressed=%u kept=%u\n",
++                          surface->width, surface->height, f->runs, f->pixels, f->passed,
++                          f->uniform, f->alpha, f->skipped, f->queued, f->masked, f->compressed, f->kept);
++               f->compressed = f->kept = 0;
++               f->queued = f->masked = 0;
++               f->pixels = f->passed = f->uniform = f->alpha = 0;
+                f->cleared = 1;
+                f->overflow = f->skipped = f->count = 0;
+                f->recent[0] = f->recent[1] = 0;
+                f->projective = f->state = f->runs = f->other_shader = f->late_depth = 0;
+                f->clear_rgb = (float_to_ubyte(color->f[0]) << 16) |
+                               (float_to_ubyte(color->f[1]) << 8) | float_to_ubyte(color->f[2]);
++            }
++            if (f && f->rows && (surface->format == PIPE_FORMAT_RGBX8888_UNORM ||
++                                 surface->format == PIPE_FORMAT_RGBA8888_UNORM)) {
++               /* Match the native tile clear even at conversion boundaries. */
++               union util_color packed;
++               util_format_write_4f(surface->format, color->f, sizeof(color->f),
++                                    &packed, 4, 0, 0, 1, 1);
++               uint32_t v = packed.ui[0];
++               f->clear_rgb = ((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255);
+             }
+             sp_tile_cache_clear(softpipe->cbuf_cache[i], color, 0);
+          }
+--- a/drivers/softpipe/sp_quad_fs.c
++++ b/drivers/softpipe/sp_quad_fs.c
+@@ -165,8 +165,15 @@
+ 
+    machine->InterpCoefs = quads[0]->coef;
+    struct quad_shade_stage *stage = (struct quad_shade_stage *)qs;
+-   struct newport_frame *collect = newport_postdepth(softpipe, stage->passthrough_shader,
+-                                                    stage->enable_constant_spans, quads, nr);
++   struct pipe_surface *surface = softpipe->framebuffer.cbufs[0];
++   struct newport_frame *f = softpipe->framebuffer.nr_cbufs && surface ?
++      softpipe_resource(surface->texture)->newport : NULL;
++   struct newport_frame *collect = NULL;
++   if (f && f->rows)
++      f->skipped += nr;
++   else if (f)
++      collect = newport_postdepth(softpipe, stage->passthrough_shader,
++                                  stage->enable_constant_spans, quads, nr);
+    if (stage->report)
+       stage->total_quads += nr;
+ 
+--- a/drivers/softpipe/sp_texture.h
++++ b/drivers/softpipe/sp_texture.h
+@@ -67,6 +67,9 @@
+ 
+    unsigned timestamp;
+    struct newport_frame *newport;
++   /* Exclusive DRI attachment, disabled on overlapping maps. */
++   bool private_rows, mapped_rows;
++   struct softpipe_tile_cache *held_rows;
+ };
+ 
+ 
+@@ -111,6 +114,10 @@
+ }
+ 
+ 
++/* Materialize an attachment before export or another mapping. */
++void
++sp_share_rows(struct softpipe_resource *);
++
+ extern void
+ softpipe_init_screen_texture_funcs(struct pipe_screen *screen);
+ 
+--- a/drivers/softpipe/sp_flush.c
++++ b/drivers/softpipe/sp_flush.c
+@@ -37,6 +37,8 @@
+ #include "sp_context.h"
+ #include "sp_state.h"
+ #include "sp_tile_cache.h"
++#include "sp_texture.h"
++#include "postdepth.h"
+ #include "sp_tex_tile_cache.h"
+ #include "util/u_debug_image.h"
+ #include "util/u_memory.h"
+@@ -68,14 +70,34 @@
+     * The zbuffer changes are not discarded, but held in the cache
+     * in the hope that a later clear will wipe them out.
+     */
+-   for (i = 0; i < softpipe->framebuffer.nr_cbufs; i++)
+-      if (softpipe->cbuf_cache[i])
+-         sp_flush_tile_cache(softpipe->cbuf_cache[i]);
+-
+-   if (softpipe->zsbuf_cache)
+-      sp_flush_tile_cache(softpipe->zsbuf_cache);
+-
+-   softpipe->dirty_render_cache = FALSE;
++   struct softpipe_tile_cache *z = softpipe->zsbuf_cache;
++   bool retain = z && z->row_pending &&
++      softpipe_resource(z->transfer[0]->resource)->private_rows;
++   for (i = 0; i < softpipe->framebuffer.nr_cbufs; i++) {
++      struct softpipe_tile_cache *c = softpipe->cbuf_cache[i];
++      if (!c)
++         continue;
++      if (retain && c->row_partner == z) {
++         struct softpipe_resource *spr = softpipe_resource(c->transfer[0]->resource);
++         if (spr->private_rows) {
++            spr->held_rows = c;
++            continue;
++         }
++      }
++      sp_flush_tile_cache(c);
++   }
++   if (retain) {
++      /* Only the winsys owns these attachments. Retain the lossless
++       * runs until clear, unbind, an overlapping mapping or ordinary drawing. */
++      softpipe_resource(z->transfer[0]->resource)->held_rows = z;
++      struct pipe_surface *cs = softpipe->framebuffer.cbufs[0];
++      if (cs && softpipe_resource(cs->texture)->newport)
++         ++softpipe_resource(cs->texture)->newport->kept;
++   } else if (z) {
++      sp_flush_tile_cache(z);
++   }
++
++   softpipe->dirty_render_cache = retain;
+ 
+    /* Enable to dump BMPs of the color/depth buffers each frame */
+ #if 0
+--- a/drivers/softpipe/sp_texture.c
++++ b/drivers/softpipe/sp_texture.c
+@@ -43,6 +43,7 @@
+ #include "sp_flush.h"
+ #include "sp_texture.h"
+ #include "postdepth.h"
++#include "sp_tile_cache.h"
+ #include "sp_screen.h"
+ 
+ #include "state_tracker/sw_winsys.h"
+@@ -214,6 +215,7 @@
+    }
+ 
+    if (spr->newport) {
++      free(spr->newport->commands);
+       free(spr->newport->spans);
+       free(spr->newport);
+    }
+@@ -255,6 +257,14 @@
+ }
+ 
+ 
++void
++sp_share_rows(struct softpipe_resource *spr)
++{
++   if (spr->held_rows)
++      sp_resolve_rows(spr->held_rows);
++   spr->private_rows = false;
++}
++
+ static boolean
+ softpipe_resource_get_handle(struct pipe_screen *screen,
+                              struct pipe_context *ctx,
+@@ -269,6 +279,7 @@
+    if (!spr->dt)
+       return FALSE;
+ 
++   sp_share_rows(spr);
+    return winsys->displaytarget_get_handle(winsys, spr->dt, whandle);
+ }
+ 
+@@ -416,6 +427,8 @@
+       }
+    }
+ 
++   if (spr->held_rows || (spr->private_rows && spr->mapped_rows))
++      sp_share_rows(spr);
+    spt = CALLOC_STRUCT(softpipe_transfer);
+    if (!spt)
+       return NULL;
+@@ -450,6 +463,10 @@
+       return NULL;
+    }
+ 
++   if ((usage & PIPE_TRANSFER_WRITE) && spr->newport && spr->newport->rows)
++      spr->newport->cleared = 0;
++   if (spr->private_rows)
++      spr->mapped_rows = true;
+    *transfer = pt;
+    return map + spt->offset;
+ }
+@@ -466,6 +483,12 @@
+ 
+    assert(transfer->resource);
+    spr = softpipe_resource(transfer->resource);
++   /* Sequential transfers still have exclusive ownership. A simultaneous
++    * second map has already materialized the image and disabled retention. */
++   if (spr->private_rows) {
++      assert(!spr->held_rows);
++      spr->mapped_rows = false;
++   }
+ 
+    if (spr->dt) {
+       /* display target */
+--- a/state_trackers/dri/drisw.c
++++ b/state_trackers/dri/drisw.c
+@@ -38,6 +38,7 @@
+ #include "dri_screen.h"
+ #include "postdepth-dri.h"
+ #include "softpipe/sp_texture.h"
++#include "softpipe/sp_tile_cache.h"
+ #include "dri_context.h"
+ #include "dri_drawable.h"
+ #include "dri_helpers.h"
+@@ -366,10 +367,27 @@
+ 
+       struct pipe_resource *res = drawable->textures[statts[i]];
+       const char *enabled = getenv("XIRI_NEWPORT_POSTDEPTH");
++      if (statts[i] == ST_ATTACHMENT_DEPTH_STENCIL && res && enabled && !strcmp(enabled, "1") &&
++          res->bind == PIPE_BIND_DEPTH_STENCIL && res->format == PIPE_FORMAT_Z32_UNORM &&
++          !strcmp(res->screen->get_name(res->screen), "softpipe") &&
++          debug_get_bool_option("SOFTPIPE_ROW_RETAIN", false))
++         softpipe_resource(res)->private_rows = true;
+       if (statts[i] == ST_ATTACHMENT_BACK_LEFT && res && enabled && !strcmp(enabled, "1") &&
+           !strcmp(res->screen->get_name(res->screen), "softpipe") &&
+-          width <= 1280 && height <= 1024)
+-         softpipe_resource(res)->newport = calloc(1, sizeof(struct newport_frame));
++          width <= 1280 && height <= 1024 && !softpipe_resource(res)->newport) {
++         struct newport_frame *f = calloc(1, sizeof(*f));
++         if (f) {
++            f->rows = debug_get_bool_option("SOFTPIPE_ROWS", false);
++            f->compose = debug_get_bool_option("SOFTPIPE_ROW_COMPOSE", false);
++            f->intervals = debug_get_bool_option("SOFTPIPE_ROW_INTERVALS", false);
++            f->stats = debug_get_bool_option("SOFTPIPE_ROW_STATS", false);
++            f->fifo = f->rows && debug_get_bool_option("SOFTPIPE_ROW_FIFO", false);
++            softpipe_resource(res)->newport = f;
++            if (f->fifo && f->compose && loader->base.version == 1 &&
++                debug_get_bool_option("SOFTPIPE_ROW_STREAM", false))
++               softpipe_resource(res)->private_rows = true;
++         }
++      }
+    }
+ 
+    drawable->old_w = width;
+@@ -435,8 +453,32 @@
+    return softpipe_resource(res)->newport;
+ }
+ 
++/* Only negotiate complete back-buffer swaps. Sub-buffer copies, reads,
++ * external maps and a declined offer all go through the linear image. */
++static int
++newport_offer(__DRIdrawable *dPriv, newport_accept accept, void *arg)
++{
++   struct dri_context *ctx = dri_get_current(dPriv->driScreenPriv);
++   struct dri_drawable *drawable = dri_drawable(dPriv);
++   const struct newport_frame *f = newport_back_frame(dPriv);
++   if (!ctx || ctx->pp || !f || !f->fifo || dri_screen(drawable->sPriv)->swrast_no_present)
++      return 0;
++   struct pipe_resource *res = drawable->textures[ST_ATTACHMENT_BACK_LEFT];
++   struct softpipe_resource *spr = softpipe_resource(res);
++   if (!spr->private_rows)
++      return 0;
++   ctx->st->flush(ctx->st, ST_FLUSH_FRONT, NULL);
++   if (!spr->held_rows || !f->cleared || f->skipped || f->overflow)
++      return 0;
++   sp_compose_rows(spr->held_rows, false);
++   if (f->overflow || !f->queued || !accept(arg, f, res->width0, res->height0))
++      return 0;
++   drisw_invalidate_drawable(dPriv);
++   return 1;
++}
++
+ static const struct newport_span_extension span_extension = {
+-   {XIRI_NEWPORT_SPANS, 2}, newport_back_frame
++   {XIRI_NEWPORT_SPANS, 4}, newport_back_frame, newport_offer
+ };
+ 
+ static const __DRIextension *drisw_screen_extensions[] = {
+--- a/drivers/softpipe/sp_state_sampler.c
++++ b/drivers/softpipe/sp_state_sampler.c
+@@ -253,6 +253,7 @@
+              */
+             struct softpipe_screen *screen = softpipe_screen(tex->screen);
+             struct sw_winsys *winsys = screen->winsys;
++            sp_share_rows(sp_tex);
+             addr = winsys->displaytarget_map(winsys, sp_tex->dt,
+                                              PIPE_TRANSFER_READ);
+             row_stride[0] = sp_tex->stride[0];
+--- a/drivers/softpipe/sp_screen.c
++++ b/drivers/softpipe/sp_screen.c
+@@ -41,6 +41,7 @@
+ #include "tgsi/tgsi_exec.h"
+ 
+ #include "sp_texture.h"
++#include "sp_tile_cache.h"
+ #include "sp_screen.h"
+ #include "sp_context.h"
+ #include "sp_fence.h"
+@@ -526,6 +527,9 @@
+    struct sw_winsys *winsys = screen->winsys;
+    struct softpipe_resource *texture = softpipe_resource(resource);
+ 
++   /* Ordinary display and CopySubBuffer need a complete linear image. */
++   if (texture->held_rows)
++      sp_resolve_rows(texture->held_rows);
+    assert(texture->dt);
+    if (texture->dt)
+       winsys->displaytarget_display(winsys, texture->dt, context_private, sub_box);

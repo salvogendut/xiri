@@ -34,6 +34,7 @@ ln -s "$xsrc/external/mit/MesaLib.old" "$stage/MesaLib.old"
     GIT_CEILING_DIRECTORIES="$stage/xorg-server.old" git apply -p5 "$lab/../native-iso/swrast-loader.patch"
     GIT_CEILING_DIRECTORIES="$stage/xorg-server.old" git apply "$lab/swap-probe.patch"
     GIT_CEILING_DIRECTORIES="$stage/xorg-server.old" git apply "$lab/native-color-glx.patch"
+    GIT_CEILING_DIRECTORIES="$stage/xorg-server.old" git apply "$lab/row-glx.patch"
 )
 export NETBSDSRCDIR TOOLDIR MAKEOBJDIR="$tmp/glx" MAKE_OBJDIR_CHECK_WRITABLE=no
 export MACHINE=sgimips MACHINE_ARCH=mipseb MAKEWRAPPERMACHINE=sgimips
@@ -57,9 +58,9 @@ done
 "$cc" --sysroot="$sdk" -std=c99 -D_NETBSD_SOURCE -O2 -I"$inc" -L"$sdk/usr/X11R7/lib" \
     -Wl,-rpath-link,"$sdk/usr/X11R7/lib" -Wl,-rpath,/usr/X11R7/lib \
     "$lab/../newport-xaa/glx-timing.c" -lGL -lX11 -lXtst -o "$out/glx-timing"
-for client in window-cycle glx-color glx-depth32 glx-mixed; do
+for client in window-cycle glx-rows glx-color glx-depth32 glx-mixed; do
     src="$lab/../newport-xaa/$client.c"
-    if [ "$client" = window-cycle ]; then src="$lab/window-cycle.c"; fi
+    case "$client" in window-cycle|glx-rows) src="$lab/$client.c";; esac
     "$cc" --sysroot="$sdk" -std=c99 -D_NETBSD_SOURCE -O2 -Wall -Wextra -Werror \
         -I"$inc" -L"$sdk/usr/X11R7/lib" -Wl,-rpath-link,"$sdk/usr/X11R7/lib" \
         -Wl,-rpath,/usr/X11R7/lib "$src" -lGL -lX11 -lm -o "$out/$client"

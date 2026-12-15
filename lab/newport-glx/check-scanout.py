@@ -176,29 +176,125 @@ def verify_live(directory):
     print(f'{changed} changing positions in {times[-1]-times[0]:.2f}s of RGB444 scanout')
 
 
-def verify_maze_drag(directory, origin):
-    # A central patch of the original 900x700 gold board, clear of the pointer.
+def board_share(region, label, minimum):
+    area = region.width * region.height
+    colors = region.getcolors(area)
+    gold = sum(n for n, (r, g, b) in colors if r > 100 and r > 1.3*b and g > b)
+    blue = sum(n for n, (r, g, b) in colors if b > 100 and b > 1.3*r and g > r)
+    if gold < area * minimum or blue > area / 20:
+        raise ValueError(f'{label}: {gold}/{area} gold pixels, {blue}/{area} blue')
+    return gold / area
+
+
+def verify_board_frame(frame, origin, n):
+    # Keep the original central sample for comparisons. Check the top and
+    # bottom as well. A partial redraw can leave the entire center gold.
     x, y = origin
-    box = (x+228, y+208, x+608, y+408)
+    if x < 0 or y < 0 or x + 900 > frame.width or y + 700 > frame.height:
+        raise ValueError(f'frame {n}: Maze window outside scanout')
+    center = frame.crop((x+228, y+208, x+608, y+408))
+    share = board_share(center, f'frame {n}', .5)
+    # The moving board is trapezoidal. Allow for the margins at the ends,
+    # the holes, shadows, ball, and pointer during the standard drag.
+    for top in range(88, 632, 100):
+        bottom = min(top + 100, 632)
+        band = frame.crop((x+205, y+top, x+690, y+bottom))
+        board_share(band, f'frame {n}, rows {top}..{bottom-1}', .4)
+    return center, share
+
+
+def verify_maze_drag(directory, origin):
     previous = None
     changed = 0
     shares = []
-    for n in range(12):
-        region = read(directory, f'board-{n:02}').crop(box)
-        colors = region.getcolors(region.width * region.height)
-        gold = sum(count for count, (r,g,b) in colors if r > 100 and r > 1.3*b and g > b)
-        blue = sum(count for count, (r,g,b) in colors if b > 100 and b > 1.3*r and g > r)
-        area = region.width * region.height
-        if gold < area / 2 or blue > area / 20:
-            raise ValueError(f'frame {n}: {gold}/{area} gold pixels, {blue}/{area} blue')
-        shares.append(gold / area)
+    files = sorted(directory.glob('board-*.png'))
+    if len(files) not in (12, 72) or any(
+            path.name != f'board-{n:02}.png' for n, path in enumerate(files)):
+        raise ValueError('expected 12 or 72 consecutive board captures starting at 00')
+    for n in range(len(files)):
+        region, share = verify_board_frame(read(directory, f'board-{n:02}'), origin, n)
+        shares.append(share)
         if previous is not None and ImageChops.difference(region, previous).getbbox():
             changed += 1
         previous = region
     if changed < 2:
         raise ValueError('the gold board did not move')
-    print(f'12 gold board captures, {changed} changing transitions, '
+    print(f'{len(files)} gold board captures, {changed} changing transitions, '
           f'{min(shares):.0%} to {max(shares):.0%} gold in the sampled region')
+
+
+def verify_maze_restore(directory, coords):
+    """Compare one stationary board during an X11 read, overlap and move."""
+    origin, moved = coords[:2], coords[2:]
+    if origin == moved:
+        raise ValueError('the window must move')
+
+    def board(name, position):
+        frame = read(directory, 'maze-' + name)
+        if name != 'covered':
+            verify_board_frame(frame, position, name)
+        x, y = position
+        # Exclude the two-pixel border and compare at scanout precision.
+        return frame.crop((x+2, y+2, x+898, y+698)).point(lambda c: c >> 4)
+
+    before = board('readback', origin)
+    covered = board('covered', origin)
+    cover = ImageChops.difference(before, covered).getbbox()
+    if not cover or min(cover[2]-cover[0], cover[3]-cover[1]) <= 16:
+        raise ValueError('the cover did not overlap the board')
+    same(before, board('uncovered', origin), 'after exposure')
+    after = board('moved', moved)
+    # Moving by the title bar takes the red and white pointer off the
+    # drawable. Accept only pixels of the old pointer, in a single box.
+    changed = ImageChops.difference(before, after).getbbox()
+    if changed:
+        x0, y0, x1, y1 = changed
+        if x1-x0 > 16 or y1-y0 > 16 or any(
+                before.getpixel((x, y)) not in ((15, 0, 0), (15, 15, 15))
+                for y in range(y0, y1) for x in range(x0, x1)
+                if before.getpixel((x, y)) != after.getpixel((x, y))):
+            raise ValueError(f'board changed after move in {changed}')
+    print('896x696 gold board restored at RGB444 precision after overlap and move')
+
+
+def verify_observer(path):
+    """Count stable changes in a 30-second window starting at the first movement."""
+    lines = path.read_text().splitlines()
+    if not lines or lines[0] != 'us hash gold0 gold1 gold2 gold3 gold4 gold5 blue':
+        raise ValueError('expected observe-window output')
+    # One sample every two pixels, six bands with 50..22 sampled rows.
+    areas = (3600,) * 5 + (1584,)
+    times, changes = [], []
+    previous = confirmed = None
+    for line in lines[1:]:
+        stamp, digest, *values = line.split()
+        t = int(stamp)
+        if t < 0 or (times and t <= times[-1]):
+            raise ValueError('non-monotonic observer timestamps')
+        if len(values) != 7 or not re.fullmatch('[0-9a-f]{16}', digest):
+            raise ValueError('invalid observer sample')
+        *gold, blue = map(int, values)
+        if any(not .4 * area <= n <= area for n, area in zip(gold, areas)):
+            raise ValueError(f'partial or off-color board at {t} us')
+        if not 0 <= blue <= sum(areas) / 20 or blue + sum(gold) > sum(areas):
+            raise ValueError(f'invalid or blue board at {t} us')
+        # A transient image, visible for a single poll, is not a new frame.
+        if previous == digest and confirmed != digest:
+            if confirmed is not None:
+                changes.append(times[-1])
+            confirmed = digest
+        times.append(t)
+        previous = digest
+    if not changes or changes[0] < 1_000_000:
+        raise ValueError('need a stationary second followed by visible motion')
+    stop = changes[0] + 30_000_000
+    if times[-1] < stop:
+        raise ValueError('need a complete 30 seconds from first motion')
+    changes = [t for t in changes if t < stop]
+    gaps = [b-a for a, b in zip(times, times[1:])]
+    print(f'{len(changes)} confirmed changes in 30 s, {len(changes)/30:.2f} visible FPS, '
+          f'{len(times)} samples, median gap {median(gaps)/1000:.2f} ms, '
+          f'maximum gap {max(gaps)/1000:.2f} ms')
 
 
 if __name__ == '__main__':
@@ -206,6 +302,9 @@ if __name__ == '__main__':
     parser.add_argument('probe', type=Path)
     parser.add_argument('stock', type=Path, nargs='?')
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--observer', action='store_true', help='check a host observe-window log')
+    mode.add_argument('--maze-restore', nargs=4, type=int, metavar=('X', 'Y', 'NEW_X', 'NEW_Y'),
+                      help='check the same Maze board after overlap and movement')
     mode.add_argument('--gears-live', action='store_true')
     mode.add_argument('--native-window', action='store_true')
     mode.add_argument('--maze-drag', type=int, nargs=2, metavar=('WINDOW_X','WINDOW_Y'))
@@ -215,7 +314,15 @@ if __name__ == '__main__':
     mode.add_argument('--board-log', type=Path, help='Xorg log from one full-size Maze probe')
     mode.add_argument('--gears-log', type=Path, help='Xorg log from the glxgears capture')
     args = parser.parse_args()
-    if args.maze_drag and not args.stock:
+    if args.observer:
+        if args.stock:
+            parser.error('--observer takes only one log')
+        verify_observer(args.probe)
+    elif args.maze_restore:
+        if args.stock:
+            parser.error('--maze-restore takes only one capture directory')
+        verify_maze_restore(args.probe, args.maze_restore)
+    elif args.maze_drag and not args.stock:
         verify_maze_drag(args.probe, args.maze_drag)
     elif args.gears_live and not args.stock:
         verify_live(args.probe)

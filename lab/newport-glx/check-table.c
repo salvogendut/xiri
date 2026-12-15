@@ -28,5 +28,16 @@ main(void)
     assert(!build_display_table(ram, 64, 32767, 7, 5, clip, 3));
     const struct did_box overlapping[] = {{1,1,5,4}, {4,1,6,4}};
     assert(!build_display_table(ram, 64, base, 7, 5, overlapping, 2));
+    const struct did_box window = {34, 34, 930, 730};
+    /* A clock painted behind the board, clipped to x=940..999. */
+    assert(newport_mask_excludes(0x1e01, 0x03ac03e7, 0x002000d3, window));
+    assert(!newport_mask_excludes(0x1e00, 0x03ac03e7, 0x002000d3, window));
+    assert(!newport_mask_excludes(0x1e03, 0x03ac03e7, 0x002000d3, window));
+    assert(!newport_mask_excludes(1, 0xffff03e7, 0x002000d3, window));
+    assert(!newport_mask_excludes(1, 0x03ac03ab, 0x002000d3, window));
+    assert(newport_mask_excludes(1, 930u << 16 | 999, 0x002000d3, window));
+    assert(!newport_mask_excludes(1, 929u << 16 | 999, 0x002000d3, window));
+    assert(newport_mask_excludes(1, 0x002000d3, 33, window));
+    assert(!newport_mask_excludes(1, 0x002000d3, 34, window));
     return 0;
 }
