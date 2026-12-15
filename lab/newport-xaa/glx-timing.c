@@ -154,7 +154,7 @@ trace_offset(const char *path, const char *event)
 
 /* Drag the mapped Maze window, optionally sampling a band with XGetImage. */
 static int
-drag(Display *d, Window win, int width, const char *trace, int sample)
+drag(Display *d, Window win, int width, const char *trace, int sample, int fast)
 {
     int height = width == 900 ? 700 : 358;
     XResizeWindow(d, win, width, height);
@@ -185,7 +185,9 @@ drag(Display *d, Window win, int width, const char *trace, int sample)
         if (!sample) {
             XSync(d, False);
             samples++;
-            usleep(100000);
+            /* A 100 ms delay can starve an event-driven renderer at 20 FPS.
+             * Keep the original pacing available for historical comparisons. */
+            usleep(fast ? 10000 : 100000);
             continue;
         }
         XImage *image = XGetImage(d, win, attr.width/4, attr.height/2,
@@ -205,6 +207,8 @@ drag(Display *d, Window win, int width, const char *trace, int sample)
     int marked = trace_offset(trace, "drag_end");
     XTestFakeButtonEvent(d, 1, False, 0);
     XSync(d, False);
+    if (fast)
+        printf("Maze input delay: 10 ms after XSync\n");
     if (!sample)
         printf("Maze %dx%d: %d input events over %.2fs\n", width, height, samples, now()-start);
     else
@@ -221,9 +225,10 @@ main(int argc, char **argv)
         fprintf(stderr, "Cannot open the X display\n");
         return 1;
     }
-    if (argc == 3 || argc == 4 || (argc == 5 && !strcmp(argv[4], "--input-only")))
+    int fast = argc == 5 && !strcmp(argv[4], "--input-fast");
+    if (argc == 3 || argc == 4 || fast || (argc == 5 && !strcmp(argv[4], "--input-only")))
         return drag(d, strtoul(argv[1], NULL, 0), atoi(argv[2]),
-            argc >= 4 ? argv[3] : NULL, argc != 5);
+            argc >= 4 ? argv[3] : NULL, argc != 5, fast);
     int maze_face = argc == 2 && strcmp(argv[1], "--maze-face") == 0;
     if (argc != 1 && !maze_face)
         return 1;

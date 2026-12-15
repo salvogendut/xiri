@@ -47,6 +47,16 @@ python3 lab/newport-glx/check-scanout.py "$work/postdepth" "$work/stock"
 
 The comparison checks the full scanout in each phase, including the occluder, the depth-tested patch and pixels outside the GL window. It also compares ordinary presentation after the probe with the stock control. The client separately checks its GL back buffer and X11 window readback. To return to the desktop on the disposable machine, run `/etc/rc.d/xdm start`.
 
+### Check REX3 visibility masks
+
+Start a fresh `postdepth` watcher with a new capture directory named `masked`. With the post-depth driver installed on the disposable guest, run `XIRI_NEWPORT_ZPATTERN=1 ./run-probe.sh postdepth`. Keep the unmodified stock captures for comparison. On the workstation run
+
+```sh
+python3 lab/newport-glx/check-scanout.py "$work/masked" "$work/stock" --zpattern
+```
+
+Seven short test rows in hidden B exercise `ZPATTERN`. The host checks both enabled and skipped pixels of a second color ramp against the ordinary triangle underneath it. Six rows span 65 pixels and the last stops after 27 pixels. The rest of the screen and ordinary X11 readback must still match. This checks REX3's response to a supplied visibility mask. It does not generate depth values.
+
 ## Perspective and the original SGI board
 
 For the perspective-gradient control, capture `perspective-stock` with the original Mesa and `perspective` with the lab Mesa. Run `check-scanout.py --perspective "$work/perspective" "$work/perspective-stock"`. The right edge of the geometry has four times the clip-space W of the left edge. The client and the host independently calculate the expected colors.
@@ -58,6 +68,19 @@ Use the Xorg log path printed by the runner, or its captured serial output from 
 ```sh
 python3 lab/newport-glx/check-scanout.py "$work/board" --board-log "$work/board-Xorg.log"
 ```
+
+## Time a prepared Newport board
+
+Use the post-depth Mesa and the same `board` watcher as above. Run these on separate X servers, starting a fresh watcher for each run. Give each capture directory its matching Xorg log.
+
+```sh
+XIRI_NEWPORT_BOARD_TIMING=idle ./run-probe.sh board
+XIRI_NEWPORT_BOARD_TIMING=fifo ./run-probe.sh board
+```
+
+Both replay the audited first frame once to warm up, then ten more times into the hidden plane. `idle` waits for REX3 before every span. `fifo` reserves space in the graphics FIFO for the eight register writes of a span. Each replay includes the clear and waits for REX3 to drain. The log gives microseconds, excluding command generation, verification, flip and capture pauses. The watcher sees the last replay. `check-scanout.py --board-log` checks the displayed pixels and reports the median and range from the ten samples. Reverse the order on a repeat run. Without the variable the probe still draws once.
+
+Use this to measure submission cost alone. For completed frames during a real drag use the continuous test below. [Results and comparison with NetBSD's hardware OpenGL drivers](../../docs/results/2026-12-15-netbsd-3d-acceleration.md)
 
 ## Moving gears
 
@@ -91,7 +114,13 @@ install -m 555 previous.so "$driver"
 /etc/rc.d/xdm start
 ```
 
-`maze-input` drags the full-size SGI Maze for 30 seconds. `maze` also samples the window using XGetImage, which forces the driver to restore RGB888. In both tests Xorg times swaps after the Newport graphics FIFO drains. The harness reports the median interval between completed swaps and counts how many used the two physical buffers. To compare the diagnostic span backend, install the post-depth Mesa and run the same commands with `spans`.
+`maze-input` drags the full-size SGI Maze for 30 seconds, waiting 100 ms after each input synchronization. `maze-fast` uses the same motion sequence with a 10 ms wait (`glx-timing --input-fast` in place of `--input-only`). Record the delay and actual input count with each result. `maze` also samples the window using XGetImage, which forces the driver to restore RGB888. Xorg times swaps after the Newport graphics FIFO drains. The harness reports the median interval between completed swaps and counts how many used the two physical buffers. To compare the diagnostic span backend, install the post-depth Mesa and run the same commands with `spans`.
+
+To isolate the cost of the application, GLX and the Mesa pipeline before rasterization, compare `./run-continuous.sh tiles maze-fast` with `SOFTPIPE_NO_RAST=true ./run-continuous.sh tiles maze-fast` on separate servers. The second command skips clears and primitive rasterization. Its swaps have no rendered scene and must never count toward the FPS target. This is a per-command diagnostic on a disposable system.
+
+For the optional vertex test, build `lab/newport-xaa/build-softpipe.sh --direct-tiles --vertex-fetch ../NetBSD-xiri "$xsrc" "$sysroot" "$tooldir" "$work/vertex"`. Copy its `gallium_dri.so.0` to the guest test directory as `vertex.so`. With xdm stopped and the original saved as above, alternate `direct.so` and `vertex.so` using `install -m 555` between runs. Check all five `tiles pixels` digests first. Run each comparison in both orders, with and without drawing. Restore the original driver before starting xdm. [Controls, timing and interpretation](../../docs/results/2026-12-15-indy-maze-vertices.md)
+
+To see the programs created by Mesa, run `GALLIUM_DUMP_VS=true SOFTPIPE_DUMP_FS=true ./run-continuous.sh tiles maze-fast` separately. Read `server.out` beside the printed `server.log`. Count `VERT` sections and inspect their operands. The fragment program list also includes Mesa's built-in blitters. Keep diagnostic output and monitor captures out of timed comparisons.
 
 On the workstation, compare the eight window stages and check the unpaused gear animation. Start the `gears-live` watcher **before** the guest's `tiles gears` test. For a timing comparison, also run gears once without capturing.
 

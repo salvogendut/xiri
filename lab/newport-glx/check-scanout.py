@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import re
+from statistics import median
 import struct
 from PIL import Image, ImageChops
 
@@ -23,7 +24,7 @@ def same(a, b, label):
         raise ValueError(f'{label}: changed pixels in {difference}')
 
 
-def verify(directory, stock, perspective=False):
+def verify(directory, stock, perspective=False, zpattern=False):
     before = read(directory, 'before-swap')
     reference = before.crop(CARD).crop(COVER)
     colors = reference.getcolors()
@@ -39,6 +40,13 @@ def verify(directory, stock, perspective=False):
             if 32 <= x < 56 and 48 <= y < 80:
                 rgb = (255, 0, 255)  # Software depth test kept the nearer fragment.
             expected_b.putpixel((x, y), rgb)
+    if zpattern:
+        masks = (0, 0x80000000, 1, 0x43869bc2, 0xaaaaaaaa, 0xffffffff, 0x81cc783f)
+        for row, mask in enumerate(masks):
+            for dx in range(27 if row == len(masks) - 1 else 65):
+                if mask & (0x80000000 >> (dx % 32)):
+                    rgb = (16 + 3 * dx, 224 - 3 * dx, 240)
+                    expected_b.putpixel((7 + dx, 3 + row), tuple((v >> 4) * 17 for v in rgb))
     for card in (expected_a, expected_b):
         card.paste(reference, COVER)
     for phase, card in [('A-visible', expected_a), ('B-drawn-behind-A', expected_a),
@@ -55,9 +63,31 @@ def verify_board(directory, log):
     same(a, read(directory, 'B-drawn-behind-A'), 'draw to hidden B')
     same(a, read(directory, 'A-visible-again'), 'flip back to A')
     b = read(directory, 'B-visible')
-    boxes = re.findall(r'Newport board box: (\d+) (\d+) (\d+) (\d+) ([0-9a-f]{8})', log.read_text())
+    text = log.read_text()
+    boxes = re.findall(r'Newport board box: (\d+) (\d+) (\d+) (\d+) ([0-9a-f]{8})', text)
     pixels = verify_boxes(a, b, boxes, check_red=True)
     print(f'{directory}: {pixels} displayed board pixels checked in {len(boxes)} clip boxes')
+    if 'Newport board replay:' not in text:
+        return
+    verify_replay(text, pixels)
+
+
+def verify_replay(text, pixels):
+    audit = re.findall(r'Newport board audit: valid=1 differing_pixels=0 total=(\d+)', text)
+    if audit != [str(pixels)]:
+        raise ValueError('timed board must display the entire audited frame')
+    samples = re.findall(r'Newport board replay: (idle|fifo) (\d+) (\d+) (\d+) us', text)
+    if text.count('Newport board replay:') != 10 or [int(s[1]) for s in samples] != list(range(1, 11)):
+        raise ValueError('expected ten consecutive board replay samples')
+    mode, _, count, _ = samples[0]
+    submitted = re.findall(r'Newport post-depth: submitted (\d+) Mesa spans to REX3', text)
+    if submitted != [count] or any(s[0] != mode or s[2] != count for s in samples):
+        raise ValueError('inconsistent board replay mode or command count')
+    durations = [int(s[3]) / 1000 for s in samples]
+    if not int(count) or not min(durations):
+        raise ValueError('board replays must have spans and positive elapsed time')
+    print(f'{mode}, {count} spans, replay only: median {median(durations):.3f} ms '
+          f'(range {min(durations):.3f} to {max(durations):.3f} ms)')
 
 
 def verify_boxes(background, displayed, boxes, check_red=False):
@@ -181,6 +211,7 @@ if __name__ == '__main__':
     mode.add_argument('--maze-drag', type=int, nargs=2, metavar=('WINDOW_X','WINDOW_Y'))
     mode.add_argument('--window', action='store_true')
     mode.add_argument('--perspective', action='store_true')
+    mode.add_argument('--zpattern', action='store_true', help='check the masked gradient rows')
     mode.add_argument('--board-log', type=Path, help='Xorg log from one full-size Maze probe')
     mode.add_argument('--gears-log', type=Path, help='Xorg log from the glxgears capture')
     args = parser.parse_args()
@@ -195,6 +226,6 @@ if __name__ == '__main__':
     elif args.board_log and not args.stock:
         verify_board(args.probe, args.board_log)
     elif args.stock and not (args.board_log or args.gears_log or args.gears_live):
-        verify(args.probe, args.stock, args.perspective)
+        verify(args.probe, args.stock, args.perspective, args.zpattern)
     else:
         parser.error('supply a stock capture directory or a capture log')

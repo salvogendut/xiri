@@ -33,6 +33,8 @@ Continuous swaps now keep an unobscured GL window in Newport’s two RGB444 buff
 
 Full-size desktop sampling attributed 82–84% of Xorg CPU samples to Mesa. Both guests spent about 19% packing and unpacking RGBX8 color tiles and another 11–13% in Z32 depth testing. [CPU measurements on both Indys](results/2026-12-15-indy-maze-profile.md)
 
+NetBSD’s Intel, Radeon and Nouveau drivers show how to accelerate server-side GLX. Both emulated Indys passed the REX3 visibility mask test and replayed a prepared board in 20–21 ms. Generating a complete frame still takes about half a second. [Driver comparison and hardware tests](results/2026-12-15-netbsd-3d-acceleration.md) · [Vertex processing and frame timings](results/2026-12-15-indy-maze-vertices.md)
+
 The Indy performance target is **sustained throughput above 20 completed frames per second** while dragging the original 900×700 SGI Maze under 4Dwm on both IRIX desktop releases. Check the gold board color with the window exposed, covered and moved. Report the full-drag frame rate, median interval, and number of intervals under 50 ms.
 
 ## Components to investigate
@@ -41,6 +43,7 @@ The Indy performance target is **sustained throughput above 20 completed frames 
 | --- | --- |
 | NetBSD kernel `sys/arch/sgimips/gio/newport.c`, `newportreg.h`, `newportvar.h` | wsdisplay console, device access/mapping, display state and console drawing. The driver uses bus_space accessors and REX3/DCB FIFO waits. |
 | Xorg `xf86-video-newport` in NetBSD xsrc | X rendering, shadow uploads and optional XAA acceleration. Separate from the kernel console driver. The new candidate replaces the release-set module with the pinned [texture correction](../lab/newport-xaa/README.md). |
+| GLX and Mesa inside Xorg | Indirect GL dispatch, vertex processing, rasterization, depth, shading and attachment storage. The [lab swap path](../lab/newport-glx/README.md) can present completed images or audited spans through Newport. |
 | IRIS Newport emulation | Executes the emulated REX3 operations and produces framebuffer pixels. Its interpretation must match the register and plane formats expected by both operating systems. |
 | Xiri compatibility and application behavior | Adds syscall/runtime work for original IRIX clients. Compare a native X client against the same workload in an IRIX client before assigning rendering delays to compatibility. |
 | Host frontend and emulator build | Rendering mode, JIT/interpreter selection and CPU scheduling can change perceived speed. Use matching machine profiles and record the exact builds for comparisons. |

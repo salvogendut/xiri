@@ -8,6 +8,7 @@
 #include "presentation.h"
 #include <unistd.h>
 #include <string.h>
+#include <time.h>
 
 enum { CARD_WIDTH = 256,
        CARD_HEIGHT = 96 };
@@ -59,9 +60,20 @@ slope(int delta)
 }
 
 static void
-submit_span(NewportRegsPtr r, int x, int end, int y, struct rgb c, struct rgb step)
+submit_span(NewportRegsPtr r, int x, int end, int y, struct rgb c, struct rgb step,
+    unsigned *slots)
 {
-    NewportWait(r);
+    if (slots) {
+        /* Use XAA's conservative 30-slot limit. Reserve space for all
+         * eight register writes including the GO that starts this span. */
+        while (*slots < 8) {
+            unsigned used = (r->cset.stat & NPORT_STAT_GLMSK) >> 7;
+            *slots = used < 30 ? 30 - used : 0;
+        }
+        *slots -= 8;
+    } else {
+        NewportWait(r);
+    }
     r->set.colorred = c.r;
     r->set.colorgrn = c.g;
     r->set.colorblue = c.b;
@@ -94,7 +106,7 @@ draw_buffer(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n, const char *im
         const BoxRec b = boxes[i];
         for (int y = b.y1; y < b.y2; y++) {
             if (!image) {
-                submit_span(r, b.x1, b.x2, y, (struct rgb){255 << 11,0,0}, (struct rgb){0,0,0});
+                submit_span(r, b.x1, b.x2, y, (struct rgb){255 << 11,0,0}, (struct rgb){0,0,0}, NULL);
                 continue;
             }
             const char *row = image + 4 * ((y - d->y) * (size_t)pitch + b.x1 - d->x);
@@ -112,7 +124,7 @@ draw_buffer(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n, const char *im
                 }
                 submit_span(r, x, end, y,
                     (struct rgb){first.r * 2048, first.g * 2048, first.b * 2048},
-                    (struct rgb){step.r * 2048, step.g * 2048, step.b * 2048});
+                    (struct rgb){step.r * 2048, step.g * 2048, step.b * 2048}, NULL);
                 row += 4 * (end - x);
                 x = end;
             }
@@ -174,16 +186,18 @@ NewportMatchesFrame(const struct newport_frame *f, DrawablePtr d, const char *im
     return ok && !differences;
 }
 
-void
-NewportSubmitFrame(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n,
-    const struct newport_frame *f, unsigned mask)
+static void
+submit_frame(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n,
+    const struct newport_frame *f, unsigned mask, Bool queued)
 {
+    unsigned available = 0;
+    unsigned *slots = queued ? &available : NULL;
     r->set.wrmask = mask;
     struct rgb clear = {(int)((f->clear_rgb >> 16) & 255) << 11,
         (int)((f->clear_rgb >> 8) & 255) << 11, (int)(f->clear_rgb & 255) << 11};
     for (int b = 0; b < n; b++) {
         for (int y = boxes[b].y1; y < boxes[b].y2; y++)
-            submit_span(r, boxes[b].x1, boxes[b].x2, y, clear, (struct rgb){0,0,0});
+            submit_span(r, boxes[b].x1, boxes[b].x2, y, clear, (struct rgb){0,0,0}, slots);
         for (unsigned i = 0; i < f->count; i++) {
             const struct newport_span *run = &f->spans[i];
             int y = d->y + run->y;
@@ -198,10 +212,75 @@ NewportSubmitFrame(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n,
             struct rgb start = {run->rgb[0] + skip * run->dx[0],
                 run->rgb[1] + skip * run->dx[1], run->rgb[2] + skip * run->dx[2]};
             submit_span(r, left, right, y, start,
-                (struct rgb){run->dx[0], run->dx[1], run->dx[2]});
+                (struct rgb){run->dx[0], run->dx[1], run->dx[2]}, slots);
         }
     }
     NewportWait(r);
+}
+
+void
+NewportSubmitFrame(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n,
+    const struct newport_frame *f, unsigned mask)
+{
+    submit_frame(r, d, boxes, n, f, mask, FALSE);
+}
+
+/* Isolate the cost of a complete, already audited board in the hidden
+ * plane. Include the clear and final drain. These are not GL frame times. */
+static void
+submit_board(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n,
+    const struct newport_frame *frame)
+{
+    const char *trial = getenv("XIRI_NEWPORT_BOARD_TIMING");
+    Bool queued = trial && !strcmp(trial, "fifo");
+    submit_frame(r, d, boxes, n, frame, 0xfff000, queued);
+    if (!queued && (!trial || strcmp(trial, "idle"))) return;
+
+    unsigned long us[10];
+    for (unsigned i = 0; i < 10; i++) {
+        struct timespec start, end;
+        if (clock_gettime(CLOCK_MONOTONIC, &start)) return;
+        submit_frame(r, d, boxes, n, frame, 0xfff000, queued);
+        if (clock_gettime(CLOCK_MONOTONIC, &end)) return;
+        us[i] = ((int64_t)(end.tv_sec - start.tv_sec) * 1000000000 +
+            end.tv_nsec - start.tv_nsec) / 1000;
+    }
+    for (unsigned i = 0; i < 10; i++)
+        ErrorF("Newport board replay: %s %u %u %lu us\n", trial, i+1, frame->count, us[i]);
+}
+
+/* Test software visibility masks on the GL card, independently of Mesa's
+ * depth calculation. Zero bits must leave the previous gradient intact.
+ * The last row is short and the others cross two 32-bit boundaries. */
+static void
+probe_zpattern(NewportRegsPtr r, DrawablePtr d, BoxPtr boxes, int n)
+{
+    static const uint32_t patterns[] = {
+        0, 0x80000000, 1, 0x43869bc2, 0xaaaaaaaa, 0xffffffff, 0x81cc783f
+    };
+    const int rows = sizeof(patterns) / sizeof(patterns[0]);
+    const int x = d->x + 7, y = d->y + 3;
+    for (int i = 0; i < n; i++) {
+        if (x < boxes[i].x1 || x + 65 > boxes[i].x2 ||
+            y < boxes[i].y1 || y + rows > boxes[i].y2)
+            continue;
+        /* NewportSubmitFrame has drained REX3 and selected buffer B. */
+        unsigned dm0 = r->set.drawmode0, pattern = r->set.zpattern;
+        r->set.drawmode0 = dm0 | NPORT_DMODE0_ZPENAB | NPORT_DMODE0_DOSETUP;
+        for (int row = 0; row < rows; row++) {
+            NewportWait(r);
+            r->set.zpattern = patterns[row];
+            submit_span(r, x, x + (row == rows - 1 ? 27 : 65), y + row,
+                (struct rgb){16 << 11, 224 << 11, 240 << 11},
+                (struct rgb){3 << 11, -(3 << 11), 0}, NULL);
+        }
+        NewportWait(r);
+        r->set.zpattern = pattern;
+        r->set.drawmode0 = dm0;
+        NewportWait(r);
+        ErrorF("Newport ZPATTERN: %d masked spans\n", rows);
+        return;
+    }
 }
 
 _X_EXPORT void
@@ -335,7 +414,14 @@ NewportProbeSwapPitched(DrawablePtr d, RegionPtr clip, const char *image, unsign
         NewportVc2Set(r, VC2_IREG_DENTRY, TABLE_BASE);
         mark_phase("A visible");
         if (postdepth) {
-            NewportSubmitFrame(r, d, boxes, n, frame, 0xfff000);
+            if (board)
+                submit_board(r, d, boxes, n, frame);
+            else {
+                NewportSubmitFrame(r, d, boxes, n, frame, 0xfff000);
+                const char *test = getenv("XIRI_NEWPORT_ZPATTERN");
+                if (test && !strcmp(test, "1"))
+                    probe_zpattern(r, d, boxes, n);
+            }
             ErrorF("Newport post-depth: submitted %u Mesa spans to REX3\n", frame->count);
         } else {
             draw_buffer(r, d, boxes, n, image, pitch);

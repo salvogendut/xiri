@@ -3,11 +3,11 @@
 set -eu
 backend=${1:-}; client=${2:-}
 usage() {
-    echo "usage: $0 software|tiles|spans window|gears|maze|maze-input|pixels" >&2
+    echo "usage: $0 software|tiles|spans window|gears|maze|maze-input|maze-fast|pixels" >&2
     exit 2
 }
 case "$backend" in software|tiles|spans) ;; *) usage;; esac
-case "$client" in window|gears|maze|maze-input|pixels) ;; *) usage;; esac
+case "$client" in window|gears|maze|maze-input|maze-fast|pixels) ;; *) usage;; esac
 dir=$(cd "$(dirname "$0")" && pwd -P)
 export PATH=/usr/X11R7/bin:$PATH DISPLAY=:0
 export XIRI_NEWPORT_SWAP_PROBE=1 XIRI_NEWPORT_TIMING=1 SOFTPIPE_CONSTANT_SPANS=true SOFTPIPE_Z32_LEQUAL=true
@@ -18,7 +18,7 @@ umask 077
 work=$(mktemp -d /var/tmp/newport-continuous.XXXXXX)
 export XAUTHORITY="$work/auth"
 set -- -nolisten tcp
-case "$client" in maze|maze-input) export DISPLAY=127.0.0.1:0; set --;; esac
+case "$client" in maze|maze-input|maze-fast) export DISPLAY=127.0.0.1:0; set --;; esac
 touch "$XAUTHORITY"
 cookie=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 xauth add "$DISPLAY" MIT-MAGIC-COOKIE-1 "$cookie"
@@ -64,7 +64,7 @@ gears)
     sleep 30
     last=$(wc -c < "$work/server.log")
     width=300; height=300;;
-maze|maze-input)
+maze|maze-input|maze-fast)
     clientdir=$(mktemp -d /var/tmp/newport-maze.XXXXXX)
     xauth nlist "$DISPLAY" | sed 's/^..../ffff/' | xauth -f "$clientdir/auth" nmerge -
     chown -R xiritest "$clientdir"
@@ -78,6 +78,7 @@ maze|maze-input)
     [ -n "$win" ]
     set -- "$win" 900 "$work/server.log"
     if [ "$client" = maze-input ]; then set -- "$@" --input-only; fi
+    if [ "$client" = maze-fast ]; then set -- "$@" --input-fast; fi
     "$dir/glx-timing" "$@" > "$work/drag.log"
     cat "$work/drag.log"
     first=$(awk '/^drag_begin / {print $2}' "$work/drag.log")
