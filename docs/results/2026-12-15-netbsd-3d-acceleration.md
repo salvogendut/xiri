@@ -1,5 +1,8 @@
 # What NetBSD's accelerated OpenGL drivers teach us about Indy
 
+The [implementation and desktop measurements](2026-12-15-indy-maze-rows.md)
+follow up on these experiments with complete frames from the SGI application.
+
 **Start in Mesa and the Xorg Newport driver.** Keep the original IRIX application and the existing NetBSD kernel interface. Mesa must handle the geometry and depth work on the CPU, then send the visible parts of each triangle to Newport in batches. The two emulated Indys show why both stages matter.
 
 ## Which NetBSD drivers have hardware rendering?

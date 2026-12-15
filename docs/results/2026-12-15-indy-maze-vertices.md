@@ -1,5 +1,8 @@
 # How much work remains before Newport can draw?
 
+The [vertex and span implementation](2026-12-15-indy-maze-rows.md)
+uses this baseline to measure completed frames with drawing enabled.
+
 The [Newport replay test](2026-12-15-netbsd-3d-acceleration.md#how-much-time-would-a-prepared-frame-need) found that REX3 can draw a prepared Maze board in about 20 ms in IRIS. To see how much work it takes to produce that board, we used Mesa's own switch to skip rasterization. Even with this work removed, the two Indys took around 60 ms between completed swaps. Getting below 50 ms for a **rendered** frame will require improvements on both sides of triangle setup.
 
 ## Two input rates and a control with no drawing

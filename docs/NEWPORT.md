@@ -33,9 +33,11 @@ Continuous swaps now keep an unobscured GL window in Newport’s two RGB444 buff
 
 Full-size desktop sampling attributed 82–84% of Xorg CPU samples to Mesa. Both guests spent about 19% packing and unpacking RGBX8 color tiles and another 11–13% in Z32 depth testing. [CPU measurements on both Indys](results/2026-12-15-indy-maze-profile.md)
 
-NetBSD’s Intel, Radeon and Nouveau drivers show how to accelerate server-side GLX. Both emulated Indys passed the REX3 visibility mask test and replayed a prepared board in 20–21 ms. Generating a complete frame still takes about half a second. [Driver comparison and hardware tests](results/2026-12-15-netbsd-3d-acceleration.md) · [Vertex processing and frame timings](results/2026-12-15-indy-maze-vertices.md)
+NetBSD’s Intel, Radeon and Nouveau drivers show how to accelerate server-side GLX. Both emulated Indys passed the REX3 visibility mask test and replayed a prepared board in 20–21 ms. At that stage generating a complete frame took about half a second. [Driver comparison and hardware tests](results/2026-12-15-netbsd-3d-acceleration.md) · [Vertex processing and frame timings](results/2026-12-15-indy-maze-vertices.md)
 
-The Indy performance target is **sustained throughput above 20 completed frames per second** while dragging the original 900×700 SGI Maze under 4Dwm on both IRIX desktop releases. Check the gold board color with the window exposed, covered and moved. Report the full-drag frame rate, median interval, and number of intervals under 50 ms.
+The [Mesa and Newport experiment](results/2026-12-15-indy-maze-rows.md) now transforms and lights eligible vertex batches directly, tests depth across visible intervals and sends the resulting spans to REX3. The guest uses the existing kernel. The special Mesa and Xorg modules are confined to the lab images. Use the [IRIS scanout fix](https://github.com/salvogendut/iris/pull/13) to prevent partial frames during page flips.
+
+Both emulated Indys passed the **20 completed swaps per second** target during 30-second drags of the original 900×700 SGI Maze under 4Dwm. The R4400 delivered 20.57–22.01 FPS and the R5000 reached 22.06–22.46 FPS. The board stayed gold after X11 readback, overlap and movement. A separate observer saw 20.90–22.03 visible changes per second on the R4400. On the R5000 one session repeated images at 11.30–11.70 visible FPS and a fresh boot reached 20.83. Check both rates when testing other launches. [Full results and local test images](results/2026-12-15-indy-maze-rows.md)
 
 ## Components to investigate
 
