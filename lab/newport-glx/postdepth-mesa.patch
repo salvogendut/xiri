@@ -1,0 +1,139 @@
+--- a/drivers/softpipe/sp_clear.c
++++ b/drivers/softpipe/sp_clear.c
+@@ -36,6 +36,8 @@
+ #include "util/u_pack_color.h"
+ #include "util/u_surface.h"
+ #include "sp_clear.h"
++#include "sp_texture.h"
++#include "postdepth.h"
+ #include "sp_context.h"
+ #include "sp_query.h"
+ #include "sp_tile_cache.h"
+@@ -68,8 +70,19 @@
+ 
+    if (buffers & PIPE_CLEAR_COLOR) {
+       for (i = 0; i < softpipe->framebuffer.nr_cbufs; i++) {
+-         if (buffers & (PIPE_CLEAR_COLOR0 << i))
++         if (buffers & (PIPE_CLEAR_COLOR0 << i)) {
++            struct pipe_surface *surface = softpipe->framebuffer.cbufs[i];
++            struct newport_frame *f = surface ? softpipe_resource(surface->texture)->newport : NULL;
++            if (f) {
++               f->cleared = 1;
++               f->overflow = f->skipped = f->count = 0;
++               f->recent[0] = f->recent[1] = 0;
++               f->projective = f->state = f->runs = f->other_shader = f->late_depth = 0;
++               f->clear_rgb = (float_to_ubyte(color->f[0]) << 16) |
++                              (float_to_ubyte(color->f[1]) << 8) | float_to_ubyte(color->f[2]);
++            }
+             sp_tile_cache_clear(softpipe->cbuf_cache[i], color, 0);
++         }
+       }
+    }
+ 
+--- a/drivers/softpipe/sp_quad_fs.c
++++ b/drivers/softpipe/sp_quad_fs.c
+@@ -50,6 +50,8 @@
+ #include "sp_quad_pipe.h"
+ 
+ 
++#include "postdepth-mesa.h"
++
+ struct quad_shade_stage
+ {
+    struct quad_stage stage;  /**< base class */
+@@ -163,6 +165,8 @@
+ 
+    machine->InterpCoefs = quads[0]->coef;
+    struct quad_shade_stage *stage = (struct quad_shade_stage *)qs;
++   struct newport_frame *collect = newport_postdepth(softpipe, stage->passthrough_shader,
++                                                    stage->enable_constant_spans, quads, nr);
+    if (stage->report)
+       stage->total_quads += nr;
+ 
+@@ -226,6 +230,8 @@
+       quads[nr_quads++] = quads[i];
+    }
+    
++   if (collect)
++      newport_shaded(collect, quads, nr_quads);
+    if (nr_quads)
+       qs->next->run(qs->next, quads, nr_quads);
+ }
+--- a/drivers/softpipe/sp_texture.c
++++ b/drivers/softpipe/sp_texture.c
+@@ -42,6 +42,7 @@
+ #include "sp_context.h"
+ #include "sp_flush.h"
+ #include "sp_texture.h"
++#include "postdepth.h"
+ #include "sp_screen.h"
+ 
+ #include "state_tracker/sw_winsys.h"
+@@ -212,6 +213,10 @@
+       align_free(spr->data);
+    }
+ 
++   if (spr->newport) {
++      free(spr->newport->spans);
++      free(spr->newport);
++   }
+    FREE(spr);
+ }
+ 
+--- a/drivers/softpipe/sp_texture.h
++++ b/drivers/softpipe/sp_texture.h
+@@ -66,6 +66,7 @@
+    boolean userBuffer;
+ 
+    unsigned timestamp;
++   struct newport_frame *newport;
+ };
+ 
+ 
+--- a/state_trackers/dri/drisw.c
++++ b/state_trackers/dri/drisw.c
+@@ -36,6 +36,8 @@
+ #include "state_tracker/st_context.h"
+ 
+ #include "dri_screen.h"
++#include "postdepth-dri.h"
++#include "softpipe/sp_texture.h"
+ #include "dri_context.h"
+ #include "dri_drawable.h"
+ #include "dri_helpers.h"
+@@ -361,6 +363,13 @@
+       } else
+          drawable->textures[statts[i]] =
+             screen->base.screen->resource_create(screen->base.screen, &templ);
++
++      struct pipe_resource *res = drawable->textures[statts[i]];
++      const char *enabled = getenv("XIRI_NEWPORT_POSTDEPTH");
++      if (statts[i] == ST_ATTACHMENT_BACK_LEFT && res && enabled && !strcmp(enabled, "1") &&
++          !strcmp(res->screen->get_name(res->screen), "softpipe") &&
++          width <= 1280 && height <= 1024)
++         softpipe_resource(res)->newport = calloc(1, sizeof(struct newport_frame));
+    }
+ 
+    drawable->old_w = width;
+@@ -417,7 +426,21 @@
+  * Backend function for init_screen.
+  */
+ 
++static const struct newport_frame *
++newport_back_frame(__DRIdrawable *dPriv)
++{
++   struct pipe_resource *res = dri_drawable(dPriv)->textures[ST_ATTACHMENT_BACK_LEFT];
++   if (!res || strcmp(res->screen->get_name(res->screen), "softpipe"))
++      return NULL;
++   return softpipe_resource(res)->newport;
++}
++
++static const struct newport_span_extension span_extension = {
++   {XIRI_NEWPORT_SPANS, 2}, newport_back_frame
++};
++
+ static const __DRIextension *drisw_screen_extensions[] = {
++   &span_extension.base,
+    &driTexBufferExtension.base,
+    &dri2RendererQueryExtension.base,
+    &dri2ConfigQueryExtension.base,

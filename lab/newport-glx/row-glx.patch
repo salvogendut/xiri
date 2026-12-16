@@ -1,0 +1,119 @@
+--- a/glx/glxdriswrast.c
++++ b/glx/glxdriswrast.c
+@@ -109,12 +109,62 @@
+     free(private);
+ }
+ 
++static void
++report_swap(DrawablePtr pDraw, CARD32 started, Bool presented,
++            const struct newport_frame *stream)
++{
++    typedef void (*Complete)(DrawablePtr);
++    Complete finish = (Complete)dlsym(RTLD_DEFAULT, "NewportCompleteSwap");
++    if (finish) finish(pDraw);
++    CARD32 done = GetTimeInMillis();
++    /* Take both timestamps before logging. A single write per swap
++     * preserves the three records without stalling the renderer between them. */
++    char fifo[96] = "";
++    if (stream)
++        snprintf(fifo, sizeof(fifo), "Newport FIFO: stream %u commands, %u masked\n",
++                 stream->queued, stream->masked);
++    ErrorF("%sNewport presentation ms: %u %u %lu\n"
++           "Newport swap complete: %lu %u %u %u\n", fifo,
++           pDraw->width, pDraw->height, (unsigned long)(CARD32)(done - started),
++           (unsigned long)done, pDraw->width, pDraw->height, presented);
++}
++
++/* The optional v4 offer is valid only for this exact window. A declined
++ * offer goes through the normal complete swrast swap and its clip checks. */
++static int
++accept_rows(void *arg, const struct newport_frame *frame, unsigned w, unsigned h)
++{
++    __GLXDRIdrawable *drawable = arg;
++    DrawablePtr d = drawable->base.pDraw;
++    GCPtr gc = drawable->swapgc;
++    typedef Bool (*Offer)(DrawablePtr, RegionPtr, const struct newport_frame *);
++    Offer offer = (Offer)dlsym(RTLD_DEFAULT, "NewportOfferFIFO");
++    if (!offer || w != d->width || h != d->height)
++        return FALSE;
++    ValidateGC(d, gc);
++    Bool timing = getenv("XIRI_NEWPORT_TIMING") != NULL;
++    CARD32 started = timing ? GetTimeInMillis() : 0;
++    if (!offer(d, gc->pCompositeClip, frame))
++        return FALSE;
++    if (timing)
++        report_swap(d, started, TRUE, frame);
++    return TRUE;
++}
++
+ static GLboolean
+ __glXDRIdrawableSwapBuffers(ClientPtr client, __GLXdrawable *drawable)
+ {
+     __GLXDRIdrawable *private = (__GLXDRIdrawable *) drawable;
+     const __DRIcoreExtension *core = private->screen->core;
+ 
++    const struct newport_span_extension *ext = private->screen->newport;
++    const char *live = getenv("XIRI_NEWPORT_CONTINUOUS");
++    if (ext && ext->base.version == 4 && drawable->type == GLX_DRAWABLE_WINDOW &&
++        live && !strcmp(live, "fifo") && !getenv("XIRI_NEWPORT_ROW_AUDIT") &&
++        drawable->config->redMask == 0xff && drawable->config->greenMask == 0xff00 &&
++        drawable->config->blueMask == 0xff0000 &&
++        ext->offer(private->driDrawable, accept_rows, private))
++        return TRUE;
+     (*core->swapBuffers)(private->driDrawable);
+ 
+     return TRUE;
+@@ -394,6 +444,7 @@
+         const struct newport_frame *frame = drawable->screen->newport ?
+             drawable->screen->newport->frame(drawable->driDrawable) : NULL;
+         const char *enabled = getenv("XIRI_NEWPORT_POSTDEPTH");
++        Bool rows = frame && drawable->screen->newport->base.version >= 3 && frame->rows;
+         Bool postdepth = enabled && strcmp(enabled, "1") == 0;
+         if (postdepth && drawable->span_reports < 3 && frame) {
+             ErrorF("Newport post-depth: %dx%d clear=%d spans=%u skipped=%u overflow=%d runs=%u state=%u projective=%u other_shader=%u late_depth=%u pitch=%d\n",
+@@ -402,11 +453,15 @@
+             drawable->span_reports++;
+         }
+         const char *live = getenv("XIRI_NEWPORT_CONTINUOUS");
+-        if (live && (!strcmp(live, "spans") || !strcmp(live, "tiles"))) {
++        Bool fifo = live && !strcmp(live, "fifo");
++        if (rows && !fifo)
++            frame = NULL;
++        if (live && (fifo || !strcmp(live, "spans") || !strcmp(live, "tiles"))) {
+             typedef Bool (*Present)(DrawablePtr, RegionPtr, const char *, unsigned,
+                                     unsigned, unsigned, unsigned,
+                                     const struct newport_frame *, Bool);
+-            Present present = (Present)dlsym(RTLD_DEFAULT, "NewportPresent");
++            Present present = (Present)dlsym(RTLD_DEFAULT, fifo && rows ?
++                                             "NewportPresentFIFO" : "NewportPresent");
+             if (present)
+                 presented = present(pDraw, gc->pCompositeClip, data, w,
+                     drawable->base.config->redMask, drawable->base.config->greenMask,
+@@ -417,16 +472,8 @@
+     }
+     if (!presented)
+         gc->ops->PutImage(pDraw, gc, pDraw->depth, x, y, w, h, 0, ZPixmap, data);
+-    if (timing && op == __DRI_SWRAST_IMAGE_OP_SWAP) {
+-        typedef void (*Complete)(DrawablePtr);
+-        Complete finish = (Complete)dlsym(RTLD_DEFAULT, "NewportCompleteSwap");
+-        if (finish) finish(pDraw);
+-        CARD32 done = GetTimeInMillis();
+-        ErrorF("Newport presentation ms: %u %u %lu\n", pDraw->width, pDraw->height,
+-               (unsigned long)(CARD32)(done - started));
+-        ErrorF("Newport swap complete: %lu %u %u %u\n",
+-               (unsigned long)done, pDraw->width, pDraw->height, presented);
+-    }
++    if (timing && op == __DRI_SWRAST_IMAGE_OP_SWAP)
++        report_swap(pDraw, started, presented, NULL);
+ }
+ 
+ static void
+@@ -499,7 +546,7 @@
+ 	    /* GLX_EXT_texture_from_pixmap is always enabled. */
+ 	}
+ #endif
+-        if (extensions[i]->version == 2 &&
++        if ((extensions[i]->version >= 2 && extensions[i]->version <= 4) &&
+             !strcmp(extensions[i]->name, XIRI_NEWPORT_SPANS))
+             screen->newport = (const struct newport_span_extension *)extensions[i];
+ 	/* Ignore unknown extensions */

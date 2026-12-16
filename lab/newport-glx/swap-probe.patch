@@ -1,0 +1,109 @@
+--- a/glx/glxdriswrast.c
++++ b/glx/glxdriswrast.c
+@@ -36,6 +36,7 @@
+ #include <dlfcn.h>
+ 
+ #include <GL/gl.h>
++#include "postdepth-dri.h"
+ #include <GL/internal/dri_interface.h>
+ #include <GL/glxtokens.h>
+ 
+@@ -70,6 +71,7 @@
+     __DRIscreen		*driScreen;
+     void		*driver;
+ 
++    const struct newport_span_extension *newport;
+     const __DRIcoreExtension *core;
+     const __DRIswrastExtension *swrast;
+     const __DRIcopySubBufferExtension *copySubBuffer;
+@@ -87,6 +89,7 @@
+     __GLXDRIscreen	*screen;
+ 
+     GCPtr gc;		/* scratch GC for span drawing */
++    unsigned span_reports;
+     GCPtr swapgc;	/* GC for swapping the color buffers */
+ };
+ 
+@@ -378,8 +381,48 @@
+ 
+     ValidateGC(pDraw, gc);
+ 
+-    gc->ops->PutImage(pDraw, gc, pDraw->depth,
+-		      x, y, w, h, 0, ZPixmap, data);
++    Bool presented = FALSE;
++    const char *timing = getenv("XIRI_NEWPORT_TIMING");
++    if (op == __DRI_SWRAST_IMAGE_OP_SWAP && x == 0 && y == 0 &&
++        w >= pDraw->width && h == pDraw->height &&
++        drawable->base.type == GLX_DRAWABLE_WINDOW) {
++        typedef void (*ProbeSwap)(DrawablePtr, RegionPtr, const char *, unsigned,
++                                  unsigned, unsigned, unsigned,
++                                  const struct newport_frame *, Bool);
++        ProbeSwap probe = (ProbeSwap)dlsym(RTLD_DEFAULT, "NewportProbeSwapPitched");
++        const struct newport_frame *frame = drawable->screen->newport ?
++            drawable->screen->newport->frame(drawable->driDrawable) : NULL;
++        const char *enabled = getenv("XIRI_NEWPORT_POSTDEPTH");
++        Bool postdepth = enabled && strcmp(enabled, "1") == 0;
++        if (postdepth && drawable->span_reports < 3 && frame) {
++            ErrorF("Newport post-depth: %dx%d clear=%d spans=%u skipped=%u overflow=%d runs=%u state=%u projective=%u other_shader=%u late_depth=%u pitch=%d\n",
++                   pDraw->width, h, frame->cleared, frame->count, frame->skipped, frame->overflow,
++                   frame->runs, frame->state, frame->projective, frame->other_shader, frame->late_depth, w);
++            drawable->span_reports++;
++        }
++        const char *live = getenv("XIRI_NEWPORT_CONTINUOUS");
++        if (live && (!strcmp(live, "spans") || !strcmp(live, "tiles"))) {
++            typedef Bool (*Present)(DrawablePtr, RegionPtr, const char *, unsigned,
++                                    unsigned, unsigned, unsigned,
++                                    const struct newport_frame *, Bool);
++            Present present = (Present)dlsym(RTLD_DEFAULT, "NewportPresent");
++            if (present)
++                presented = present(pDraw, gc->pCompositeClip, data, w,
++                    drawable->base.config->redMask, drawable->base.config->greenMask,
++                    drawable->base.config->blueMask, frame, !strcmp(live, "spans"));
++        } else if (probe && !timing)
++            probe(pDraw, gc->pCompositeClip, data, w, drawable->base.config->redMask,
++                  drawable->base.config->greenMask, drawable->base.config->blueMask, frame, postdepth);
++    }
++    if (!presented)
++        gc->ops->PutImage(pDraw, gc, pDraw->depth, x, y, w, h, 0, ZPixmap, data);
++    if (timing && op == __DRI_SWRAST_IMAGE_OP_SWAP) {
++        typedef void (*Complete)(DrawablePtr);
++        Complete finish = (Complete)dlsym(RTLD_DEFAULT, "NewportCompleteSwap");
++        if (finish) finish(pDraw);
++        ErrorF("Newport swap complete: %lu %u %u %u\n",
++               (unsigned long)GetTimeInMillis(), pDraw->width, pDraw->height, presented);
++    }
+ }
+ 
+ static void
+@@ -431,6 +474,9 @@
+ 	    /* GLX_EXT_texture_from_pixmap is always enabled. */
+ 	}
+ #endif
++        if (extensions[i]->version == 2 &&
++            !strcmp(extensions[i]->name, XIRI_NEWPORT_SPANS))
++            screen->newport = (const struct newport_span_extension *)extensions[i];
+ 	/* Ignore unknown extensions */
+     }
+ }
+@@ -531,7 +577,7 @@
+     return NULL;
+ }
+ 
+-_X_EXPORT __GLXprovider __glXDRISWRastProvider = {
++_X_EXPORT __GLXprovider __glXNewportProbeProvider = {
+     __glXDRIscreenProbe,
+     "DRISWRAST",
+     NULL
+--- a/hw/xfree86/dixmods/glxmodule.c
++++ b/hw/xfree86/dixmods/glxmodule.c
+@@ -85,7 +85,9 @@
+ 
+     setupDone = TRUE;
+ 
+-    provider = LoaderSymbol("__glXDRISWRastProvider");
++    const char *probe = getenv("XIRI_NEWPORT_SWAP_PROBE");
++    provider = LoaderSymbol(probe && strcmp(probe, "1") == 0 ?
++	"__glXNewportProbeProvider" : "__glXDRISWRastProvider");
+     if (provider == NULL)
+ 	return NULL;
+     GlxPushProvider(provider);

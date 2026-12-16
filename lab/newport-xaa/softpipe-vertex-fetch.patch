@@ -1,0 +1,55 @@
+--- a/auxiliary/tgsi/tgsi_exec.c
++++ b/auxiliary/tgsi/tgsi_exec.c
+@@ -1767,10 +1767,49 @@
+    union tgsi_exec_channel index2D;
+    uint swizzle;
+ 
++   swizzle = tgsi_util_get_full_src_register_swizzle(reg, chan_index);
++
++   /* The four vertices share a register number for direct addressing.
++    * Keep indirect, multidimensional and non-vertex reads on the general
++    * path. Source modifiers are applied by the caller as usual. */
++   if (mach->ShaderType == PIPE_SHADER_VERTEX &&
++       !reg->Register.Indirect && !reg->Register.Dimension &&
++       reg->Register.Index >= 0) {
++      const unsigned slot = reg->Register.Index;
++      switch (reg->Register.File) {
++      case TGSI_FILE_TEMPORARY:
++         if (slot < TGSI_EXEC_NUM_TEMPS) {
++            *chan = mach->Temps[slot].xyzw[swizzle];
++            return;
++         }
++         break;
++      case TGSI_FILE_INPUT:
++         if (slot < PIPE_MAX_SHADER_INPUTS) {
++            *chan = mach->Inputs[slot].xyzw[swizzle];
++            return;
++         }
++         break;
++      case TGSI_FILE_CONSTANT: {
++         const unsigned word = slot * 4 + swizzle;
++         const unsigned *buf = mach->Consts[0];
++         if (buf && word < mach->ConstsSize[0]) {
++            for (unsigned i = 0; i < TGSI_QUAD_SIZE; i++)
++               chan->u[i] = buf[word];
++            return;
++         }
++         break;
++      }
++      case TGSI_FILE_IMMEDIATE:
++         if (slot < mach->ImmLimit) {
++            for (unsigned i = 0; i < TGSI_QUAD_SIZE; i++)
++               chan->f[i] = mach->Imms[slot][swizzle];
++            return;
++         }
++         break;
++      }
++   }
++
+    get_index_registers(mach, reg, &index, &index2D);
+-
+-
+-   swizzle = tgsi_util_get_full_src_register_swizzle( reg, chan_index );
+    fetch_src_file_channel(mach,
+                           reg->Register.File,
+                           swizzle,

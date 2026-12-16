@@ -72,6 +72,20 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
+On December 15 and again on December 16 the Newport work checked IRIS `upstream/main` at
+`3ec0f7dd`. The fork's `origin/xiri` at `46b21ae0` already contained that
+revision. The ancestry check found zero upstream-only commits. The
+[Indy row renderer](results/2026-12-15-indy-maze-rows.md) runs inside the
+guest. With the earlier accelerated binary at `9481766e` the guest drew the
+correct board but IRIS sometimes displayed an incomplete buffer.
+[IRIS PR 13](https://github.com/salvogendut/iris/pull/13) at `a114c46e`
+keeps CPU raster capture consistent with XMAP page flips. The parent
+failed the interleaved plane-copy test. Both capture regressions passed
+with the fix, including a build with the `wgpu` feature. The
+`jitv2,rex-jit` library run passed 5,999 tests with 63 ignored. Adding
+`rex-dirty-upload` passed 211 Newport tests with five ignored. The manual
+images use the release binaries with `jitv2,rex-jit`.
+
 On December 13 the fork integration topic merged upstream `23f715cd`. It includes the Newport RWPACKED RGB24 correction (`84762b86`) and the fortnightly release schedule. At merge candidate `3bd5f12a`, the accelerated library suite passed 5,996 tests with 63 ignored. The separate Vulkan pixel-format and Y-flip comparison passed on a Radeon 780M. [IRIS integration PR 10](https://github.com/salvogendut/iris/pull/10)
 
 Later that day upstream merged the iPad frontend at `06f7a656`. The updated integration at `113b4ed8` passed the accelerated Linux library suite (5,996 passed, 63 ignored). Apple builds and on-device testing are pending. PR 11 merged this update into the preceding integration topic. [IRIS PR 11 into PR 10](https://github.com/salvogendut/iris/pull/11)

@@ -1,0 +1,59 @@
+--- a/glx/glxdriswrast.c
++++ b/glx/glxdriswrast.c
+@@ -383,6 +383,7 @@
+ 
+     Bool presented = FALSE;
+     const char *timing = getenv("XIRI_NEWPORT_TIMING");
++    CARD32 started = timing ? GetTimeInMillis() : 0;
+     if (op == __DRI_SWRAST_IMAGE_OP_SWAP && x == 0 && y == 0 &&
+         w >= pDraw->width && h == pDraw->height &&
+         drawable->base.type == GLX_DRAWABLE_WINDOW) {
+@@ -420,8 +421,11 @@
+         typedef void (*Complete)(DrawablePtr);
+         Complete finish = (Complete)dlsym(RTLD_DEFAULT, "NewportCompleteSwap");
+         if (finish) finish(pDraw);
++        CARD32 done = GetTimeInMillis();
++        ErrorF("Newport presentation ms: %u %u %lu\n", pDraw->width, pDraw->height,
++               (unsigned long)(CARD32)(done - started));
+         ErrorF("Newport swap complete: %lu %u %u %u\n",
+-               (unsigned long)GetTimeInMillis(), pDraw->width, pDraw->height, presented);
++               (unsigned long)done, pDraw->width, pDraw->height, presented);
+     }
+ }
+ 
+@@ -449,6 +453,26 @@
+     &swrastLoaderExtension.base,
+     NULL
+ };
++
++static const __DRIextension newportRedLow = { "XIRI_NewportRedLow", 1 };
++static const __DRIextension *newport_loader_extensions[] = {
++    &systemTimeExtension.base, &swrastLoaderExtension.base, &newportRedLow, NULL
++};
++
++static const __DRIextension **
++screenLoaderExtensions(ScreenPtr screen)
++{
++    /* The root visual describes the actual scanout format. A GL visual
++     * with the opposite masks cannot be copied to this screen verbatim. */
++    for (int i = 0; i < screen->numVisuals; i++) {
++        VisualPtr v = &screen->visuals[i];
++        if (v->vid == screen->rootVisual && v->nplanes == 24 &&
++            v->redMask == 0xff && v->greenMask == 0xff00 && v->blueMask == 0xff0000 &&
++            dlsym(RTLD_DEFAULT, "NewportPresent"))
++            return newport_loader_extensions;
++    }
++    return loader_extensions;
++}
+ 
+ static void
+ initializeExtensions(__GLXDRIscreen *screen)
+@@ -539,7 +563,7 @@
+ 
+     screen->driScreen =
+ 	(*screen->swrast->createNewScreen)(pScreen->myNum,
+-					   loader_extensions,
++					   screenLoaderExtensions(pScreen),
+ 					   &driConfigs,
+ 					   screen);
+ 

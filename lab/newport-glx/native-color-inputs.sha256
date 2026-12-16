@@ -1,0 +1,4 @@
+4865a94a13d2cf85775b8aa359e0d3e7231b1e3c7013b1b3aca0de57aba1f348  gallium/state_trackers/dri/dri_screen.c
+a7e3a5ef230227265ce69df7f6911546b29b68e40f2b13307714dc44f5bbcc7b  mesa/drivers/dri/common/dri_util.h
+0b26ac3f77888171372fe9f5d176f90746965a797f4ef75a080e3d1f668bc965  mesa/drivers/dri/common/dri_util.c
+2684f647c4cc46467ee560e3307c3da40e069dff253cd8998d998514487117ca  mesa/drivers/dri/common/utils.c

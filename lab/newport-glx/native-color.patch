@@ -1,0 +1,86 @@
+--- a/gallium/state_trackers/dri/dri_screen.c
++++ b/gallium/state_trackers/dri/dri_screen.c
+@@ -111,7 +111,7 @@
+ static const __DRIconfig **
+ dri_fill_in_modes(struct dri_screen *screen)
+ {
+-   static const mesa_format mesa_formats[] = {
++   mesa_format mesa_formats[] = {
+       MESA_FORMAT_B10G10R10A2_UNORM,
+       MESA_FORMAT_B10G10R10X2_UNORM,
+       MESA_FORMAT_R10G10B10A2_UNORM,
+@@ -143,7 +143,7 @@
+       /* Required by Android, for HAL_PIXEL_FORMAT_RGBX_8888. */
+       MESA_FORMAT_R8G8B8X8_UNORM,
+    };
+-   static const enum pipe_format pipe_formats[] = {
++   enum pipe_format pipe_formats[] = {
+       PIPE_FORMAT_B10G10R10A2_UNORM,
+       PIPE_FORMAT_B10G10R10X2_UNORM,
+       PIPE_FORMAT_R10G10B10A2_UNORM,
+@@ -238,6 +238,34 @@
+    else
+       num_formats = ARRAY_SIZE(mesa_formats) - 2; /* all - RGBA_ORDERING formats */
+ 
++   /* Xorg can advertise the 24-plane Newport scanout's native X pixel
++    * layout. Use it for both the X visual and the mapped swrast surface. */
++   if (screen->sPriv->newport_red_low) {
++      num_formats = ARRAY_SIZE(mesa_formats) - 2;
++      for (unsigned i = 0; i < num_formats; i++) {
++         switch (mesa_formats[i]) {
++         case MESA_FORMAT_B8G8R8A8_UNORM:
++            mesa_formats[i] = MESA_FORMAT_R8G8B8A8_UNORM;
++            pipe_formats[i] = PIPE_FORMAT_RGBA8888_UNORM;
++            break;
++         case MESA_FORMAT_B8G8R8X8_UNORM:
++            mesa_formats[i] = MESA_FORMAT_R8G8B8X8_UNORM;
++            pipe_formats[i] = PIPE_FORMAT_RGBX8888_UNORM;
++            break;
++         case MESA_FORMAT_B8G8R8A8_SRGB:
++            mesa_formats[i] = MESA_FORMAT_R8G8B8A8_SRGB;
++            pipe_formats[i] = PIPE_FORMAT_RGBA8888_SRGB;
++            break;
++         case MESA_FORMAT_B8G8R8X8_SRGB:
++            mesa_formats[i] = MESA_FORMAT_R8G8B8X8_SRGB;
++            pipe_formats[i] = PIPE_FORMAT_RGBX8888_SRGB;
++            break;
++         default:
++            break;
++         }
++      }
++   }
++
+    /* Add configs. */
+    for (format = 0; format < num_formats; format++) {
+       __DRIconfig **new_configs = NULL;
+--- a/mesa/drivers/dri/common/dri_util.h
++++ b/mesa/drivers/dri/common/dri_util.h
+@@ -224,6 +224,7 @@
+     driOptionCache optionCache;
+ 
+     unsigned int api_mask;
++    bool newport_red_low;
+ };
+ 
+ /**
+--- a/mesa/drivers/dri/common/dri_util.c
++++ b/mesa/drivers/dri/common/dri_util.c
+@@ -69,6 +69,8 @@
+     int i;
+ 
+     for (i = 0; extensions[i]; i++) {
++	if (!strcmp(extensions[i]->name, "XIRI_NewportRedLow") && extensions[i]->version == 1)
++            psp->newport_red_low = true;
+ 	if (strcmp(extensions[i]->name, __DRI_DRI2_LOADER) == 0)
+ 	    psp->dri2.loader = (__DRIdri2LoaderExtension *) extensions[i];
+ 	if (strcmp(extensions[i]->name, __DRI_IMAGE_LOOKUP) == 0)
+--- a/mesa/drivers/dri/common/utils.c
++++ b/mesa/drivers/dri/common/utils.c
+@@ -231,6 +231,7 @@
+       masks = masks_table[5];
+       break;
+    case MESA_FORMAT_R8G8B8X8_UNORM:
++   case MESA_FORMAT_R8G8B8X8_SRGB:
+       masks = masks_table[6];
+       break;
+    case MESA_FORMAT_B10G10R10X2_UNORM:

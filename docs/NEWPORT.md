@@ -17,12 +17,35 @@ xmahjongg follow-up. This is user-observed responsiveness, not a controlled
 benchmark. Preserve its manual overlay/NVRAM and the earlier software image;
 run diagnostics on disposable copies of the frozen prepared disk.
 
+SGI Inventor Maze spends most of its draw time in guest Mesa. The Indy experiments cover the original GLX workload, Newport spans, shading and depth testing on both donor releases. [Original measurements](results/2026-12-13-indy-maze-rendering.md) · [Constant-color shading](results/2026-12-13-indy-softpipe.md) · [32-bit depth testing](results/2026-12-13-indy-maze-depth.md) · [Smooth color shading and latest timings](results/2026-12-13-indy-maze-color.md)
+
+At its default size, Maze selects a hardware double-buffered RGB444 visual on original IRIX and a software-rendered RGB888 visual on XiriBSD. [Full-size comparison and Newport driver work](results/2026-12-13-indy-maze-irix-visual.md)
+
+A guest Xorg prototype now flips a clipped GLX window between Newport’s two RGB444 buffers on both desktop releases. The scanout check covers hidden draws, a software depth test and overlap with a second client. [Buffer-swap results and screenshot](results/2026-12-13-newport-glx-swap.md)
+
+Mesa can pass depth-tested triangle spans directly to Xorg for Newport shading. The first full-size Maze probe measured the cost of collecting commands alongside software rendering and isolated the missing perspective-correct color. [Triangle verification and full-size timings](results/2026-12-13-newport-postdepth.md)
+
+The perspective path and a fallback for other shaders reproduce the first full-size SGI Maze frame. Both emulated Indys displayed the board from Newport's RGB444 back buffer. [Full-board verification, timing and screenshot](results/2026-12-13-newport-maze-board.md)
+
+NetBSD glxgears exposed a padded-row case in the GLX provider. With the row pitch handled, both Indys displayed eight distinct RGB444 gear frames matching Mesa. Ordinary indirect GLX reached 8.3 and 8.5 FPS in the paired timing run. [Animations and glxgears results](results/2026-12-13-newport-glxgears.md)
+
+Continuous swaps now keep an unobscured GL window in Newport’s two RGB444 buffers and restore full-precision X11 pixels for reads, overlap and moves. Direct Mesa tile access and changed-region uploads improved full-size Maze on both emulated Indys. [Measurements, moving gears and manual desktop tests](results/2026-12-13-newport-continuous.md)
+
+Full-size desktop sampling attributed 82–84% of Xorg CPU samples to Mesa. Both guests spent about 19% packing and unpacking RGBX8 color tiles and another 11–13% in Z32 depth testing. [CPU measurements on both Indys](results/2026-12-15-indy-maze-profile.md)
+
+NetBSD’s Intel, Radeon and Nouveau drivers show how to accelerate server-side GLX. Both emulated Indys passed the REX3 visibility mask test and replayed a prepared board in 20–21 ms. At that stage generating a complete frame took about half a second. [Driver comparison and hardware tests](results/2026-12-15-netbsd-3d-acceleration.md) · [Vertex processing and frame timings](results/2026-12-15-indy-maze-vertices.md)
+
+The [Mesa and Newport experiment](results/2026-12-15-indy-maze-rows.md) now transforms and lights eligible vertex batches directly, tests depth across visible intervals and sends the resulting spans to REX3. The guest uses the existing kernel. The special Mesa and Xorg modules are confined to the lab images. Use the [IRIS scanout fix](https://github.com/salvogendut/iris/pull/13) to prevent partial frames during page flips.
+
+Both emulated Indys passed the **20 completed swaps per second** target during 30-second drags of the original 900×700 SGI Maze under 4Dwm. The R4400 delivered 20.57–22.01 FPS and the R5000 reached 22.06–22.46 FPS. The board stayed gold after X11 readback, overlap and movement. A separate observer saw 20.90–22.03 visible changes per second on the R4400. On the R5000 one session repeated images at 11.30–11.70 visible FPS and a fresh boot reached 20.83. Check both rates when testing other launches. [Full results and local test images](results/2026-12-15-indy-maze-rows.md)
+
 ## Components to investigate
 
 | Component | Responsibility and current evidence |
 | --- | --- |
 | NetBSD kernel `sys/arch/sgimips/gio/newport.c`, `newportreg.h`, `newportvar.h` | wsdisplay console, device access/mapping, display state and console drawing. The driver uses bus_space accessors and REX3/DCB FIFO waits. |
 | Xorg `xf86-video-newport` in NetBSD xsrc | X rendering, shadow uploads and optional XAA acceleration. Separate from the kernel console driver. The new candidate replaces the release-set module with the pinned [texture correction](../lab/newport-xaa/README.md). |
+| GLX and Mesa inside Xorg | Indirect GL dispatch, vertex processing, rasterization, depth, shading and attachment storage. The [lab swap path](../lab/newport-glx/README.md) can present completed images or audited spans through Newport. |
 | IRIS Newport emulation | Executes the emulated REX3 operations and produces framebuffer pixels. Its interpretation must match the register and plane formats expected by both operating systems. |
 | Xiri compatibility and application behavior | Adds syscall/runtime work for original IRIX clients. Compare a native X client against the same workload in an IRIX client before assigning rendering delays to compatibility. |
 | Host frontend and emulator build | Rendering mode, JIT/interpreter selection and CPU scheduling can change perceived speed. Use matching machine profiles and record the exact builds for comparisons. |
