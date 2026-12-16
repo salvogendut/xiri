@@ -17,7 +17,11 @@ case ${1:-status} in
     standard) target=gallium_dri.so ;;
     *) echo "usage: xiri-newport [status|accelerated|standard]" >&2; exit 2 ;;
 esac
-if [ "$(id -u)" != 0 ] || pgrep -x Xorg >/dev/null; then
+# NetBSD pgrep matches argv[0], including the directory when xdm starts Xorg.
+# Proceed only for the explicit no-match exit status. Also catch xdm between servers.
+pgrep_status=0
+pgrep -x '(.*/)?(X(org)?|xdm)' >/dev/null || pgrep_status=$?
+if [ "$(id -u)" != 0 ] || [ "$pgrep_status" != 1 ]; then
     echo "Log out and stop xdm as root before switching graphics." >&2
     exit 1
 fi
