@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Exercise a CD-only import in one disposable IRIS Indy with one optical drive."""
+import argparse
+import importlib.util
+import json
+import os
+from pathlib import Path
+import secrets
+import signal
+import tempfile
+import time
+
+from build_plan import RELEASES, ROOT, media, sha256
+from xiri_lab import load_probe
+
+spec = importlib.util.spec_from_file_location('desktop', ROOT / 'lab/native-iso/check-desktop.py')
+lab = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lab)
+native = lab.native
+
+
+def import_cds(guest, release, images):
+    cmd = guest.command
+    machine = guest.lab
+    cmd('mkdir -p /cdrom && mount -r -t cd9660 /dev/cd0a /cdrom && '
+        '(cd / && tar -xzpf /cdrom/cd-tools.tgz) && umount /cdrom')
+    cmd('test ! -e /emul/irix && test "$(hostname)" = xiriindy && test -b /dev/cd0h')
+    cmd('/usr/local/libexec/xiri/setup-xiri-user.sh xiritest && '
+        'usermod -p "$(pwhash -b 5 xiritest)" xiritest')
+    cmd("""su -f xiritest -c 'echo "UXTerm*scrollBar: true" > ~/.Xresources; echo "exec ctwm" > ~/.xsession'""")
+    cmd('home=/usr/people/xiritest; prefhash=$(sha256 -q "$home/.Xresources")')
+    prep = f'/usr/local/sbin/xiriprep --cds {release} --user xiritest --allow-shutdown'
+    unchanged = """su -f xiritest -c 'test ! -x /sbin/shutdown' && test ! -e /emul/irix &&
+        test ! -e /var/db/xiri-install/installed && grep -qx "exec ctwm" "$home/.xsession" """
+    cmd(f'plan=/usr/local/share/xiri/plans/{release}.cds; {prep} --check && {unchanged}')
+    cmd('cp -p "$plan" /root/expected.cds && echo bad >>"$plan" && '
+        f'! {prep} && {unchanged} && mv /root/expected.cds "$plan"')
+
+    def wait(pattern, timeout=600):
+        match = machine.wait(pattern + r'|\nCD_RC=\d+\n|Could not mount|Wrong CD or edition', timeout)
+        if not match[1]:
+            raise RuntimeError(machine.serial_text()[-1200:])
+        return match[1]
+
+    def start():
+        machine.offset = len(machine.serial_text())
+        machine.send(prep + '; echo CD_RC=$?')
+
+    def load(image):
+        print('Insert', image.name, flush=True)
+        machine.ci('cdrom-load', '6', str(image))
+        time.sleep(.5)
+
+    prompt = r'Insert (.*?) in /dev/cd0h and press Return \(q to cancel\) '
+    start()
+    wait(prompt)
+    load(images['applications'])
+    machine.send('')
+    machine.wait('Wrong CD or edition', 60)
+    wait(prompt)
+    machine.send('q')
+    machine.wait(r'\nCD_RC=1\n', 60)
+    cmd(unchanged + ' && ! mount | grep /var/run/xiri-cds')
+
+    # Exercise the native reader below the outer plan integrity check.
+    # Change a single expected digest in a private one-row test plan.
+    load(images['foundation1'])
+    cmd('mount_efs -o ro,nodev,nosuid,noexec /dev/cd0h /cdrom && mkdir /root/stage')
+    cmd("""awk -F'|' -v OFS='|' '$1 == "f" { $8="bad"; print; exit }' "$plan" >/root/bad.cds &&
+        ! /usr/local/libexec/xiri/xiri-cd-read /root/bad.cds foundation1 /cdrom/dist /root/stage 2>/root/error &&
+        grep -q 'CD digest mismatch' /root/error && test -z "$(find /root/stage -type f)" &&
+        umount /cdrom""")
+    cmd(unchanged)
+    print('Rejected changed plan, wrong CD, cancellation and incorrect record digest', flush=True)
+
+    start()
+    counts = {}
+    for key, image in images.items():
+        if wait(prompt) != image.stem:
+            raise RuntimeError('Unexpected CD order')
+        load(image)
+        machine.send('')
+        counts[key] = int(wait(r'Verified (\d+) entries for ' + key))
+    counts['tree'] = int(wait(r'Verified (\d+) entries for tree'))
+    if machine.wait(r'\nCD_RC=(\d+)\n', 360)[1] != '0':
+        raise RuntimeError(machine.serial_text()[-1200:])
+    cmd('groupsum=$(sha256 -q /etc/group) && test -s /emul/irix/usr/lib/filetype/desktop.otr.before-xiri')
+    cmd(prep, 240)
+    cmd("""test "$groupsum" = "$(sha256 -q /etc/group)" && su -f xiritest -c 'test -x /sbin/shutdown' &&
+        su -f native -c 'test ! -x /sbin/shutdown' && test ! -e /home/native/.xsession &&
+        test "$prefhash" = "$(sha256 -q "$home/.Xresources")" && test -x "$home/.xsession" &&
+        grep -qx "exec ctwm" "$home/.xsession.before-xiriprep" &&
+        cmp -s /var/db/xiri-install/installed /emul/irix/.xiri-install-inputs &&
+        cmp -s /var/db/xiri-install/installed /usr/local/share/xiri/fonts/.xiri-install-inputs""")
+    receipt = guest.read_text('cat /var/db/xiri-install/installed').strip()
+    if receipt.split()[0] != release or receipt.split()[-1] != guest.read_text('sha256 -q "$plan"').strip():
+        raise ValueError(f'Unexpected CD receipt {receipt}')
+    table = guest.read_text('sha256 -q /emul/irix/usr/lib/filetype/desktop.otr.before-xiri').strip()
+    profile = ROOT / 'packaging/xiriprep/plans' / (release + '.plan')
+    if not any(row.split('|')[2:] == ['/usr/lib/filetype/desktop.otr', '', table]
+               for row in profile.read_text().splitlines()):
+        raise ValueError(f'Unexpected SGI icon table {table}')
+    return dict(counts=counts, receipt=receipt, desktop_otr=table)
+
+
+def run(args, work):
+    images = {}
+    for key, (name, expected) in media(args.release).items():
+        image = args.media.resolve() / name
+        if sha256(image) != expected:
+            raise ValueError('Wrong CD image: ' + name)
+        images[key] = image
+    probe = load_probe()
+    probe.TOOLBOX = []
+    probe.IRIS, probe.CI = (args.emulator.resolve() / name for name in ('iris', 'iris-ci'))
+    cpu = 'r4400' if args.release == '6.5.22f' else 'r5000'
+    os.environ.update(IRIS_NO_IDLE='1', IRIS_REX_JIT_PROFILE=str(work / 'profile'))
+    disk = work / 'blank.raw'
+    with disk.open('xb') as stream:
+        stream.truncate(6 * 1024**3)
+    password = secrets.token_hex(6)
+    print('Installing XiriBSD on a blank disk', cpu, flush=True)
+    setup = native.open_lab(probe, work / 'install', cpu, disk, args.serial_prom.resolve(), args.iso.resolve(), cd_id=6)
+    try:
+        native.installer(setup, password, cd_id=6)
+    finally:
+        setup.close()
+    prom = setup.directory / 'nvram.bin'
+    print('Booting the installed system with the tools CD', flush=True)
+    prep = native.open_lab(probe, work / 'prepare', cpu, disk, prom, args.tools.resolve(), cd_id=6)
+    try:
+        result = import_cds(lab.cold_root(prep), args.release, images)
+        lab.poweroff(prep)
+    finally:
+        prep.close()
+    print('Booting without media', flush=True)
+    boot = native.open_lab(probe, work / 'desktop', cpu, disk, prom)
+    try:
+        guest = lab.cold_root(boot)
+        result['desktop'] = lab.desktop(guest, args.output.resolve(), password,
+                                        check_no_videod=args.release == '6.5.30f')
+        lab.poweroff(boot)
+    finally:
+        boot.close()
+    result.update(release=args.release, cpu=cpu, iso=sha256(args.iso), tools=sha256(args.tools),
+                  iris=sha256(probe.IRIS), media=media(args.release))
+    (args.output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+    print(args.release, 'passed', flush=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('iso', 'tools', 'media', 'emulator', 'serial-prom', 'output'):
+        parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--release', choices=RELEASES, required=True)
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=False)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    with tempfile.TemporaryDirectory(dir=args.output) as tmp:
+        run(args, Path(tmp).resolve())

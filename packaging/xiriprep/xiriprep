@@ -1,64 +1,84 @@
 #!/bin/sh
-# Prepare a native account and identify its local installed IRIX donor.
+# Prepare a native account and select its IRIX desktop source.
 set -eu
 PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export PATH
 fail() { printf 'xiriprep: %s\n' "$*" >&2; exit 1; }
-usage() { echo 'usage: xiriprep [--check] [--allow-shutdown] --source disk-image --user login'; }
+usage() { echo 'usage: xiriprep [--check] [--allow-shutdown] (--source disk-image | --cds release) --user login'; }
 
-source_image= login= check=no allow_shutdown=no
+source_image= cd_release= login= check=no allow_shutdown=no
 while [ "$#" -gt 0 ]; do
     case $1 in
     --help) usage; exit 0 ;;
     --check) check=yes; shift ;;
     --allow-shutdown) allow_shutdown=yes; shift ;;
-    --source) [ "$#" -ge 2 ] && [ -z "$source_image" ] || fail "$(usage)"
+    --cds) [ "$#" -ge 2 ] && [ -z "$source_image$cd_release" ] && [ -n "$2" ] || fail "$(usage)"
+        cd_release=$2; shift 2 ;;
+    --source) [ "$#" -ge 2 ] && [ -z "$source_image$cd_release" ] && [ -n "$2" ] || fail "$(usage)"
         source_image=$2; shift 2 ;;
     --user) [ "$#" -ge 2 ] && [ -z "$login" ] || fail "$(usage)"
         login=$2; shift 2 ;;
     *) fail "$(usage)" ;;
     esac
 done
-[ -n "$source_image" ] && [ -n "$login" ] || fail "$(usage)"
+[ -n "$source_image$cd_release" ] && [ -n "$login" ] || fail "$(usage)"
 [ "$(uname -s)" = NetBSD ] && [ "$(id -u)" = 0 ] || fail 'run as root on the XiriBSD machine'
 case $login in -*|*:*|*/*|*[![:print:]]*|[0-9]*) fail 'supply a native login name' ;; esac
-[ -f "$source_image" ] && [ -r "$source_image" ] || fail "cannot read image file: $source_image"
-case $source_image in /*) ;; *) source_image=./$source_image ;; esac
-source_image=$(realpath "$source_image") || fail 'cannot resolve source path'
-for suffix in .overlay .overlay.dirty .diff .diff.chd .diff.chd.overlay .diff.chd.overlay.dirty; do
-    if [ -s "$source_image$suffix" ]; then
-        fail "found $source_image$suffix; use a merged export of the stopped donor"
-    fi
-done
+if [ -n "$cd_release" ]; then
+    case $cd_release in
+        6.5.22f|6.5.30f) release=$cd_release ;;
+        *) fail 'CD support is limited to 6.5.22f and 6.5.30f' ;;
+    esac
+    profile=$release.cds
+    cds=/usr/local/libexec/xiri/read-cds.sh
+    [ -x "$cds" ] || fail 'install the experimental IRIX CD tools first'
+    "$cds" --check "/usr/local/share/xiri/plans/$profile"
+else
+    [ -f "$source_image" ] && [ -r "$source_image" ] || fail "cannot read image file: $source_image"
+    case $source_image in /*) ;; *) source_image=./$source_image ;; esac
+    source_image=$(realpath "$source_image") || fail 'cannot resolve source path'
+    for suffix in .overlay .overlay.dirty .diff .diff.chd .diff.chd.overlay .diff.chd.overlay.dirty; do
+        if [ -s "$source_image$suffix" ]; then
+            fail "found $source_image$suffix; use a merged export of the stopped donor"
+        fi
+    done
 
-reader=/usr/local/libexec/xiri/xiri-donor-read
-shell_hash=$("$reader" --sha256 "$source_image" /sbin/sh) || fail 'could not read the IRIX shell'
-wm_hash=$("$reader" --sha256 "$source_image" /usr/bin/X11/4Dwm) || fail 'could not read IRIX 4Dwm'
-toolchest_hash=$("$reader" --sha256 "$source_image" /usr/bin/X11/toolchest) || fail 'could not read Toolchest'
-profile=
-for plan in /usr/local/share/xiri/plans/*.plan; do
-    [ -f "$plan" ] || continue
-    if awk -F '|' -v sh="$shell_hash" -v wm="$wm_hash" -v chest="$toolchest_hash" '
-        $1 == "f" && $3 == "/sbin/sh" && $5 == sh { shell = 1 }
-        $1 == "f" && $3 == "/usr/bin/X11/4Dwm" && $5 == wm { manager = 1 }
-        $1 == "f" && $3 == "/usr/bin/X11/toolchest" && $5 == chest { menu = 1 }
-        END { exit !(shell && manager && menu) }' "$plan"; then
-        [ -z "$profile" ] || fail 'multiple desktop import plans match this donor'
-        profile=${plan##*/}
-    fi
-done
-[ -n "$profile" ] || fail 'unrecognized donor installation: shell, 4Dwm and Toolchest do not match a qualified desktop profile'
-release=${profile%.plan}
-release=${release%%-*}
-case $release in 6.5.22f|6.5.22m|6.5.30f) ;; *) fail "unsupported desktop profile: $profile" ;; esac
-printf 'Identified IRIX %s from %s\n' "$release" "$source_image"
+    reader=/usr/local/libexec/xiri/xiri-donor-read
+    shell_hash=$("$reader" --sha256 "$source_image" /sbin/sh) || fail 'could not read the IRIX shell'
+    wm_hash=$("$reader" --sha256 "$source_image" /usr/bin/X11/4Dwm) || fail 'could not read IRIX 4Dwm'
+    toolchest_hash=$("$reader" --sha256 "$source_image" /usr/bin/X11/toolchest) || fail 'could not read Toolchest'
+    profile=
+    for plan in /usr/local/share/xiri/plans/*.plan; do
+        [ -f "$plan" ] || continue
+        if awk -F '|' -v sh="$shell_hash" -v wm="$wm_hash" -v chest="$toolchest_hash" '
+            $1 == "f" && $3 == "/sbin/sh" && $5 == sh { shell = 1 }
+            $1 == "f" && $3 == "/usr/bin/X11/4Dwm" && $5 == wm { manager = 1 }
+            $1 == "f" && $3 == "/usr/bin/X11/toolchest" && $5 == chest { menu = 1 }
+            END { exit !(shell && manager && menu) }' "$plan"; then
+            [ -z "$profile" ] || fail 'multiple desktop import plans match this donor'
+            profile=${plan##*/}
+        fi
+    done
+    [ -n "$profile" ] || fail 'unrecognized donor installation: shell, 4Dwm and Toolchest do not match a qualified desktop profile'
+    release=${profile%.plan}
+    release=${release%%-*}
+    case $release in 6.5.22f|6.5.22m|6.5.30f) ;; *) fail "unsupported desktop profile: $profile" ;; esac
+    printf 'Identified IRIX %s from %s\n' "$release" "$source_image"
+fi
 printf 'Desktop profile: %s\n' "$profile"
 
 receipt=/var/db/xiri-install/installed
 desktop_ready=no
 check_desktop() {
-    read -r installed_release archives < "$receipt" || fail 'cannot read the installed desktop receipt'
-    [ "$installed_release" = "$release" ] || fail "shared desktop is IRIX $installed_release; donor is $release"
+    read -r installed_release runtime_hash installed_plan < "$receipt" || fail 'cannot read the installed desktop receipt'
+    [ "$installed_release" = "$release" ] || fail "shared desktop is IRIX $installed_release, requested $release"
+    cd_plan=/usr/local/share/xiri/plans/$release.cds
+    if [ -n "$cd_release" ]; then
+        [ "$installed_plan" = "$(sha256 -q "$cd_plan")" ] ||
+            fail 'existing desktop was prepared with a different profile'
+    elif [ -f "$cd_plan" ] && [ "$installed_plan" = "$(sha256 -q "$cd_plan")" ]; then
+        fail "existing desktop was installed from CDs, use --cds $release"
+    fi
     cmp -s "$receipt" /var/db/xiri-install/inputs &&
         cmp -s "$receipt" /emul/irix/.xiri-install-inputs &&
         cmp -s "$receipt" /usr/local/share/xiri/fonts/.xiri-install-inputs &&

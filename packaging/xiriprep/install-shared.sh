@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install the shared tree from the donor and plan identified by xiriprep.
+# Install the shared tree from the source and plan identified by xiriprep.
 set -eu
 PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/X11R7/bin
 export PATH
@@ -11,6 +11,7 @@ share=/usr/local/share/xiri
 profile=${3:-$release.plan}
 case "$release/$profile" in
     "$release/$release.plan"|6.5.22f/6.5.22f-ip28.plan|6.5.30f/6.5.30f-ip30.plan) ;;
+    6.5.22f/6.5.22f.cds|6.5.30f/6.5.30f.cds) test -z "$image" || exit 2 ;;
     *) exit 2 ;;
 esac
 plan=$share/plans/$profile
@@ -64,7 +65,10 @@ if test "$need" = yes; then
     check_space /emul 188416
     check_space "$share" 8192
     mkdir "$work/tree"
-    /usr/local/libexec/xiri/xiri-donor-read --extract "$plan" "$image" "$work/tree"
+    case $profile in
+        *.cds) /usr/local/libexec/xiri/read-cds.sh "$plan" "$work/tree" ;;
+        *) /usr/local/libexec/xiri/xiri-donor-read --extract "$plan" "$image" "$work/tree" ;;
+    esac
     cp "$work/identity" "$work/inputs"
     mv "$work/inputs" "$state/inputs"
     for dest in /emul/irix "$share/fonts"; do
@@ -103,6 +107,12 @@ fi
 if test "$(hostname)" = xiriindy && ! getent hosts xiriindy | grep -Eq '^[0-9]+([.][0-9]+){3}[[:space:]]'; then
     printf '\n127.0.0.1\txiriindy\n' >> /etc/hosts
 fi
+case $profile in
+    *.cds)
+        # fftr needs the published IRIX loader and libraries. Generate the
+        # SGI tables before the runtime overlays the Xiri application rules.
+        /usr/local/libexec/xiri/build-cd-filetypes.sh "$share/plans/$release.plan" ;;
+esac
 sh "$work/native/install.sh" --enable-xdm
 mkdir -p /emul/irix/etc
 mkfontdir "$share/fonts"

@@ -7,6 +7,10 @@ SuperIRIX Indy 6.5.22m. The
 machine uses one donor release. The examples select `xiritest`. Substitute
 your ordinary NetBSD login, or repeat the command to prepare another user.
 
+Have the original Foundation, Applications and Overlays discs? The
+[experimental CD workflow](../lab/irix-cds/README.md) runs on a freshly
+installed Indy and adds `xiriprep --cds` for 6.5.22f and 6.5.30f.
+
 The November 28 Indy installer includes all five desktop profiles, the
 account shutdown update, optical media support and the desktop microphone
 action. [Install the current ISO](INSTALL-INDY-PRISMATIC.md) · [Continue to the donor import](#read-a-donor-from-external-media)
