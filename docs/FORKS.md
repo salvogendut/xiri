@@ -72,7 +72,24 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
-On December 15 and again on December 16 the Newport work checked IRIS `upstream/main` at
+On December 16 [Xiri PR 26](https://github.com/salvogendut/xiri/pull/26)
+merged the opt-in Mesa and Xorg renderer at `b6d40d4a`, and
+[IRIS PR 13](https://github.com/salvogendut/iris/pull/13) merged the
+Newport capture fix at `9ea5dc19`. Both merges match the tested source
+trees. All 124 Xiri tests passed. The two Indy test images use the
+[qualified builds](results/2026-12-15-indy-maze-rows.md) with the existing
+NetBSD kernel.
+
+The December 16 check after those merges found seven more commits on IRIS
+`upstream/main` through `dc8ec0d9`. [IRIS PR 14](https://github.com/salvogendut/iris/pull/14)
+integrates the machine setup and iPad changes separately. Candidate
+`8c70c17a` passed 6,019 accelerated library tests and 224 GUI tests on Linux.
+The run skipped 68 library tests and one GUI test. All six snapshot tests passed with
+`--test-threads=1` after parallel runs collided on shared socket paths.
+The diskless Octane V12 PROM check passed with the R10000 and R12000.
+The iPad build and on-device checks remain open.
+
+On December 15 and earlier on December 16 the Newport work checked IRIS `upstream/main` at
 `3ec0f7dd`. The fork's `origin/xiri` at `46b21ae0` already contained that
 revision. The ancestry check found zero upstream-only commits. The
 [Indy row renderer](results/2026-12-15-indy-maze-rows.md) runs inside the
