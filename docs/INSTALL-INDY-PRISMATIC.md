@@ -5,12 +5,14 @@ Your first login opens the native NetBSD **ctwm** desktop. You can complete
 the installation with just the ISO and a blank disk. When you later run
 `xiriprep`, it reads the IRIX programs, libraries, fonts and desktop artwork
 from your donor image. The installer ISO for this build is
-`.work/images/xiribsd-11.99.11-04-2026-12-05.iso` in the Xiri checkout.
-If you already installed an earlier XiriBSD Indy ISO, keep that disk
-and go straight to the [tools CD instructions](XIRIPREP.md#use-the-tools-cd-on-an-existing-indy).
-Revision 04 adds the recorder and movie playback support for the Indy 6.5.22f
-donor. The O2-derived 6.5.30f donor uses its own desktop and audio import
-plan. [Installer checks](results/2026-12-05-indy-installer.md)
+`.work/images/xiribsd-11.99.11-05-2026-12-16.iso` in the Xiri checkout.
+Revision 05 enables the experimental Newport 3D path in xdm by default.
+Use an emulated Indy with 24-bit Newport. The ISO contains native software
+only. Maze and other SGI demos require separate installation from your media.
+[Installer checks](results/2026-12-16-indy-installer.md)
+
+For an existing Indy, the [tools CD](XIRIPREP.md#use-the-tools-cd-on-an-existing-indy)
+updates the importer. It leaves the installed graphics stack in place.
 
 ## 1. Attach the disk and CD
 
@@ -22,7 +24,7 @@ follow the installation in the Prismatic window.
 | In **F9 → Media** | What to attach |
 | --- | --- |
 | **SCSI ID 1 → New disk…** | Choose **Raw**, enter **6144 MiB**, give it a new filename such as `xiribsd-indy.raw`, then select **Create disk and attach to draft**. The installer will format this disk. |
-| **SCSI ID 6 → CD-ROM** | Select `xiribsd-11.99.11-04-2026-12-05.iso`. |
+| **SCSI ID 6 → CD-ROM** | Select `xiribsd-11.99.11-05-2026-12-16.iso`. |
 
 ## 2. Boot the CD
 
@@ -46,7 +48,10 @@ The frame is built into the kernel and works before any IRIX donor import.
 ## 3. Install NetBSD
 
 1. In **sysinst**, choose **Install NetBSD to hard disk**. Confirm that
-   `sd0` is the new **6 GiB** disk, then accept the default partition sizes.
+   `sd0` is the new **6 GiB** disk. The default partition sizes worked
+   for the accelerated desktop. For repeated OpenGL tests with the standard
+   renderer, allow extra swap space. We tested with an additional 256 MiB.
+   [Memory measurements](results/2026-12-16-indy-installer.md#swap-and-repeated-switches)
 2. Choose **Full installation** and **CD-ROM / DVD**. If asked for the set
    directory, use `sgimips/binary/sets`. Wait for all **15 sets** to unpack.
 3. Set the root password. In the configuration menu, set **Enable xdm
@@ -82,3 +87,25 @@ installation has an empty hostname, set it before starting 4Dwm.
 The installed system includes `xiriprep`. Run it as root with your donor
 image and the login you want to use for 4Dwm.
 [Import a CHD from CD or a raw image from disk](XIRIPREP.md#read-a-donor-from-external-media)
+
+## Switch the Newport renderer
+
+On a revision 05 installation, run `/usr/local/sbin/xiri-newport status` to
+see which renderer xdm will use. The initial setting is `accelerated`. The
+fast path applies to eligible indirect GLX draws. Mesa still handles other
+draws. The [Newport tests](results/2026-12-15-indy-maze-rows.md) describe
+the color precision and window visibility limits.
+
+If rendering causes trouble, log out of the desktop first. From a text or
+serial console as root, stop xdm before changing the setting. Stopping xdm
+ends any active desktop session.
+
+```sh
+/etc/rc.d/xdm stop
+/usr/local/sbin/xiri-newport standard
+/etc/rc.d/xdm start
+```
+
+To switch back, repeat those steps with `accelerated` in place of
+`standard`. The selection survives restarts. The standard path keeps
+the Xorg software rendering fix for Open Inventor.
