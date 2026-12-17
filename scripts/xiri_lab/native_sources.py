@@ -18,19 +18,28 @@ SAVER = Path('external/mit/xorg-server.old/dist')
 INPUTS = ('lab/native-iso/newport-current.patch', 'lab/sgi-saver/saver.patch',
           'lab/sgi-saver/sgi-saver.inc', 'lab/native-iso/indy-sysinst.patch',
           'lab/native-iso/swrast-loader.patch')
+SOFTWARE_SOURCES = (
+    'lab/irix-installer-helpers/setup-native-paths.sh',
+    *('lab/irix-installer/' + name for name in (
+        'prepare-from-cds.sh', 'prepare-live-base.sh', 'base-paths', 'install-entry.sh', 'software-manager',
+        'authorize', 'manage', 'desktop-artwork.sh')),
+)
 RECIPE = ('scripts/build-xiribsd-iso.py', 'scripts/xiri_lab/native_sources.py',
+          *SOFTWARE_SOURCES,
           'scripts/xiri_lab/native_iso.py', 'lab/ip28-kernel/build.sh',
           'lab/ip28-kernel/build-module.sh', 'lab/irix-module/XIRI_IRIX_MODULE',
           'lab/newport-accel/xorg.conf', 'runtime/etc/xdm-Xservers',
           'runtime/etc/xdm-Xresources', 'runtime/etc/xiri-logo.xpm',
           'packaging/xiriprep/CMakeLists.txt', 'packaging/xiriprep/donor-read.c',
+          'packaging/xiriprep/cd-read.c', 'packaging/xiriprep/read-cds.sh', 'packaging/xiriprep/build-cd-filetypes.sh',
+          'packaging/xiriprep/plans/6.5.22f.cds', 'packaging/xiriprep/plans/6.5.30f.cds',
           'packaging/xiriprep/xiriprep', 'packaging/xiriprep/select-desktop.sh', 'scripts/setup-xiri-user.sh',
           'packaging/xiriprep/install-supplement.sh', 'packaging/xiriprep/install-shared.sh', 'packaging/xiriprep/build-runtime.py',
           'packaging/xiriprep/plans/6.5.22f.plan', 'packaging/xiriprep/plans/6.5.30f.plan',
           'packaging/xiriprep/plans/6.5.22f-ip28.patch', 'packaging/xiriprep/plans/6.5.30f-ip30.patch',
           'packaging/xiriprep/plans/6.5.22m.patch', 'packaging/xiriprep/plans/6.5.22f.audio',
           'packaging/xiriprep/plans/6.5.30f.audio', 'packaging/xiriprep/plans/6.5.22f.video',
-          'packaging/xiriprep/plans/6.5.22f.recorder',
+          'packaging/xiriprep/plans/6.5.22f.recorder', 'packaging/xiriprep/plans/iris.fonts',
           'scripts/build-native-fam.py', 'scripts/xiri_lab/native_package.py', 'lab/native-fam/source.json', 'runtime/install.sh', 'runtime/Makefile',
           *(str(p.relative_to(ROOT)) for d in ('bin', 'sbin', 'rc.d', 'etc', 'libexec')
             for p in sorted((ROOT / 'runtime' / d).glob('*')) if p.is_file()),

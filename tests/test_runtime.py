@@ -24,6 +24,21 @@ class RuntimeInstallTests(unittest.TestCase):
                        env={**os.environ, 'DESTDIR': str(self.stage), 'BUILDDIR': str(self.build)},
                        capture_output=True)
 
+    def test_premature_xdm_login_explains_the_required_reboot(self):
+        session = (ROOT / 'runtime/bin/xiri-session').read_text()
+        # Exercise the early return without an X server, FAM or a NetBSD boot.
+        session = (session.replace('. /etc/xiri/session.conf', ':')
+                   .replace('$(id -u)', '1000')
+                   .replace('/var/run/xiri-pty-ready', '"$HOME/ready"')
+                   .replace('/usr/X11R7/bin/xmessage', 'echo'))
+        result = subprocess.run(['sh', '-c', session], capture_output=True, text=True,
+                                env={'HOME': str(self.root), 'DISPLAY': ':0'})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('IRIX desktop unavailable', result.stdout)
+        self.assertIn('reboot XiriBSD', result.stdout)
+        self.assertIn('xiri_devices', result.stderr)
+        self.assertFalse((self.root / '.xiri').exists())
+
     def test_power_menu_upgrade_preserves_site_entries(self):
         menu = self.stage/'usr/local/share/xiri/toolchest.chestrc'
         menu.parent.mkdir(parents=True)

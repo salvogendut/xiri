@@ -2,21 +2,39 @@
 
 ## Standard installation
 
-The Indy BlueSCSI images use `.work/images/xiribsd-11.99.11-04-2026-12-05.iso`
-(NetBSD 11.99.11, XiriBSD revision 04). It includes the native kernel, module,
-desktop runtime and `xiriprep`. Supply your IRIX disk after installation.
+For a new emulated Indy use `.work/images/xiribsd-11.99.11-08-2026-12-17.iso`.
+Revision 08 includes both import methods for 6.5.22f and 6.5.30f.
+It retains the default experimental 3D acceleration on 24-bit Newport in IRIS.
+You supply the IRIX software after installing XiriBSD.
+[Revision 08 checks](results/2026-12-17-indy-installer-08.md) ·
+[Switch to the standard renderer](INSTALL-INDY-PRISMATIC.md#switch-the-newport-renderer)
+
+The existing BlueSCSI v1 images for physical Indy testing still use
+`.work/images/xiribsd-11.99.11-04-2026-12-05.iso` (NetBSD 11.99.11,
+XiriBSD revision 04).
 [Revision 04 qualification](results/2026-12-05-indy-installer.md) · [Prepare a BlueSCSI v1 card and boot a physical Indy](INSTALL-INDY-BLUESCSI.md)
 
 1. Install the native XiriBSD ISO on a blank disk and boot the installed
    system. The same native ISO serves both IRIX release lines. [Indy install guide](INSTALL-INDY-PRISMATIC.md)
-2. Mount the media containing your installed IRIX donor image. As root on
-   XiriBSD, run `/usr/local/sbin/xiriprep --source /mnt/donors/irix.chd --user alice`,
-   substituting the actual CHD or raw image path and intended NetBSD login.
-   If the account is missing, the tool offers to create it. [Donor and account instructions](XIRIPREP.md)
+2. Run `/usr/local/sbin/xiriprep` as root on XiriBSD. Choose one source
+   below and substitute the intended NetBSD login for `alice`. If the
+   account is missing, the tool offers to create it. Add `--check` to
+   preview your choice. Revision 08 adds new users and the selected
+   `wheel` user to `operator` for desktop shutdown and raw disk access.
+   Confirming a new account also adds `wheel` for Software Manager and
+   `su -` with the root password. [Account options](XIRIPREP.md#allow-desktop-shutdown-for-an-existing-account)
+
+| Source | Command on the installed system |
+| --- | --- |
+| [CHD or raw donor file on a mounted filesystem](XIRIPREP.md#read-a-donor-from-external-media) | `/usr/local/sbin/xiriprep --source /mnt/donors/irix.chd --user alice` |
+| [Original IRIX CDs](../lab/irix-cds/README.md) in one unmounted drive | `/usr/local/sbin/xiriprep --cds 6.5.22f --user alice` or substitute `6.5.30f` |
 
 The first import installs the shared desktop and fonts, prepares the native
-services and selects the named account. Reboot before that account’s first
-4Dwm login. The donor can be removed after the import.
+services and selects the named account. **Reboot before the first 4Dwm
+login.** Run `shutdown -p now` as root, detach the media and boot the
+installed disk. Logging out alone leaves the boot services inactive.
+[Install software in 4Dwm](XIRIPREP.md#install-software-from-4dwm) ·
+[First login and troubleshooting](XIRIPREP.md#check-the-first-login)
 [Reference donor checks](results/2026-11-27-xiriprep-desktop.md) ·
 [Independently installed donors and tools update](results/2026-11-27-owner-donors.md)
 
@@ -36,23 +54,68 @@ The installer saves the stock kernel for native NetBSD recovery.
 
 The optional [Indy Screen Saver update and rollback](results/2026-11-26-sgi-screen-saver.md#update-an-existing-v6-disk) adds the original Qix Demo to an installed v6 desktop. The separate [Indy HDSP update and rollback](results/2026-11-26-indy-hdsp.md#manual-test-on-either-indy-v6-disk) installs the Indy kernel, its PROM image, the HDSP compatibility module and its device links. Both updates work with the existing v6 disks.
 
-## Planned workstation build and `xiriprep`
+## Workstation build and `xiriprep`
 
 ### Build the native Indy ISO
 
 Use a Linux workstation with Python 3.11 or later, Git 2.38 or later,
 `genisoimage`, `isoinfo`, C and C++ compilers, and the NetBSD cross-build
 prerequisites. The build environment also needs CMake 3.19 or later for
-the native donor reader and access to the pinned libchdr, FAM and pkgsrc sources. On Fedora add `--toolbox xiri-iris` to compile in the
+the native readers. A full source build needs access to pinned libchdr, FAM
+and pkgsrc sources. On Fedora add `--toolbox xiri-iris` to compile in the
 existing Toolbox while the workstation assembles and reads back the media.
 Run the build from the Xiri checkout.
 
+**Recreate revision 08 offline.** Use NetBSD-xiri for the release number,
+the verified [revision 05 ISO](results/2026-12-16-indy-installer.md) in
+`.work/images`, and the NetBSD mipseb tools directory. The
+[composition script](../lab/native-iso/compose-rev08.py) verifies the base
+ISO, takes headers, libraries, libchdr and XFS source from it, and builds
+both readers with the same CMake project as the full source build.
+It also updates the login and filetype scripts in the desktop runtime
+and includes the native scripts for the Software Manager import.
+For the earlier [revision 06](results/2026-12-17-indy-installer.md), use
+the script and profiles from commit `c393e21502e8`. For
+[revision 07](results/2026-12-17-indy-installer-07.md), use
+`compose-rev07.py` and the tree at `2173a10cf16a`.
+The checked-in `.cds` files contain locations, modes and hashes. Building
+the installer requires no IRIX disc or donor. Use a fresh output directory.
+
 ```sh
-scripts/build-xiribsd-iso.py --work .work/native-indy --xiri-version 04
+lab/native-iso/compose-rev08.py --tools .work/netbsd-irix-build/tools \
+  --src ../NetBSD-xiri --output-dir .work/replay-08
 ```
 
-The builder writes `.work/images/xiribsd-OO.RR.rr-vv-YYYY-MM-DD.iso`.
-It reads the major, minor and patch numbers from the prepared NetBSD source
+The output includes the ISO, `.iso.sha256` and `.iso.sources.json`. The
+`xiriprep` section of the source record identifies this build and its
+base. The inherited `composition` section describes the revision 05 graphics
+and kernel. [Regenerate the CD profiles from original media](../lab/irix-cds/README.md#verify-the-cd-profiles)
+
+**Recreate revision 05 from the tested native binaries.** Use NetBSD-xiri
+at `060462d9d8ff` and an existing NetBSD tools directory. Keep the revision
+04 ISO, EFS and Xorg update CDs, and the native Newport archive at the
+paths listed in the [composition script](../lab/native-iso/compose-rev05.py).
+It verifies their hashes, creates new sets, runs the same workstation
+assembler and writes an ISO, SHA-256 file and source record. No IRIX
+disk is used. Choose an empty output directory when replaying a build.
+
+```sh
+lab/native-iso/compose-rev05.py --tools .work/netbsd-irix-build/tools \
+  --src ../NetBSD-xiri --inputs .work --output-dir .work/images
+```
+
+**Build a new baseline from source.** The following command builds the
+standard NetBSD and Xiri components, including both readers. The separate
+composition steps above supply the qualified accelerated graphics bundle.
+
+```sh
+scripts/build-xiribsd-iso.py --work .work/native-indy --xiri-version 08 --output-dir .work/baseline
+```
+
+By default the builder writes `.work/images/xiribsd-OO.RR.rr-vv-YYYY-MM-DD.iso`.
+The example sends the baseline build to `.work/baseline` to keep it
+separate from the accelerated installer. The builder reads the major,
+minor and patch numbers from the prepared NetBSD source
 tree, using two digits per component and `00` for an omitted patch level.
 `vv` is the project's own installer revision, starting at `01`. Set it with
 `--xiri-version` when issuing a new revision. The date comes from the
@@ -97,16 +160,16 @@ The stock 32-bit recovery kernel is `netbsd.stock`.
 
 ### Donor preparation roadmap
 
-The first target is an Indy. One native XiriBSD ISO should support two
-separately tested installations, one using a 6.5.22f donor and one using
-a 6.5.30f donor. Build both project donors from original media. Also test
+Use the same native Indy ISO on separate blank disks for each release and
+input method. Test 6.5.22f and 6.5.30f directly from the original CDs and
+from project donors built from those media. Also test
 the same ISO with an installed disk from outside the project, retaining
 that disk's stream and provenance. An owner can build the ISO before obtaining
 or attaching a donor. The existing private desktop CDs and CHDs include
 imported SGI files. They serve as references for the finished desktop.
 
 The workstation builder supplies the kernel, module, userland, patched Xorg,
-native xdm, desktop services and the on-target donor installer. The original November 27
+native xdm, desktop services and the on-target readers. The original November 27
 ISO predates that command. An installed Indy can add it from the tools CD.
 [Run xiriprep on the Indy](XIRIPREP.md).
 [NetBSD and Xorg source changes](NETBSD-UPSTREAM.md#display-xfs-and-session-work-have-separate-destinations).
@@ -149,7 +212,7 @@ label. The shared starting sector is specific to these two installations.
 
 **Acceptance.** Boot the ISO on an emulated Indy with a blank disk and no
 donor attached. Install, eject the ISO, reboot and log in to native ctwm.
-Repeat from that base separately for each donor release. Run `xiriprep`
+Repeat from that base separately for each release and source. Run `xiriprep`
 for an ordinary account, log in to full-screen 4Dwm, and exercise winterm,
 Icon Catalog and the saved Screen Saver. Confirm a second account still
 gets ctwm and a repeat import preserves the first user's preferences. Keep
@@ -460,7 +523,10 @@ its own [fresh-install acceptance criteria](#donor-preparation-roadmap).
   extraction caches and test instances after saving the results. Retain only the
   selected package/image and compact provenance needed to reproduce it.
 
-Original IRIX `inst`/Software Manager support remains a separate milestone for
-ongoing application installation, upgrades and removal. This importer bootstraps
-the desktop; copying files does not establish IRIX package installation history.
-After `xiriprep`, bootstrap the matching SGI history and desktop launcher to install additional applications. [Installing from the original SGI CDs](results/2026-12-12-sgi-install-cds.md) · [Freeware and software maintenance](IRIX-SOFTWARE.md) · [Roadmap](ROADMAP.md).
+Revision 08 uses SGI `inst` to initialize the prerequisite package history
+and registers the Software Manager launcher during `--cds`. On a prepared
+6.5.22f or 6.5.30f donor installation, use `--software-cds` once with the
+matching original discs. The donor's package database stays on the donor.
+[Install applications](XIRIPREP.md#install-software-from-4dwm) ·
+[Original SGI discs](results/2026-12-12-sgi-install-cds.md) ·
+[Freeware and software maintenance](IRIX-SOFTWARE.md) · [Roadmap](ROADMAP.md)

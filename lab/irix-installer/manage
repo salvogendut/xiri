@@ -37,7 +37,12 @@ while IFS= read -r m; do
 done <<EOF
 $(mount -t cd9660,efs | sed -En 's,^.* on (/.*) type (cd9660|efs) .*,\1,p')
 EOF
-test "$#" -gt 0 || fail 'Mount an EFS or ISO-9660 disc containing a dist directory.'
+if test "$#" -eq 0; then
+    echo 'No software disc found. Insert an IRIX or Freeware CD with a dist directory.'
+    echo 'When the disc is mounted, open Software Manager again. Press Return to close.'
+    IFS= read -r unused || :
+    exit 1
+fi
 if test "$#" -gt 1; then
     printf 'Disc number: '; IFS= read -r choice
     case "$choice" in ''|*[!0-9]*|0) exit 1 ;; esac

@@ -1,7 +1,7 @@
 #!/bin/sh
-# Install the shared tree from the donor and plan identified by xiriprep.
+# Install the shared tree from the source and plan identified by xiriprep.
 set -eu
-PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/X11R7/bin
+PATH=/bin:/usr/bin:/sbin:/usr/sbin:/usr/X11R7/bin
 export PATH
 umask 022
 fail() { echo "xiriprep: $*" >&2; exit 1; }
@@ -11,6 +11,7 @@ share=/usr/local/share/xiri
 profile=${3:-$release.plan}
 case "$release/$profile" in
     "$release/$release.plan"|6.5.22f/6.5.22f-ip28.plan|6.5.30f/6.5.30f-ip30.plan) ;;
+    6.5.22f/6.5.22f.cds|6.5.30f/6.5.30f.cds) test -z "$image" || exit 2 ;;
     *) exit 2 ;;
 esac
 plan=$share/plans/$profile
@@ -60,13 +61,49 @@ if test "$need" = yes; then
         free=$(df -Pk "$dir" | awk 'END {print $4}')
         test "$free" -ge "$2" || fail "$dir needs $2 KiB free ($free available)"
     }
-    check_space "$state" 196608
+    case $profile in
+        *.cds) check_space "$state" 212992 ;; # includes private inst input
+        *) check_space "$state" 196608 ;;
+    esac
     check_space /emul 188416
     check_space "$share" 8192
     mkdir "$work/tree"
-    /usr/local/libexec/xiri/xiri-donor-read --extract "$plan" "$image" "$work/tree"
+    case $profile in
+        *.cds) /usr/local/libexec/xiri/read-cds.sh "$plan" "$work/tree" ;;
+        *) /usr/local/libexec/xiri/xiri-donor-read --extract "$plan" "$image" "$work/tree" ;;
+    esac
+    # SGI clock uses fmfindfont("Iris") in the IRIX tree. The Xorg Scr*
+    # fonts in $share/fonts are a different set. Both CD selections include
+    # these files, but a custom donor may lack the optional font product.
+    fonts=/emul/irix/usr/lib/X11/fonts
+    case $profile in
+        6.5.22f.plan|6.5.30f.plan)
+            mkdir "$work/iris"
+            if /usr/local/libexec/xiri/xiri-donor-read --extract "$share/plans/iris.fonts" "$image" "$work/iris"; then
+                mkdir -p "$work/tree${fonts%/*}"
+                mv "$work/iris$fonts" "$work/tree$fonts"
+            else
+                echo 'xiriprep: SGI Iris fonts unavailable on donor. Clock needs these fonts.' >&2
+            fi ;;
+    esac
+    misc=$work/tree$fonts/misc
+    if test -d "$misc"; then
+        LC_ALL=C mkfontdir "$misc"
+        test "$(sha256 -q "$misc/fonts.dir")" = 5aff3ddd1a3b26812f72b7ddd295c2319afc05a7a5238386494afc2c325bd334 ||
+            fail 'unexpected SGI Iris font index'
+    fi
     cp "$work/identity" "$work/inputs"
     mv "$work/inputs" "$state/inputs"
+    # Keep the verified inst input through interrupted publication. A normal
+    # rename preserves the sparse software archives on the state filesystem.
+    if test -d "$work/tree/inst"; then
+        if test -e "$state/cd-inst" || test -L "$state/cd-inst"; then
+            owned "$state/cd-inst" || fail 'unexpected SGI installer staging directory'
+            rm -rf "$state/cd-inst"
+        fi
+        cp "$work/identity" "$work/tree/inst/.xiri-install-inputs"
+        mv "$work/tree/inst" "$state/cd-inst"
+    fi
     for dest in /emul/irix "$share/fonts"; do
         owned "$dest" && continue
         parent=$(dirname "$dest")
@@ -103,7 +140,19 @@ fi
 if test "$(hostname)" = xiriindy && ! getent hosts xiriindy | grep -Eq '^[0-9]+([.][0-9]+){3}[[:space:]]'; then
     printf '\n127.0.0.1\txiriindy\n' >> /etc/hosts
 fi
+case $profile in
+    *.cds)
+        # fftr needs the published IRIX loader and libraries. Generate the
+        # SGI tables before the runtime overlays the Xiri application rules.
+        /usr/local/libexec/xiri/build-cd-filetypes.sh "$share/plans/$release.plan" ;;
+esac
 sh "$work/native/install.sh" --enable-xdm
+case $profile in
+    *.cds)
+        owned "$state/cd-inst" || fail 'missing matching SGI installer records'
+        /bin/sh /usr/local/libexec/xiri/software/prepare-live-base.sh --staged "$state/cd-inst" ||
+            fail 'could not initialize Software Manager. See /emul/irix/var/inst/xiri-base/base.log' ;;
+esac
 mkdir -p /emul/irix/etc
 mkfontdir "$share/fonts"
 # The native installer may already have written just the server flags here.
@@ -112,4 +161,5 @@ if ! ( . /etc/rc.subr; load_rc_config xdm; checkyesno xdm ); then
 fi
 cp "$work/identity" "$work/installed"
 mv "$work/installed" "$state/installed"
+case $profile in *.cds) rm -rf "$state/cd-inst" ;; esac
 echo "Installed the shared IRIX $release desktop. Reboot to start its desktop services."

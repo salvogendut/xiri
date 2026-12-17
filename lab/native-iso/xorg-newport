@@ -1,0 +1,12 @@
+#!/bin/sh
+# xdm appends its own authorization arguments. Keep them intact on exec.
+set -eu
+modules=/usr/X11R7/lib/modules
+driver=$modules/dri/swrast_dri.so
+if [ "$(/usr/bin/readlink "$driver")" = xiri-swrast.so.0 ]; then
+    export XIRI_NEWPORT_SWAP_PROBE=1 XIRI_NEWPORT_CONTINUOUS=fifo XIRI_NEWPORT_POSTDEPTH=1
+    export SOFTPIPE_ROWS=true SOFTPIPE_ROW_FIFO=true SOFTPIPE_TRANSFORM=true SOFTPIPE_BATCH=true
+    export SOFTPIPE_ROW_INTERVALS=true SOFTPIPE_ROW_RETAIN=true SOFTPIPE_ROW_COMPOSE=true SOFTPIPE_ROW_STREAM=true
+    set -- "$@" -modulepath "/usr/local/lib/xiri-newport-glx/modules,$modules"
+fi
+exec /usr/X11R7/bin/Xorg "$@"

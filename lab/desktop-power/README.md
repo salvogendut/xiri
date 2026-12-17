@@ -6,6 +6,8 @@ Xiri keeps the label and supplies the same action in the 4Dwm desktop
 menu next to **Log Out**. The session runs as the authenticated user.
 NetBSD's base `/sbin/shutdown` grants execution to root and the
 `operator` group. On the two development disks `xiritest` is an operator.
+From Indy installer revision 08, `xiriprep` adds a selected `wheel` user
+to `operator` by default. [Account options](../../docs/XIRIPREP.md#allow-desktop-shutdown-for-an-existing-account)
 
 **Cancel** is the default. Confirming **Shut Down** records a request in
 the user's private session directory and initiates normal logout. After
@@ -14,6 +16,12 @@ executes the fixed command `/sbin/shutdown -p now`. Starting `shutdown`
 earlier made the initiating session count the privileged shutdown process
 as a remaining application. Other active desktops are saved by
 `xiri_sessions` during NetBSD shutdown.
+
+The [CD installer check](../irix-cds/README.md#test-an-integrated-installer)
+with `--check-wheel --freeware-cd` and the Freeware CD image creates a new
+login, installs a game and runs it. It then cancels shutdown from Toolchest
+and confirms it from the desktop menu. The final check waits for the
+emulator to report power-off.
 
 ## Build and install the v6 update
 

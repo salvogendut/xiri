@@ -1,5 +1,10 @@
 # Original installer and persistent-home lab
 
+For a new Indy installation use the [revision 08 Software Manager
+procedure](../../docs/XIRIPREP.md#install-software-from-4dwm). The same
+SGI launcher and history setup now run during the CD import. The
+separate lab media below are useful for reproducing older tests.
+
 This lab follows the user's selected workflow: original IRIX `inst`, then
 Software Manager, installing xmahjongg so its own hooks create a **Freeware**
 Icon Catalog entry. See the [software plan](../../docs/IRIX-SOFTWARE.md) and

@@ -434,11 +434,13 @@ preserving an existing `/etc/rc.conf.d/xiri_sessions` configuration.
 asks for confirmation. The desktop supervisor runs `/sbin/shutdown -p now`
 as the logged-in user after saving and reaping its clients. The normal
 shutdown hooks handle other desktops. NetBSD installs `shutdown` as
-`root:operator` with mode `4554`. Updated versions of `xiriprep` add new users
-to `operator`. For existing users, see the [account preparation and shutdown
-instructions](../docs/XIRIPREP.md#allow-desktop-shutdown-for-an-existing-account).
-The group takes effect at the user's next login. Membership also grants
-the usual NetBSD operator device access. Users without shutdown permission
+`root:operator` with mode `4554`. Starting with Indy installer revision 08,
+`xiriprep` adds new accounts and the selected `wheel` user to `operator`
+by default. It also offers `wheel` on account creation for Software
+Manager and `su -` with the root password. Group changes take effect at
+the next login. Membership in `operator` also allows raw disk reads.
+See the [account options](../docs/XIRIPREP.md#allow-desktop-shutdown-for-an-existing-account).
+Users without shutdown permission
 see a message and retain their session. [Indy tests and launchers](../docs/XIRI-IMAGE.md#power-off-from-toolchest-or-4dwm).
 
 Use NetBSD `shutdown -r now` to reboot or `shutdown -h now` to halt with an

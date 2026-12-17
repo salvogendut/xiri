@@ -18,18 +18,18 @@ Each user can select the IRIX desktop or keep their native NetBSD session.
 
 The standard way to create a Xiri system is to **install XiriBSD, then run
 `xiriprep` as root on the installed machine**. The Indy is the reference platform.
-The installer ISO contains NetBSD, native Xiri tools and donor profiles.
-All IRIX executables, libraries, fonts and desktop artwork come from your own donor disk.
+The [native installer](docs/INSTALL-INDY-PRISMATIC.md) contains NetBSD,
+Xiri and import instructions. You supply the IRIX software from either source.
 
-1. On a fresh Indy, install from the native XiriBSD ISO and boot from disk. If you already installed the earlier native ISO, add the tools CD to your existing system. [Fresh install in Prismatic](docs/INSTALL-INDY-PRISMATIC.md) · [Tools CD for an existing Indy](docs/XIRIPREP.md#use-the-tools-cd-on-an-existing-indy)
-2. Mount the media containing your installed IRIX disk image. The reference
-   releases are 6.5.22f and 6.5.30f. The installer also recognizes the
-   independently distributed SuperIRIX Indy 6.5.22m.
-   Give `xiriprep` the path to the CHD or raw file and the NetBSD login to prepare. [Using xiriprep](docs/XIRIPREP.md)
+| Your media | Run one command for your NetBSD login |
+| --- | --- |
+| [Installed IRIX disk](docs/XIRIPREP.md#read-a-donor-from-external-media) in CHD or raw format | `/usr/local/sbin/xiriprep --source /mnt/irix.chd --user alice` |
+| [Original IRIX CDs](docs/XIRIPREP.md#read-original-irix-cds) for 6.5.22f or 6.5.30f | `/usr/local/sbin/xiriprep --cds 6.5.22f --user alice` |
 
 On the first import, `xiriprep` installs the shared 4Dwm desktop, fonts and
-native services. Reboot and log in through xdm as the selected user. Other
-users keep their own desktop. [Build the native Indy ISO](docs/XIRI-INSTALLATION.md#build-the-native-indy-iso) · [Try a tested desktop image](docs/XIRI-IMAGE.md#indy-images-created-with-xiriprep)
+native services. Review [account permissions](docs/XIRIPREP.md#allow-desktop-shutdown-for-an-existing-account)
+before creating a user. Reboot and log in through xdm as the selected user.
+Other users keep their own desktop. [Install applications with SGI Software Manager](docs/XIRIPREP.md#install-software-from-4dwm) · [Build the native Indy ISO](docs/XIRI-INSTALLATION.md#build-the-native-indy-iso) · [Try a tested desktop image](docs/XIRI-IMAGE.md#indy-images-created-with-xiriprep)
 
 The [XiriBSD project website](https://xiribsd.org/) supports development and
 distribution of XiriBSD. ISO and CHD images will be available there when they
@@ -43,7 +43,7 @@ ctwm with the 6.5.22 and 6.5.30 disk images. Physical testing is still ahead.
 
 | SGI workstation | Tested configuration | What works in emulation |
 | --- | --- | --- |
-| Indy | R4400 (6.5.22f) or R5000 (6.5.30f), Newport | Reference desktop with accelerated 2D graphics, SGI file playback and Audio Panel controls. The updated Indy driver also records with SGI’s `sfrecord` on both releases. [Microphone checks](docs/results/2026-11-27-indy-microphone.md) · [Indy images and audio](docs/XIRI-IMAGE.md#clean-indy-audio-images) · [Experimental Newport 3D and Maze tests](docs/results/2026-12-15-indy-maze-rows.md) |
+| Indy | R4400 (6.5.22f) or R5000 (6.5.30f), Newport | [Installer revision 08](docs/results/2026-12-17-indy-installer-08.md) supports donor images and original CDs. Accelerated 2D and experimental [3D](docs/results/2026-12-15-indy-maze-rows.md) are enabled by default on 24-bit Newport. [Audio playback](docs/XIRI-IMAGE.md#clean-indy-audio-images) and [microphone recording](docs/results/2026-11-27-indy-microphone.md) work on both releases. |
 | Indigo2 | R10000, High IMPACT | Graphical boot console and Xorg desktop with accelerated rectangle fills. [Graphics checks](docs/results/2026-11-22-ip28-2d.md) |
 | O2 | R10000, CRIME graphics | Accelerated Xorg desktop, graphical boot console, persistent SCSI storage and MEC Ethernet. [Display](docs/results/2026-11-23-o2-frame.md) · [Disk and networking](docs/results/2026-11-23-o2-io.md) |
 | Octane | R10000, Solid IMPACT (6.5.22) or High IMPACT (6.5.30) | Boots from SCSI with a graphical console and full-screen Xorg. Desktop services use loopback. IOC3 Ethernet is still open. [Octane desktop](docs/results/2026-11-23-octane-xdm.md) |

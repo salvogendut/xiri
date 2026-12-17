@@ -5,21 +5,11 @@ from datetime import date
 import fcntl
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 
-from xiri_lab.native_iso import assemble
+from xiri_lab.native_iso import assemble, build_readers, installer_filename
 from xiri_lab.native_sources import ROOT, prepare
-
-
-def installer_filename(src, xiri_version, build_date):
-    release = subprocess.check_output(['sh', src / 'sys/conf/osrelease.sh'], text=True).strip()
-    parts = re.fullmatch(r'([0-9]+)\.([0-9]+)(?:\.([0-9]+))?(?:_[A-Za-z0-9_]+)?', release)
-    if not parts:
-        raise ValueError(f'Cannot determine the numeric NetBSD release from {release!r}')
-    version = '.'.join(f'{int(part):02d}' for part in parts.groups(default='0'))
-    return f'xiribsd-{version}-{xiri_version:02d}-{build_date.isoformat()}.iso'
 
 
 def main():
@@ -97,18 +87,10 @@ def run_build(args, work):
     subprocess.run(prefix + ['sh', ROOT / 'lab/ip28-kernel/build-module.sh', src, tools64, work / 'module64'],
                    env=env, check=True)
     build(32, 'release')
-    reader = work / 'xiriprep-build'
-    for cmd in (
-            ['cmake', '-S', ROOT / 'packaging/xiriprep', '-B', reader,
-             f'-DNETBSD_SRC={src}', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_SYSTEM_NAME=NetBSD',
-             '-DCMAKE_SYSTEM_PROCESSOR=mips', f'-DCMAKE_SYSROOT={work / "dest32"}',
-             f'-DCMAKE_C_COMPILER={work / "tools32/bin/mipseb--netbsd-gcc"}'],
-            ['cmake', '--build', reader, '--target', 'xiri-donor-read', '-j', str(args.j)],
-            ['cmake', '--install', reader, '--prefix', work / 'xiriprep-stage/usr/local'],
-            ['python3', ROOT / 'packaging/xiriprep/build-runtime.py', '--work', work / 'desktop-build',
-             '--tools', work / 'tools32', '--sysroot', work / 'dest32',
-             '--output', work / 'xiriprep-stage/usr/local/share/xiri/desktop-runtime.tgz']):
-        subprocess.run(prefix + cmd, env=env, check=True)
+    build_readers(work, args.j, prefix=prefix, env=env)
+    subprocess.run(prefix + ['python3', ROOT / 'packaging/xiriprep/build-runtime.py', '--work', work / 'desktop-build',
+                   '--tools', work / 'tools32', '--sysroot', work / 'dest32',
+                   '--output', work / 'xiriprep-stage/usr/local/share/xiri/desktop-runtime.tgz'], env=env, check=True)
     assemble(work, output, pins)
 
 

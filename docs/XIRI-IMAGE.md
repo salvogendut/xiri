@@ -7,8 +7,9 @@ disks with a sample ISO already in the drive. Run the launcher for your
 release and press **Ctrl+P**. [Prismatic launchers and CD test](results/2026-11-27-indy-cdrom.md#ready-to-boot-prismatic-systems)
 
 The following local test images were installed from revision 03 on blank
-disks. Each imported its own IRIX donor. For a fresh revision 04 system,
-follow the [Indy installation guide](INSTALL-INDY-PRISMATIC.md).
+disks. Each imported its own IRIX donor. For a fresh revision 08 system,
+follow the [Indy installation guide](INSTALL-INDY-PRISMATIC.md) and choose
+an installed IRIX image or a set of original CDs.
 To run a prepared revision 03 disk in graphical IRIS, use the launcher
 from the Xiri checkout.
 

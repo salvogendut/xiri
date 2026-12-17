@@ -267,9 +267,10 @@ images. The previous native-color images are unchanged.
 
 This path accelerates a subset of indirect GLX on an emulated 24-bit
 Newport. It uses RGB444 for each displayed buffer, retains RGB888 for
-reads and falls back to Mesa when a draw is ineligible. It has not been
-qualified on physical hardware, on other SGI graphics devices or as a
-replacement for the XiriBSD installer modules.
+reads and falls back to Mesa when a draw is ineligible. It remains
+untested on physical hardware and other SGI graphics devices. The
+[subsequent revision 05 installer checks](2026-12-16-indy-installer.md)
+cover the default xdm configuration and the standard renderer option.
 
 ## Local reproduction files
 

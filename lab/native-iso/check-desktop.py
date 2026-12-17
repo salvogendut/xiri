@@ -17,6 +17,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from xiri_lab import Guest, load_probe, sha256
+from xiri_lab.clock_fonts import FONT_DIR, FONT_HASHES, INDEX, INDEX_SHA
 from xiri_lab.vino import FRAME_BYTES, verify_frames
 
 
@@ -31,13 +32,15 @@ native = load('native_iso_check', 'lab/native-iso/check-install.py')
 saver = load('native_saver_check', 'lab/sgi-saver/check.py')
 
 
-def donor_medium(donor, work, makefs):
+def donor_medium(donor, work, makefs, *, raw=False):
     if makefs:
         directory = work / 'donors'
         directory.mkdir()
-        shutil.copyfile(donor, directory / 'IRIX donor.chd')
+        shutil.copyfile(donor, directory / ('IRIX donor.img' if raw else 'IRIX donor.chd'))
         output = work / 'donors.ffs'
-        subprocess.run([makefs, '-t', 'ffs', '-B', 'be', '-o', 'version=2',
+        # One large image needs few inodes. The default bytes-per-inode
+        # estimate for the 8 GiB donor exceeds makefs's signed 32-bit field.
+        subprocess.run([makefs, '-t', 'ffs', '-B', 'be', '-o', 'version=2,density=1048576',
                         output, directory], check=True)
         return output
     output = work / 'donor.iso'
@@ -69,7 +72,26 @@ def poweroff(lab):
     raise RuntimeError('IRIS did not observe the guest powering off')
 
 
-def prepare(guest, release, filesystem):
+def shutdown_selection(guest, prep, check_wheel):
+    """Test the sysinst wheel choice or the explicit grant on older installers."""
+    if not check_wheel:
+        return prep + ' --allow-shutdown'
+    guest.command('usermod -G wheel xiritest && before=$(sha256 -q /etc/group)')
+    notice = 'add xiritest to operator'
+    if notice not in guest.command(prep + ' --check'):
+        raise ValueError('Missing wheel shutdown preview')
+    if notice in guest.command(prep + ' --no-shutdown --check'):
+        raise ValueError('Shutdown opt-out ignored')
+    guest.command('test "$before" = "$(sha256 -q /etc/group)"')
+    return prep
+
+
+def verify_wheel(guest):
+    for group in ('wheel', 'operator'):
+        guest.command(f'id -Gn xiritest | tr " " "\\n" | grep -qx {group}')
+
+
+def prepare(guest, release, filesystem, *, raw=False, check_wheel=False):
     cmd = guest.command
     mount = 'ffs /dev/sd1c' if filesystem else 'cd9660 /dev/cd0a'
     cmd(f'mkdir -p /cdrom && mount -r -t {mount} /cdrom')
@@ -79,7 +101,9 @@ def prepare(guest, release, filesystem):
     prefs = '/usr/people/xiritest/.Xresources'
     cmd(f"su -f xiritest -c 'echo \"UXTerm*scrollBar: true\" > {prefs}; echo \"exec ctwm\" > ~/.xsession'")
     cmd(f'prefhash=$(sha256 -q {prefs}); prephome=/usr/people/xiritest')
-    prep = """/usr/local/sbin/xiriprep --source '/cdrom/IRIX donor.chd' --user xiritest --allow-shutdown"""
+    image = 'IRIX donor.img' if raw else 'IRIX donor.chd'
+    prep = shutdown_selection(guest, f"/usr/local/sbin/xiriprep --source '/cdrom/{image}' --user xiritest",
+                              check_wheel)
     denied = """su -f xiritest -c 'test ! -x /sbin/shutdown'"""
     checked = cmd(f'{prep} --check && test ! -e /var/db/xiri-install && {denied}')
     profile = next((line.split(': ', 1)[1] for line in checked.splitlines()
@@ -95,8 +119,16 @@ def prepare(guest, release, filesystem):
         'test ! -e /var/db/xiri-install/installed && grep -qx "exec ctwm" "$prephome/.xsession"')
     cmd('mv /tmp/expected.plan "$plan"')
     cmd(prep, 1800)
+    if check_wheel:
+        verify_wheel(guest)
     cmd('groupsum=$(sha256 -q /etc/group)')
     cmd(prep, 240)
+    if raw:
+        # A matching release number alone cannot switch the shared installation
+        # from a donor to the original CD profile, even for a different login.
+        conflict = cmd(f'! /usr/local/sbin/xiriprep --check --cds {release} --user native')
+        if 'existing desktop was prepared with a different profile' not in conflict:
+            raise ValueError(f'Unexpected CD selection result: {conflict}')
     cmd("""test "$groupsum" = "$(sha256 -q /etc/group)" && su -f xiritest -c 'test -x /sbin/shutdown' && """
         """su -f native -c 'test ! -x /sbin/shutdown'""")
     cmd(f'test "$prefhash" = "$(sha256 -q {prefs})" && grep -qx "exec ctwm" "$prephome/.xsession.before-xiriprep" && '
@@ -199,7 +231,42 @@ def inactive_video_service(guest, *, donor_has_videod):
     return dict(donor_executable=donor_has_videod, running=False, local_socket=False)
 
 
-def desktop(guest, output, password, *, check_vino=False, check_camera_icon=False, check_no_videod=False):
+def early_login(guest, output):
+    """Check that the first xdm attempt explains missing boot services."""
+    q = saver.desktop
+    q.greeter(guest)
+    guest.command('test ! -f /var/run/xiri-pty-ready')
+    q.login(guest, 'xiritest')
+    guest.wait_for('grep -q "xiri_devices" /usr/people/xiritest/.xsession-errors && '
+                   'xwininfo -root -tree | grep -q "IRIX desktop unavailable"', 45)
+    guest.command('grep -q "reboot XiriBSD" /usr/people/xiritest/.xsession-errors')
+    path = output / 'early-xdm.png'
+    guest.lab.ci('screenshot', str(path))
+    guest.monitor('key Return')
+    q.greeter(guest)
+    return sha256(path)
+
+
+def catalog_clock(guest, output):
+    """Double-click the SGI clock in DesktopTools, independent of the session xclock."""
+    fonts = '/emul/irix/' + FONT_DIR
+    for name, digest in {**FONT_HASHES, INDEX: INDEX_SHA}.items():
+        guest.command(f'test "$(sha256 -q {fonts}{name})" = {digest}')
+    x, y = saver.raise_catalog(guest)
+    guest.monitor(f'ptr click {x+435} {y+461} left')
+    guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: DesktopTools"', 60)
+    # The title changes before the first row is drawn.
+    time.sleep(3)
+    guest.monitor(f'ptr click {x+370} {y+73} left 2')
+    result = saver.desktop.check_clock_window(
+        guest, output, lambda path: guest.lab.ci('screenshot', str(path)))
+    guest.monitor(f'ptr click {x+65} {y+461} left')
+    guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: Applications"', 60)
+    return result
+
+
+def desktop(guest, output, password, *, check_vino=False, check_camera_icon=False,
+            check_no_videod=False, check_clock=False):
     q = saver.desktop
     q.greeter(guest)
     guest.command('test -f /var/run/xiri-pty-ready && /etc/rc.d/xiri_famd status && /etc/rc.d/rpcbind status')
@@ -230,6 +297,8 @@ def desktop(guest, output, password, *, check_vino=False, check_camera_icon=Fals
         raise ValueError(dimensions)
     handoff = guest.read_text('cat "$job/handoff"').strip()
     guest.lab.ci('screenshot', str(output / 'desktop.png'))
+    if check_clock:
+        captured['sgi_clock'] = catalog_clock(guest, output)
     saver.logout(guest)
     animation = saver.check_session(guest, check_next_login=True)
     for key in ('key type native', 'key Return', 'key type ' + password, 'key Return'):
@@ -281,10 +350,10 @@ def run(args, work):
     expected_hash = args.donor_sha256
     if not expected_hash:
         pin = json.loads((ROOT / 'lab/irix-donor' / (args.release + '.json')).read_text())
-        expected_hash = pin['chd_sha256']
+        expected_hash = pin['raw_sha256' if args.raw else 'chd_sha256']
     if sha256(args.donor) != expected_hash:
         raise ValueError(f'Donor differs from the expected {args.release} disk')
-    medium = donor_medium(args.donor.resolve(), work, args.makefs)
+    medium = donor_medium(args.donor.resolve(), work, args.makefs, raw=args.raw)
     disk = work / 'blank.raw'
     with disk.open('xb') as stream:
         stream.truncate(6 * 1024**3)
@@ -299,7 +368,10 @@ def run(args, work):
     slot = '[scsi.2]\noverlay = true' if args.makefs else '[scsi.6]\ncdrom = true'
     prep.config_text += f'{slot}\npath = {json.dumps(str(medium))}\n'
     try:
-        receipt = prepare(cold_root(prep), args.release, args.makefs)
+        guest = cold_root(prep)
+        receipt = prepare(guest, args.release, args.makefs, raw=args.raw, check_wheel=args.check_wheel)
+        if args.check_early_login:
+            warning = early_login(guest, args.output.resolve())
         poweroff(prep)
     finally:
         prep.close()
@@ -314,6 +386,7 @@ def run(args, work):
         guest.command('test "$(hostname)" = xiriindy && getent hosts xiriindy >/dev/null')
         result = desktop(guest, args.output.resolve(), password,
                          check_vino=args.check_vino, check_camera_icon=args.check_camera_icon,
+                         check_clock=args.check_clock,
                          check_no_videod=args.release == '6.5.30f')
         poweroff(boot)
     finally:
@@ -347,8 +420,12 @@ def run(args, work):
             poweroff(games)
         finally:
             games.close()
+    if args.check_early_login:
+        result['early_xdm_sha256'] = warning
     result.update(release=args.release, cpu=cpu, receipt=receipt, clean_poweroff=True,
+                  wheel_shutdown_default=args.check_wheel,
                   installer_sha256=sha256(args.iso), donor_sha256=sha256(args.donor),
+                  donor_format='raw' if args.raw else 'chd', medium='ffs' if args.makefs else 'cd9660',
                   iris_sha256=sha256(probe.IRIS))
     (args.output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
 
@@ -358,15 +435,24 @@ if __name__ == '__main__':
     for name in ('iso', 'donor', 'emulator', 'serial-prom', 'output'):
         parser.add_argument('--' + name, required=True, type=Path)
     parser.add_argument('--release', choices=['6.5.22f', '6.5.22m', '6.5.30f'], required=True)
+    parser.add_argument('--check-early-login', action='store_true',
+                        help='try xdm before the required reboot and check its explanation')
+    parser.add_argument('--check-clock', action='store_true',
+                        help='verify the SGI font set and launch Clock from DesktopTools')
+    parser.add_argument('--check-wheel', action='store_true',
+                        help='test the default shutdown grant for an existing wheel user')
     parser.add_argument('--check-vino', action='store_true',
                         help='exercise native IndyCam capture in the installed desktop session')
     parser.add_argument('--check-camera-icon', action='store_true',
                         help='also cold-boot the 6.5.22f Indy with and without its digital camera')
     parser.add_argument('--makefs', type=Path, help='NetBSD nbmakefs for donors on a second FFS disk')
-    parser.add_argument('--donor-sha256', help='expected CHD hash for an independently installed donor')
+    parser.add_argument('--raw', action='store_true', help='use the raw donor digest and supply the image on FFS')
+    parser.add_argument('--donor-sha256', help='expected disk image hash for an independently installed donor')
     parser.add_argument('--software-cd', type=Path, help='release-specific installer supplement')
     parser.add_argument('--freeware-cd', type=Path, help='May 2004 Freeware disc 4')
     args = parser.parse_args()
+    if args.raw and not args.makefs:
+        parser.error('the raw reference disks require --makefs for a second FFS disk')
     if args.check_camera_icon:
         if args.release != '6.5.22f':
             parser.error('the Indy VINO desktop test requires the 6.5.22f Indy donor')

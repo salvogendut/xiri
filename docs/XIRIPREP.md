@@ -1,19 +1,123 @@
 # Prepare an IRIX desktop account on XiriBSD
 
-Run `/usr/local/sbin/xiriprep` **as root inside XiriBSD**. The first run installs the shared
-desktop from an installed IRIX disk. The supported profiles include our
-6.5.22f and 6.5.30f installations and the independently distributed
-SuperIRIX Indy 6.5.22m. The
-machine uses one donor release. The examples select `xiritest`. Substitute
-your ordinary NetBSD login, or repeat the command to prepare another user.
+Run `/usr/local/sbin/xiriprep` **as root inside the installed XiriBSD system**.
+[Indy revision 08](INSTALL-INDY-PRISMATIC.md) includes both readers.
+Choose one source for the shared desktop on this system disk.
 
-The November 28 Indy installer includes all five desktop profiles, the
-account shutdown update, optical media support and the desktop microphone
-action. [Install the current ISO](INSTALL-INDY-PRISMATIC.md) · [Continue to the donor import](#read-a-donor-from-external-media)
+| What you have | Option | Release |
+| --- | --- | --- |
+| [Installed IRIX disk image](#read-a-donor-from-external-media) | `--source /path/to/irix.chd` or `--source /path/to/irix.img` | Detected from the donor, including the independent SuperIRIX 6.5.22m Indy |
+| [Original installation CDs](#read-original-irix-cds) | `--cds 6.5.22f` or `--cds 6.5.30f` | Select the edition that matches the discs |
+
+Use your ordinary NetBSD login in place of `xiritest`. If it is missing,
+`xiriprep` offers to create it. Add `--check` to preview either selection.
+In revision 08, confirming creation gives the new user `wheel` for
+[Software Manager](#install-software-from-4dwm) and `operator` for desktop
+shutdown. These also allow `su -` with the root password and raw disk reads.
+An existing `wheel` user gains `operator`. Other existing users keep their
+groups. [Options to change these defaults](#allow-desktop-shutdown-for-an-existing-account)
+
+After the first successful import, [reboot and log in](#check-the-first-login).
+For another user, repeat the same method and release with a different
+`--user`. Keep separate system disks for different releases or sources.
+
+## Read original IRIX CDs
+
+Start with a fresh installation. Leave one CD-ROM drive attached and
+unmounted. No donor image, previously installed IRIX system or additional
+tools CD is needed. Use **R4400** with the 6.5.22f set or **R5000** with
+6.5.30f for the tested Indy configurations.
+
+```sh
+/usr/local/sbin/xiriprep --check --cds 6.5.22f --user xiritest
+/usr/local/sbin/xiriprep --cds 6.5.22f --user xiritest
+```
+
+For 6.5.30f, change the release in both commands. The first command checks
+the local profile and lists the discs. The second prompts for Foundation 1,
+the matching Applications disc and the required overlays. It reads four
+discs for 6.5.22f and five for 6.5.30f. Press Return after each disc
+change. A wrong disc prompts again. Type `q` at a prompt to cancel.
+[Exact editions and Prismatic tray controls](../lab/irix-cds/README.md#try-it-on-an-indy) ·
+[SGI disc part numbers and demo sources](IRIX-RESOURCES.md#original-sgi-discs-and-demos)
+
+The reader mounts `/dev/cd0h` read-only and verifies the selected records
+before publishing them. The guest builds the icon tables with the imported
+SGI compiler. Revision 08 also sets up SGI Software Manager from the
+same discs. Later users can reuse this installation with
+`--cds` and the same release with the media detached.
+
+## Install software from 4Dwm
+
+On a fresh revision 08 **`--cds`** installation, reboot after the import
+and go straight to the desktop steps below. The SGI program, its
+prerequisites and package history come from your discs. The XiriBSD ISO
+contains the readers and launch scripts.
+
+**Installed donor or earlier desktop.** On a prepared 6.5.22f or 6.5.30f
+system with [revision 08 tools](#use-the-tools-cd-on-an-existing-indy),
+leave one CD drive available and run these
+commands as root. The first lists the required CDs. The second prompts for
+Foundation 1 and the matching first and second overlays. It keeps the
+desktop, accounts and existing installation receipt.
+
+```sh
+/usr/local/sbin/xiriprep --check --software-cds
+/usr/local/sbin/xiriprep --software-cds
+```
+
+`--software-cds` is a system operation. Omit `--user`. It reuses a
+registered installation on repeat runs and refuses to replace an unknown
+SGI history. Keep a separate disk for 6.5.22m. There is no matching
+Software Manager profile for that donor. Complete any pending first reboot
+before using the desktop.
+
+1. Insert an IRIX or Freeware CD with a `dist` directory and wait for
+   `/CDROM` to appear. Use trusted media since installation hooks run as root.
+2. Choose **Toolchest → System → Software Manager**. As a `wheel` user,
+   enter the **root password once** in the authorization terminal. Other
+   users need a `wheel` administrator to authenticate first. No additional
+   account or passwordless root access is needed for a `wheel` login.
+3. If prompted, select the drive by number. Press Return at **Product** to
+   browse the disc. To try the tested example on SGI Freeware May 2004 CD 4,
+   enter `fw_xmahjongg`, then `install`. Review the selection in Software
+   Manager and click **Start**. Close Software Manager after completion.
+4. If this creates the **Freeware** page, choose **Page → Exit** in the
+   running Icon Catalog, then **Toolchest → Find → Icon Catalog**. Open
+   **Freeware** and double-click **xmahjongg**. The game runs as the
+   desktop user.
+
+See [software installation and maintenance](IRIX-SOFTWARE.md) for product
+dependencies and known limitations. The initial import records only the
+verified prerequisite subsystems. It never imports a donor's entire package
+history.
 
 ## Use the tools CD on an existing Indy
 
-If you installed the earlier native or xiriprep ISO, boot your existing
+On a **revision 07 desktop**, keep a snapshot of the stopped disk. Build
+the current tools CD on the workstation from the native revision 08 ISO.
+
+```sh
+python3 scripts/package-xiriprep-tools.py \
+  .work/images/xiribsd-11.99.11-08-2026-12-17.iso \
+  .work/images/xiriprep-indy-rev08-tools.iso
+```
+
+Attach the tools CD at ID 6. If the desktop service mounted it at
+`/CDROM`, run `(cd / && tar -xzpf /CDROM/xiriprep.tgz)` as root.
+Otherwise use the manual mount commands below. Eject the tools CD,
+then [add Software Manager](#install-software-from-4dwm). Selecting an
+account again with the original import command reuses the shared desktop.
+The tools update by itself leaves group memberships and SGI history alone.
+
+### Earlier donor installations
+
+On a fresh **revision 05** installation the
+[supplemental CD](../lab/irix-cds/README.md#use-a-revision-05-installation)
+can add original CD support. Earlier kernels need the EFS optical drive
+support as well. Revisions 06 through 08 have the CD reader built in.
+
+For a **donor import on an earlier installation**, boot your existing
 system disk at SCSI ID 1. In Prismatic, attach
 `.work/images/xiriprep-indy-operator-tools.iso` at **F9 → Media → SCSI ID 6 → CD-ROM**.
 In a root shell on the guest, mount the CD, install the tools and unmount it.
@@ -117,13 +221,18 @@ Select the operating-system CHD from the archive. The second, Freeware CHD
 supplies optional package media. [Archive checksums and provenance](IRIX-RESOURCES.md#provenance-of-the-downloads-images)
 
 To make a second disk for Prismatic on the workstation, give NetBSD’s
-`nbmakefs` a directory containing only the CHD. Run the commands below from
-the Xiri checkout with a new work directory and output file.
+`nbmakefs` a directory containing only the standalone CHD or raw file.
+Run the commands below from the Xiri checkout with a new work directory
+and output file. Substitute your image for `irix65.chd` as needed.
+
+For a large single file, specify `density=1048576`. With the 8 GiB
+6.5.30f raw donor, the automatic estimate allocated so much space for
+inodes that the file could not fit in the resulting FFS image.
 
 ```sh
 mkdir .work/superirix-media
 cp --reflink=auto "$HOME/Downloads/irix65_chd/irix65.chd" .work/superirix-media/
-.work/netbsd-irix-build/tools/bin/nbmakefs -t ffs -B be -o version=2 \
+.work/netbsd-irix-build/tools/bin/nbmakefs -t ffs -B be -o version=2,density=1048576 \
   .work/superirix-donor.ffs .work/superirix-media
 ```
 
@@ -134,41 +243,83 @@ stopped donor first.
 
 ## Check the first login
 
-Run `shutdown -r now` as root and boot from the installed disk. At xdm, use
-the selected account’s usual credentials. On both tested Indys, 4Dwm opened
-at 1280×1024 with Toolchest, Icon Catalog, winterm and xclock. To check the
+**Reboot after the first import.** XiriBSD configures the IRIX devices
+early in the boot sequence. Logging out or restarting xdm leaves them
+unprepared. As root, run `shutdown -p now`, detach the import media, then
+boot the installed disk. If the media are already detached, use
+`shutdown -r now`. The user you created in sysinst can keep a home under
+`/home` and the same password.
+
+If you sign in too early, revision 07 or later displays **IRIX desktop unavailable**.
+Dismiss the message and reboot. If it persists after reboot, check
+`~/.xsession-errors`, `/var/run/xiri-pty-ready` and the boot messages for
+`xiri_devices`, `rpcbind` and `xiri_famd`. Selecting another user on a
+running, prepared machine does not require another reboot.
+
+At xdm, use the selected account’s usual credentials. On both tested
+Indys, 4Dwm opened at 1280×1024 with Toolchest, Icon Catalog, winterm
+and xclock. To check the
 Screen Saver, open its control panel, select Qix and click **Demo**. Press
 Space to return. Logging in as a user who kept the default XiriBSD session
-opens ctwm. [Results and screenshots for both releases](results/2026-11-27-xiriprep-desktop.md) ·
+opens ctwm. [Revision 08 test results](results/2026-12-17-indy-installer-08.md) ·
+[Reference screenshots for both releases](results/2026-11-27-xiriprep-desktop.md) ·
 [Start a tested Indy image](XIRI-IMAGE.md#indy-images-created-with-xiriprep)
+
+### Verify SGI Clock
+
+In **Icon Catalog → DesktopTools**, double-click **clock**. Look for a
+second, smaller clock whose hands move. The default `xclock` window uses
+different resources. The SGI program is `/emul/irix/usr/sbin/clock`.
+
+On fresh 6.5.22f and 6.5.30f Indy installations, revision 07 or later reads
+`ps2xlfd_map` and `misc/iris{10,12,13}.pcf.Z` from Overlay 1 or from
+the matching installed donor. It generates `misc/fonts.dir` and checks
+its digest. These files live under `/emul/irix/usr/lib/X11/fonts/`.
+A donor without this optional font set can still provide the desktop.
+The installer warns if the set is unavailable. Repeating account selection
+on an existing revision 06 desktop leaves its shared tree unchanged.
 
 ## What gets installed
 
-The reader locates the SGI volume’s root XFS filesystem and identifies the
+With `--source`, the reader locates the SGI volume’s root XFS filesystem and identifies the
 release and profile from the combined fingerprints of its shell, 4Dwm and
 Toolchest. The shell and 4Dwm alone are identical on the tested 6.5.22f and
 6.5.22m disks. Independently installed systems can have different libraries
 or optional components. [Donor comparison](results/2026-11-27-owner-donors.md)
 
-The reader verifies the executables, shared libraries, fonts,
+Both import paths verify the executables, shared libraries, fonts,
 desktop resources and original catalog links inside private staging directories.
 The published trees are `/emul/irix` and `/usr/local/share/xiri/fonts`. Allow
-192 MiB free on the filesystem containing `/var/db`, 184 MiB on the destination
+208 MiB free for CDs or 192 MiB for a donor on the filesystem containing
+`/var/db`, 184 MiB on the destination
 filesystem for `/emul`, and 8 MiB under `/usr/local/share/xiri`. On a typical
 single-filesystem Indy install, the staging tree is renamed into place.
 
 XiriBSD supplies the session launcher, native FAM daemon and service scripts.
 The first import builds the font index and filetypes, synchronizes account
 lookups and sets up rpcbind, desktop devices, session shutdown and xdm for
-the next boot. If verification fails, correct the donor or free the requested
+the next boot. If verification fails, check the selected media or free the requested
 space and rerun. A matching installation is reused for later logins. Use a
 separate system disk for the other IRIX release.
 
-On the reference 6.5.22f and 6.5.30f Indy profiles the updated importer also
-copies SGI’s `/usr/sbin/sfrecord`, `/usr/sbin/sfplay` and their two converters
-from `/usr/lib32/dmedia/audioconverters` into the same paths under `/emul/irix`.
-Rerunning it with the matching donor adds missing audio files to an existing
-desktop. If an independently installed donor omits these optional files,
+The base profiles omit the optional gEdit icons. SGI's filetype compiler
+can print [two warnings](results/2026-11-24-indy-fam-service.md) about
+`gedit.open.fti` and `gedit.closed.fti`. Wait for the desktop selection
+message before rebooting. A digest error or an unexpected compiled table
+is a failed import.
+
+### Audio and camera files
+
+The CD profiles include the matching audio files in the initial import.
+The 6.5.22f set also includes the Indy camera and recorder files below.
+With `--source`, the importer installs those files as supplements to the
+reference donor profiles. On an existing donor installation, rerunning
+`xiriprep` with that donor can add missing supplements.
+
+Both reference releases supply SGI’s `/usr/sbin/sfrecord`,
+`/usr/sbin/sfplay` and their two converters from
+`/usr/lib32/dmedia/audioconverters` at the same paths under `/emul/irix`.
+If an independently installed donor omits these optional files,
 the installer reports that and continues preparing the desktop. Recording
 requires the capture-capable Indy kernel, module and IRIS
 binary. [Record and play a sample](results/2026-11-27-indy-microphone.md)
@@ -176,7 +327,7 @@ binary. [Record and play a sample](results/2026-11-27-indy-microphone.md)
 For the original-media **6.5.22f Indy** profile, the camera supplement
 imports the SGI video server (`/usr/etc/videod`), its VINO defaults and n32
 board library, and `genDeviceIcons`, `vlinfo` and `vidtomem` from
-`/usr/sbin`. All six files come from the owner's disk and retain their
+`/usr/sbin`. All six files come from the owner's media and retain their
 IRIX paths under `/emul/irix`. Running the updated `xiriprep` a second time
 checks existing copies and preserves conflicting local files. The 6.5.30f
 O2 donor uses its own video hardware and skips this supplement.
@@ -192,8 +343,7 @@ For QuickTime movie export, the recorder also opens
 target's SHA-256, and installs the file at the path SGI opens under
 `/emul/irix`. The recorder supplement also imports the movie ports
 `mvaudio.so`, `mvrenderGL.so` and `mvopenglx.so` under
-`/emul/irix/usr/lib32/dmedia/movie/`. These libraries need mode 0555. Rerun the updated `xiriprep`
-with the same donor and login to add missing files to an existing desktop.
+`/emul/irix/usr/lib32/dmedia/movie/`. These libraries need mode 0555.
 [Recorder files and checksums](../packaging/xiriprep/plans/6.5.22f.recorder) · [Movie capture checks](results/2026-12-04-indy-recorder.md)
 
 After rebooting with an IndyCam attached, the desktop's `camera` icon uses
@@ -215,32 +365,57 @@ separate installation procedures.
 
 ## Account and session behavior
 
-- **Inspect first.** `--check` identifies the donor and reports whether
-  the account exists. It does not write to the donor, account or session.
+- **Inspect first.** `--check` identifies the donor or lists the requested
+  CDs. It also reports whether the account exists and which groups it
+  would join. It leaves the media, account and session unchanged.
 - **Existing account.** Omit `--check` to prepare the user. Their native
   home and password are preserved. When the matching shared desktop is
   installed, xiriprep writes the session as the user and saves a previous
   `~/.xsession` as `~/.xsession.before-xiriprep`. Repeating the command
   preserves that backup. Restore it to return to the previous session.
   Other logins retain their current desktops.
-- **Missing account.** After the donor is identified, xiriprep asks whether
+- **Missing account.** After selecting the source, xiriprep asks whether
   to create the user. Enter accepts the default **No**. If you answer **Yes**,
   xiriprep verifies the shared desktop, creates the user with home
-  `/usr/people/<login>`, adds them to NetBSD's `operator` group, and prompts
-  for a password. At the next xdm login the user can choose **Toolchest →
-  System → Shut Down System**. Operator membership also permits reading raw
-  disk devices. In a non-interactive run, create the account first.
+  `/usr/people/<login>` and prompts for a password. The prompt describes
+  the group privileges before you confirm. Use `--no-wheel` and
+  `--no-shutdown` together for a new account with neither privilege.
+  NetBSD can prompt again for an all-lowercase password. In a
+  non-interactive run, create the account first.
 
 ### Allow desktop shutdown for an existing account
 
-With the updated tools, add `--allow-shutdown` when preparing an existing
-login that should be able to power off the workstation. Existing users keep
-their current permissions by default. NetBSD appends the operator group
-and preserves the user's other memberships.
+NetBSD uses `wheel` for `su -`. A member can open **a full root shell**
+with the root password, including outside Software Manager. The `operator`
+group permits both `/sbin/shutdown` and **reading raw disk devices**.
+Starting with revision 08, both source methods use the following rules.
+
+| Account selected by `--user` | Default | Override |
+| --- | --- | --- |
+| Existing member of `wheel`, including a sysinst user | Add `operator` and keep `wheel` | `--no-shutdown` skips the addition |
+| Other existing account | Keep current groups | `--allow-shutdown` adds `operator` |
+| New account created by `xiriprep` | Add `wheel` and `operator` on confirmed creation | `--no-wheel` skips `wheel`. `--no-shutdown` skips `operator`. |
+
+Other accounts are unaffected. The options never remove a group.
+`--no-wheel` only affects account creation. An existing operator keeps
+that access even with `--no-shutdown`. To keep a `wheel` user out of
+`operator`, include `--no-shutdown` each time you select that user.
+
+For example, the following command enables desktop shutdown for `xiriman`
+if you added that account to `wheel` in sysinst.
+
+```sh
+/usr/local/sbin/xiriprep --cds 6.5.22f --user xiriman
+```
+
+For an existing user outside `wheel`, request the grant explicitly.
 
 ```sh
 /usr/local/sbin/xiriprep --allow-shutdown --source '/cdrom/IRIX donor.chd' --user xiritest
 ```
+
+The same flag works with `--cds`. Revisions 06 and 07 require it for
+existing users even when they belong to `wheel`.
 
 For an already prepared desktop, including the November 27 SuperIRIX CHD,
 run these commands in a **NetBSD root shell inside the guest**. This repair
@@ -251,15 +426,20 @@ usermod -G operator xiritest
 /usr/local/sbin/xiri-sync-users
 ```
 
-Log out of 4Dwm and back in at xdm. Open **Toolchest → System → Shut Down
-System** and choose **Shut Down** to confirm.
+After a group change, log out of 4Dwm and back in at xdm. For the first
+import, [reboot first](#check-the-first-login). In winterm, run `id -Gn`
+to check that the new session includes `operator`. Open **Toolchest →
+System → Shut Down System** and choose **Shut Down** to confirm.
 
 ## Rebuild the tools CD
 
-To make the tools CD again from a current installer on the workstation, run
+To extract the native tools from a trusted installer on the workstation, run
 `python3 scripts/package-xiriprep-tools.py installer.iso tools.iso`. Both
 images contain only native components and the release inventories. The installed
-reader’s source archive is at `/usr/local/share/xiri/xiriprep-source.tgz`.
+readers' source archive is at `/usr/local/share/xiri/xiriprep-source.tgz`.
+The resulting `xiriprep.tgz` includes the readers in that installer.
+This only updates userspace files. It leaves the kernel, device nodes and
+graphics stack in place.
 
 ## Upgrade or roll back the Indy kernel, module and desktop runtime
 

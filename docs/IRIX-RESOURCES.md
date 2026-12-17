@@ -234,6 +234,56 @@ need diagnosis before assigning them to missing resources.
 - [Supplied device-driver guide and Newport notes](NEWPORT.md#supplied-sgi-manual)
   — local copy of 007-0911-110, its checksum, relevant pages and hardware limits.
 
+### Original SGI discs and demos
+
+The [JRRA SGI/IRIX CD index](https://jrra.zone/sgi/) is a source of
+disc images and archive copies for future testing. Its
+[IRIX 6.5 section](https://jrra.zone/sgi/#pg-5) lists the following SGI
+part numbers. Use them to locate candidate discs for the
+[original-CD workflow](../lab/irix-cds/README.md#try-it-on-an-indy).
+
+| Disc in reader order | 6.5.22f, November 2003 | 6.5.30f, August 2006 |
+| --- | --- | --- |
+| Foundation 1, June 1998 | `812-0759-002` | `812-0759-002` |
+| Applications | `812-0877-022` | `812-0877-030` |
+| Installation Tools and Overlays 1 | `812-0818-022` | `812-0818-030` |
+| Overlays 2 | `812-0819-022` | `812-0819-030` |
+| Overlays 3 | Unused by the 6.5.22f desktop profile | `812-0817-030` |
+
+For graphics and Software Manager tests, browse [Demos](https://jrra.zone/sgi/#pg-8).
+Candidates include the IMPACT 6.2 collection, IndiZone, the O2 and Octane
+1.3 discs for IRIX 6.5 and the general and O2 collection for 6.5.11.
+The index also separates [Freeware](https://jrra.zone/sgi/#pg-1),
+[Development](https://jrra.zone/sgi/#pg-10),
+[patches](https://jrra.zone/sgi/#pg-4) and
+[other IRIX products](https://jrra.zone/sgi/#pg-3).
+
+Only the index was checked on December 17, 2026. Revision 06 used the
+project's existing original media. For a new test, record the disc's
+source, part number and SHA-256 separately. Compare the full disc image
+with the [6.5.22 audit](results/2026-11-14-irix-donor-audit.json)
+or the [6.5.30 audit](results/2026-11-14-irix-6.5.30-audit.json).
+The CD reader needs a mountable EFS image. A tar archive cannot serve
+as the disc in the emulated drive.
+
+To check a disc whose filename differs from ours, print the reference
+hashes in drive order from the Xiri checkout. Use `6.5.30f` in place of
+`6.5.22f` for the other set. Compare the full hash with the last command.
+
+```sh
+PYTHONPATH=lab/irix-cds python3 - 6.5.22f <<'PYTHON'
+import sys
+from build_plan import media
+for name, digest in media(sys.argv[1]).values():
+    print(digest, name, sep='  ')
+PYTHON
+sha256sum "/path/to/your/disc.iso"
+```
+
+A different hash means the copy differs from the one tested. On the
+guest, `xiriprep --check` lists the discs. Verification of the disc
+identifiers and selected files happens during import.
+
 ## Already extracted
 
 | Resource | Image paths | Evidence and current use |
@@ -245,6 +295,7 @@ need diagnosis before assigning them to missing resources.
 | Motif key names | `/usr/lib/X11/XKeysymDB` | [Resource pin](../lab/irix-toolchest-input/resources.json). Missing names produce translation errors and prevent tested keyboard navigation; install readable by ordinary users under `/emul/irix`. |
 | SGI color values | `/usr/lib/X11/rgb.txt` | [Resource pin](../lab/irix-toolchest-input/resources.json). Source of numeric SGIGray76/SGIDarkGray values. Current Toolchest uses explicit Xt numeric overrides. Original xclock additionally requests SGILightGray (170,170,170) and SGISlateBlue (113,113,198), both present in this file; its current launch still warns about those names. Copying the file does not constitute qualified server color-name support. |
 | SGI Screen fonts | `/usr/lib/X11/fonts/misc/Scr*.pcf[.Z]` | [Selected font manifest](../lab/irix-x11-fonts/manifest.json): 22 fonts, 118,634 bytes. All 22 are indexed; xwsh's requested 15-pixel medium face renders in native xterm in both modes/identities. Use the native X server's font path, distinct from the foreign filesystem. |
+| SGI Clock fonts | `/usr/lib/X11/fonts/ps2xlfd_map` and `/usr/lib/X11/fonts/misc/iris{10,12,13}.pcf.Z` | [Four pinned resources](../packaging/xiriprep/plans/iris.fonts) from the owner's Overlay 1 or matching Indy donor. Preserve the paths under `/emul/irix` and generate `misc/fonts.dir` with `mkfontdir`. [Clock check](XIRIPREP.md#verify-sgi-clock) |
 | X locale data | `/usr/lib/X11/locale/locale.alias`, `locale.dir`, `C/{XI18N_OBJS,XLC_LOCALE}`, `iso8859-1/{Compose,XI18N_OBJS,XLC_LOCALE}` | [Font/locale manifest](../lab/irix-x11-fonts/manifest.json). Alias/directory files were already staged; the [resource experiment](../lab/irix-x11-fonts/README.md) adds C/ISO8859-1 data separately from fonts; the [access follow-up](results/2026-10-31-irix-winterm-access.md) verifies successful checks and reads of `C/XLC_LOCALE`, clearing the earlier locale/font failure. External modules mentioned by XI18N_OBJS and other locales remain unqualified. |
 | Terminal defaults and launcher | `/usr/lib/X11/app-defaults/XWsh`, `IWsh`; `/usr/sbin/winterm`; `/usr/bin/gettxt` | [Winterm manifest](../lab/irix-winterm/manifest.json). XWsh defaults are now checked and read successfully. IWsh consumption remains unqualified. The launcher’s gettxt helper still fails exec; explicit WINTERM allows the unchanged script to launch xwsh with a native shell. |
 | Window-manager and desktop defaults | `/usr/lib/X11/app-defaults/4DWm`, `system.4Dwmrc`, `system.4Dwmdesks`, `system.backgrounds` | [Desktop manifest](../lab/irix-desktop/manifest.json). Staged for the 4Dwm startup experiment. Its 4 KiB library boundary is resolved; GL initialization now passes its fixed/local mapping; the PRDA checkpoint clears the subsequent libc fault. Explicit mode 0444 is required after copying onto existing resource files: correct hashes alone did not ensure UID1234 could read them. The readable defaults work for window management with SG_manageSession/SG_autoSave disabled. Saved-session file operations, referenced artwork and full runtime behavior still need qualification. |

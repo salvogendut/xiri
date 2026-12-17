@@ -1,6 +1,6 @@
 # Xiri execution roadmap
 
-Updated 2026-11-28. The current image runs the original 4Dwm desktop,
+Updated 2026-12-17. The current image runs the original 4Dwm desktop,
 Toolchest, Icon Catalog, File Manager, winterm and xclock on NetBSD/Xorg with
 accelerated Newport. Catalog launching, running-icon feedback, backdrop,
 desktop icons and logout pass bounded checks; the latest xmahjongg texture
@@ -17,7 +17,17 @@ intended user. Compare the result with the working desktop for the same
 IRIX release. [Standard installation](XIRI-INSTALLATION.md#standard-installation) ·
 [Reference desktops](results/2026-11-27-indy-saver-install.md)
 
-The native Indy installer now includes `xiriprep`. Blank-disk installs imported
+The [revision 08 native Indy installer](results/2026-12-17-indy-installer-08.md)
+includes `xiriprep` with both `--cds` for original media and `--source`
+for installed IRIX images. The CD path prepares
+[SGI Software Manager](XIRIPREP.md#install-software-from-4dwm).
+The matching donor installations can add it with `--software-cds`.
+New accounts receive `wheel` and `operator` on confirmation.
+The selected `wheel` account now gets
+[desktop shutdown](XIRIPREP.md#allow-desktop-shutdown-for-an-existing-account)
+by default. The first import calls for a reboot. Verify
+[SGI Clock in DesktopTools](XIRIPREP.md#verify-sgi-clock) on both paths for
+6.5.22f and 6.5.30f. Blank-disk installs imported
 both reference donors, restored 4Dwm preferences across login and kept ctwm
 for a second account. Both prepared Indys also passed a native kernel,
 module and runtime update, interrupted recovery and rollback while keeping
@@ -372,8 +382,10 @@ work.
 
 ## Next packaging phase
 
-The next deployment cycle is [reproducible installation](XIRI-INSTALLATION.md).
-The initial source is an installed IRIX 6.5.22 donor built from original media.
+The [reproducible installation](XIRI-INSTALLATION.md) supports a fresh
+set of original CDs as well as an installed IRIX disk. Extend coverage to
+other disc editions and physical drives. The first donor was an installed
+IRIX 6.5.22 system built from original media.
 The existing Prismatic/Instigator installation now supplies a
 [verified 6.5.22f donor CHD](results/2026-11-14-irix-donor.md): combined disk/overlay
 export, exact raw round trip, graphical cold boot, clean power-off and resource

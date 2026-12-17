@@ -1,0 +1,13 @@
+sbin/make
+usr/bin/make
+usr/bin/nawk
+usr/bin/zic
+sbin/ncheck
+lib/cpp
+usr/cpu/sysgen/root/usr/bin/ld
+usr/lib32/libfpe.so
+usr/bin/ldd
+usr/bin/X11/xdpyinfo
+usr/lib32/libgen.so
+usr/lib32/libCsup.so
+usr/lib32/libC.so.2
