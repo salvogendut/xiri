@@ -18,14 +18,16 @@ def position(guest, title):
     return tuple(int(re.search('Absolute upper-left ' + axis + r':\s*(-?\d+)', info)[1]) for axis in 'XY')
 
 
-def login_catalog(guest, greeter, login):
+def login_catalog(guest, greeter, login, *, user='xiritest'):
+    if not re.fullmatch(r'[a-z_][a-z0-9_-]*', user):
+        raise ValueError('Invalid desktop test login')
     greeter(guest)
-    session = 'sed -n "s/.*Logs: //p" /usr/people/xiritest/.xsession-errors 2>/dev/null | tail -1'
+    session = f'sed -n "s/.*Logs: //p" /usr/people/{user}/.xsession-errors 2>/dev/null | tail -1'
     guest.command('previous=$(' + session + ')')
-    login(guest, 'xiritest')
+    login(guest, user)
     guest.wait_for('job=$(' + session + ') && test "$job" != "$previous" && test -s "$job/identity"', 240)
     guest.command('job=$(' + session + '); XAUTHORITY=$(sed -n "s/.* authority=//p" "$job/identity"); '
-                  'test "$XAUTHORITY" != default || XAUTHORITY=/usr/people/xiritest/.Xauthority; '
+                  f'test "$XAUTHORITY" != default || XAUTHORITY=/usr/people/{user}/.Xauthority; '
                   'export DISPLAY=127.0.0.1:0 XAUTHORITY')
     guest.wait_for('test -s "$XAUTHORITY" && xwininfo -root -tree 2>/dev/null | grep -q "Icon Catalog:"', 240)
     guest.wait_for('test -s "$job/handoff" && xwininfo -root -tree | grep -q \'"winterm"\'', 180)

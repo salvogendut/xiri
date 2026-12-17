@@ -192,12 +192,21 @@ class CDPlans(unittest.TestCase):
     def test_mixed_or_repeated_sources_are_rejected_before_import(self):
         donor = ['--source', 'fixture']
         cds = ['--cds', '6.5.22f']
-        for args in (cds + donor, donor + cds, cds + cds, donor + donor,
-                     ['--software-cds'], cds + ['--software-cds'], donor + ['--software-cds'], []):
+        for args in (cds + donor, donor + cds, cds + cds, donor + donor, []):
             result = subprocess.run(['sh', ROOT / 'packaging/xiriprep/xiriprep',
                                      '--user', 'fixture', *args], text=True, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('usage:', result.stderr)
+
+    def test_software_only_rejects_sources_and_account_options(self):
+        # Test each option independently, even without a user selection.
+        for args in (['--cds', '6.5.22f'], ['--source', 'fixture'], ['--user', 'alice'],
+                     ['--allow-shutdown'], ['--no-shutdown'], ['--no-wheel']):
+            with self.subTest(args=args):
+                result = subprocess.run(['sh', ROOT / 'packaging/xiriprep/xiriprep',
+                                         '--software-cds', *args], text=True, capture_output=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('usage:', result.stderr)
 
     def test_software_only_prompt_omits_applications_and_last_overlay(self):
         prep = ROOT / 'packaging/xiriprep'
@@ -212,3 +221,37 @@ class CDPlans(unittest.TestCase):
             self.assertEqual(result.stdout.splitlines()[1:],
                              ['  ' + Path(media(release)[k][0]).stem
                               for k in ('foundation1', 'overlay1', 'overlay2')])
+
+    def test_software_manager_authorization(self):
+        # Capture su's arguments without invoking the host's account tools.
+        script = (ROOT / 'lab/irix-installer/authorize').read_text()
+        script = '\n'.join(line.replace('exec /usr/bin/su ', r"""exec printf '%s\n' """, 1)
+                           for line in script.splitlines())
+        stub = """
+            id() {
+                case "$*" in
+                    -Gn) echo "$MEMBERSHIPS" ;;
+                    '-Gn admin') echo 'users wheel' ;;
+                    '-u admin') echo 1001 ;;
+                    *) echo 'users' ;;
+                esac
+            }
+        """
+
+        def authorize(groups, reply=''):
+            return subprocess.run(['sh', '-c', stub + script], env={'MEMBERSHIPS': groups},
+                                  input=reply, text=True, capture_output=True)
+
+        manager = '/usr/local/libexec/xiri-software/manage'
+        direct = authorize('users wheel operator')
+        self.assertEqual(direct.returncode, 0)
+        self.assertEqual(direct.stdout.splitlines(), ['-', 'root', '-c', manager])
+        for groups in ('users', 'users operator', 'users bigwheel'):
+            denied = authorize(groups, 'ordinary\n\n')
+            self.assertNotEqual(denied.returncode, 0)
+            self.assertNotIn(manager, denied.stdout)
+            assisted = authorize(groups, 'admin\n')
+            self.assertEqual(assisted.returncode, 0)
+            self.assertIn('Administrator account:', assisted.stdout)
+            self.assertIn('\nadmin\n-c\n', assisted.stdout)
+            self.assertIn('/usr/bin/su - root -c ' + manager, assisted.stdout)

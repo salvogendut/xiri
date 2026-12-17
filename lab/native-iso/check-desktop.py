@@ -72,7 +72,26 @@ def poweroff(lab):
     raise RuntimeError('IRIS did not observe the guest powering off')
 
 
-def prepare(guest, release, filesystem, *, raw=False):
+def shutdown_selection(guest, prep, check_wheel):
+    """Test the sysinst wheel choice or the explicit grant on older installers."""
+    if not check_wheel:
+        return prep + ' --allow-shutdown'
+    guest.command('usermod -G wheel xiritest && before=$(sha256 -q /etc/group)')
+    notice = 'add xiritest to operator'
+    if notice not in guest.command(prep + ' --check'):
+        raise ValueError('Missing wheel shutdown preview')
+    if notice in guest.command(prep + ' --no-shutdown --check'):
+        raise ValueError('Shutdown opt-out ignored')
+    guest.command('test "$before" = "$(sha256 -q /etc/group)"')
+    return prep
+
+
+def verify_wheel(guest):
+    for group in ('wheel', 'operator'):
+        guest.command(f'id -Gn xiritest | tr " " "\\n" | grep -qx {group}')
+
+
+def prepare(guest, release, filesystem, *, raw=False, check_wheel=False):
     cmd = guest.command
     mount = 'ffs /dev/sd1c' if filesystem else 'cd9660 /dev/cd0a'
     cmd(f'mkdir -p /cdrom && mount -r -t {mount} /cdrom')
@@ -83,7 +102,8 @@ def prepare(guest, release, filesystem, *, raw=False):
     cmd(f"su -f xiritest -c 'echo \"UXTerm*scrollBar: true\" > {prefs}; echo \"exec ctwm\" > ~/.xsession'")
     cmd(f'prefhash=$(sha256 -q {prefs}); prephome=/usr/people/xiritest')
     image = 'IRIX donor.img' if raw else 'IRIX donor.chd'
-    prep = f"/usr/local/sbin/xiriprep --source '/cdrom/{image}' --user xiritest --allow-shutdown"
+    prep = shutdown_selection(guest, f"/usr/local/sbin/xiriprep --source '/cdrom/{image}' --user xiritest",
+                              check_wheel)
     denied = """su -f xiritest -c 'test ! -x /sbin/shutdown'"""
     checked = cmd(f'{prep} --check && test ! -e /var/db/xiri-install && {denied}')
     profile = next((line.split(': ', 1)[1] for line in checked.splitlines()
@@ -99,6 +119,8 @@ def prepare(guest, release, filesystem, *, raw=False):
         'test ! -e /var/db/xiri-install/installed && grep -qx "exec ctwm" "$prephome/.xsession"')
     cmd('mv /tmp/expected.plan "$plan"')
     cmd(prep, 1800)
+    if check_wheel:
+        verify_wheel(guest)
     cmd('groupsum=$(sha256 -q /etc/group)')
     cmd(prep, 240)
     if raw:
@@ -347,7 +369,7 @@ def run(args, work):
     prep.config_text += f'{slot}\npath = {json.dumps(str(medium))}\n'
     try:
         guest = cold_root(prep)
-        receipt = prepare(guest, args.release, args.makefs, raw=args.raw)
+        receipt = prepare(guest, args.release, args.makefs, raw=args.raw, check_wheel=args.check_wheel)
         if args.check_early_login:
             warning = early_login(guest, args.output.resolve())
         poweroff(prep)
@@ -401,6 +423,7 @@ def run(args, work):
     if args.check_early_login:
         result['early_xdm_sha256'] = warning
     result.update(release=args.release, cpu=cpu, receipt=receipt, clean_poweroff=True,
+                  wheel_shutdown_default=args.check_wheel,
                   installer_sha256=sha256(args.iso), donor_sha256=sha256(args.donor),
                   donor_format='raw' if args.raw else 'chd', medium='ffs' if args.makefs else 'cd9660',
                   iris_sha256=sha256(probe.IRIS))
@@ -416,6 +439,8 @@ if __name__ == '__main__':
                         help='try xdm before the required reboot and check its explanation')
     parser.add_argument('--check-clock', action='store_true',
                         help='verify the SGI font set and launch Clock from DesktopTools')
+    parser.add_argument('--check-wheel', action='store_true',
+                        help='test the default shutdown grant for an existing wheel user')
     parser.add_argument('--check-vino', action='store_true',
                         help='exercise native IndyCam capture in the installed desktop session')
     parser.add_argument('--check-camera-icon', action='store_true',
