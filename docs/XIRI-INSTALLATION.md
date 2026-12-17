@@ -2,9 +2,16 @@
 
 ## Standard installation
 
-The Indy BlueSCSI images use `.work/images/xiribsd-11.99.11-04-2026-12-05.iso`
-(NetBSD 11.99.11, XiriBSD revision 04). It includes the native kernel, module,
-desktop runtime and `xiriprep`. Supply your IRIX disk after installation.
+For a new emulated Indy use `.work/images/xiribsd-11.99.11-05-2026-12-16.iso`.
+Revision 05 enables experimental Newport 3D acceleration in xdm by default.
+It was tested on 24-bit Newport in IRIS. Use the same native ISO for both
+IRIX releases. Supply the matching donor after installation.
+[Revision 05 checks](results/2026-12-16-indy-installer.md) ·
+[Switch to the standard renderer](INSTALL-INDY-PRISMATIC.md#switch-the-newport-renderer)
+
+The existing BlueSCSI v1 images for physical Indy testing still use
+`.work/images/xiribsd-11.99.11-04-2026-12-05.iso` (NetBSD 11.99.11,
+XiriBSD revision 04).
 [Revision 04 qualification](results/2026-12-05-indy-installer.md) · [Prepare a BlueSCSI v1 card and boot a physical Indy](INSTALL-INDY-BLUESCSI.md)
 
 1. Install the native XiriBSD ISO on a blank disk and boot the installed
@@ -40,7 +47,7 @@ The installer saves the stock kernel for native NetBSD recovery.
 
 The optional [Indy Screen Saver update and rollback](results/2026-11-26-sgi-screen-saver.md#update-an-existing-v6-disk) adds the original Qix Demo to an installed v6 desktop. The separate [Indy HDSP update and rollback](results/2026-11-26-indy-hdsp.md#manual-test-on-either-indy-v6-disk) installs the Indy kernel, its PROM image, the HDSP compatibility module and its device links. Both updates work with the existing v6 disks.
 
-## Planned workstation build and `xiriprep`
+## Workstation build and `xiriprep`
 
 ### Build the native Indy ISO
 
@@ -50,6 +57,23 @@ prerequisites. The build environment also needs CMake 3.19 or later for
 the native donor reader and access to the pinned libchdr, FAM and pkgsrc sources. On Fedora add `--toolbox xiri-iris` to compile in the
 existing Toolbox while the workstation assembles and reads back the media.
 Run the build from the Xiri checkout.
+
+**Recreate revision 05 from the tested native binaries.** Use NetBSD-xiri
+at `060462d9d8ff` and an existing NetBSD tools directory. Keep the revision
+04 ISO, EFS and Xorg update CDs, and the native Newport archive at the
+paths listed in the [composition script](../lab/native-iso/compose-rev05.py).
+It verifies their hashes, creates new sets, runs the same workstation
+assembler and writes an ISO, SHA-256 file and source record. No IRIX
+disk is used. Choose an empty output directory when replaying a build.
+
+```sh
+lab/native-iso/compose-rev05.py --tools .work/netbsd-irix-build/tools \
+  --src ../NetBSD-xiri --inputs .work --output-dir .work/images
+```
+
+**Build a new baseline from source.** The following command builds the
+standard NetBSD and Xiri components. Changing the version number alone
+does not apply the revision 05 graphics bundle.
 
 ```sh
 scripts/build-xiribsd-iso.py --work .work/native-indy --xiri-version 04

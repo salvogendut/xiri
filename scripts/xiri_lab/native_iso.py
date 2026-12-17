@@ -6,6 +6,7 @@ import json
 import lzma
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tarfile
@@ -31,6 +32,15 @@ XIRIPREP_FILES = (*XIRIPREP_PROGRAMS, 'usr/local/share/xiri/donor-signatures',
                   'usr/local/share/xiri/desktop-runtime.tgz', 'usr/local/share/xiri/xiriprep-source.tgz')
 
 
+def installer_filename(src, xiri_version, build_date):
+    release = subprocess.check_output(['sh', src / 'sys/conf/osrelease.sh'], text=True).strip()
+    parts = re.fullmatch(r'([0-9]+)\.([0-9]+)(?:\.([0-9]+))?(?:_[A-Za-z0-9_]+)?', release)
+    if not parts:
+        raise ValueError(f'Cannot determine the numeric NetBSD release from {release!r}')
+    version = '.'.join(f'{int(part):02d}' for part in parts.groups(default='0'))
+    return f'xiribsd-{version}-{xiri_version:02d}-{build_date.isoformat()}.iso'
+
+
 def digest(path, algorithm):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, algorithm).hexdigest()
@@ -51,7 +61,7 @@ def write_set(path, files, timestamp, *, executables=()):
                 archive.addfile(entry, io.BytesIO(data))
 
 
-def assemble(work, output, source_lock):
+def assemble(work, output, source_lock, *, xservers=None):
     release = work / 'release/sgimips/binary'
     source_sets = release / 'sets'
     kernel = work / 'kernel64/kernel'
@@ -88,7 +98,7 @@ def assemble(work, output, source_lock):
             'netbsd.stock': stock,
             'etc/myname': b'xiriindy\n',
             'etc/rc.conf.d/mixerctl': ROOT / 'lab/irix-hdsp/mixerctl.conf',
-            'etc/xiri/xdm/Xservers': ROOT / 'runtime/etc/xdm-Xservers',
+            'etc/xiri/xdm/Xservers': xservers if xservers is not None else ROOT / 'runtime/etc/xdm-Xservers',
             'etc/xiri/xdm/Xresources': ROOT / 'runtime/etc/xdm-Xresources',
             'usr/local/share/xiri/xdm-logo.xpm': ROOT / 'runtime/etc/xiri-logo.xpm',
             'usr/local/share/xiri/xorg.conf': ROOT / 'lab/newport-accel/xorg.conf',

@@ -1,0 +1,40 @@
+#!/bin/sh
+# The GLX loader opens swrast_dri.so. Use that single link to select the
+# matching Mesa and tell the xdm wrapper which GLX and DDX modules to load.
+set -eu
+PATH=/bin:/usr/bin:/sbin:/usr/sbin
+export PATH
+cd /usr/X11R7/lib/modules/dri
+case ${1:-status} in
+    status)
+        case $(readlink swrast_dri.so) in
+            xiri-swrast.so.0) echo accelerated ;;
+            gallium_dri.so) echo standard ;;
+            *) echo "Unknown swrast_dri.so target" >&2; exit 1 ;;
+        esac
+        exit 0 ;;
+    accelerated) target=xiri-swrast.so.0 ;;
+    standard) target=gallium_dri.so ;;
+    *) echo "usage: xiri-newport [status|accelerated|standard]" >&2; exit 2 ;;
+esac
+# NetBSD pgrep matches argv[0], including the directory when xdm starts Xorg.
+# Proceed only for the explicit no-match exit status. Also catch xdm between servers.
+pgrep_status=0
+pgrep -x '(.*/)?(X(org)?|xdm)' >/dev/null || pgrep_status=$?
+if [ "$(id -u)" != 0 ] || [ "$pgrep_status" != 1 ]; then
+    echo "Log out and stop xdm as root before switching graphics." >&2
+    exit 1
+fi
+test -s "$target"
+if [ "$target" = xiri-swrast.so.0 ]; then
+    test -s /usr/local/lib/xiri-newport-glx/modules/drivers/newport_drv.so
+    test -s /usr/local/lib/xiri-newport-glx/modules/extensions/libglx.so
+fi
+case $(readlink swrast_dri.so) in
+    gallium_dri.so|xiri-swrast.so.0) ;;
+    *) echo "Refusing to overwrite an unrecognized driver" >&2; exit 1 ;;
+esac
+trap 'rm -f "swrast_dri.so.$$"' EXIT
+ln -s "$target" "swrast_dri.so.$$"
+mv -f "swrast_dri.so.$$" swrast_dri.so
+echo "Selected $1 for the next xdm start."

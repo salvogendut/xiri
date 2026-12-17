@@ -5,21 +5,11 @@ from datetime import date
 import fcntl
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 
-from xiri_lab.native_iso import assemble
+from xiri_lab.native_iso import assemble, installer_filename
 from xiri_lab.native_sources import ROOT, prepare
-
-
-def installer_filename(src, xiri_version, build_date):
-    release = subprocess.check_output(['sh', src / 'sys/conf/osrelease.sh'], text=True).strip()
-    parts = re.fullmatch(r'([0-9]+)\.([0-9]+)(?:\.([0-9]+))?(?:_[A-Za-z0-9_]+)?', release)
-    if not parts:
-        raise ValueError(f'Cannot determine the numeric NetBSD release from {release!r}')
-    version = '.'.join(f'{int(part):02d}' for part in parts.groups(default='0'))
-    return f'xiribsd-{version}-{xiri_version:02d}-{build_date.isoformat()}.iso'
 
 
 def main():
