@@ -11,14 +11,16 @@ import tempfile
 
 from xiri_lab.native_iso import CD_FILES, DONOR_FILES, XIRIPREP_FILES, XIRIPREP_PROGRAMS, write_set
 
+# Early donor-only installers predate some profiles and supplements.
+LEGACY_OPTIONAL = ('-ip28.plan', '-ip30.plan', '/6.5.22m.plan', '.audio', '.video', '.recorder',
+                   '/install-supplement.sh', '/install-audio.sh')
+
 
 def member(iso, name):
     return subprocess.check_output(['isoinfo', '-R', '-i', iso, '-x', '/' + name])
 
 
-def package(iso, output):
-    if output.exists() or output.is_symlink():
-        raise ValueError(f'Output already exists: {output}')
+def installer_files(iso):
     inventory = json.loads(member(iso, 'native-media.json'))
     kernel_set, = (k for k in inventory['sha256'] if '/kern-GENERIC32_IP2x.' in k)
     data = member(iso, kernel_set)
@@ -31,14 +33,26 @@ def package(iso, output):
         provided = cd_files.intersection(name.removeprefix('./') for name in archive.getnames())
         if declared != provided or (declared and declared != cd_files):
             raise ValueError('Incomplete installer CD tools')
-        for name in XIRIPREP_FILES if declared else DONOR_FILES:
-            # Older installers contain a subset of the current desktop plans.
-            if name.endswith(('-ip28.plan', '-ip30.plan', '/6.5.22m.plan', '.audio', '.video', '.recorder', '/install-supplement.sh', '/install-audio.sh')) and name not in inventory['kernel_set_files']:
-                continue
-            entry = archive.getmember('./' + name)
+        required = XIRIPREP_FILES if declared else DONOR_FILES
+        for name in required:
+            if name not in inventory['kernel_set_files']:
+                if not declared and name.endswith(LEGACY_OPTIONAL):
+                    continue
+                raise ValueError(f'Missing installer entry: {name}')
+            try:
+                entry = archive.getmember('./' + name)
+            except KeyError as exc:
+                raise ValueError(f'Missing installer entry: {name}') from exc
             if not entry.isfile() or entry.uid or entry.gid or entry.mode != (0o555 if name in XIRIPREP_PROGRAMS else 0o444):
                 raise ValueError(f'Unexpected installer entry: {name}')
             files[name] = archive.extractfile(entry).read()
+    return files
+
+
+def package(iso, output):
+    if output.exists() or output.is_symlink():
+        raise ValueError(f'Output already exists: {output}')
+    files = installer_files(iso)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         work = Path(tmp)

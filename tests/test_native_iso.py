@@ -1,7 +1,9 @@
 """Workstation naming and native Indy set composition without release media."""
 from datetime import date
+import hashlib
 import importlib.util
 import io
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -9,14 +11,19 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from xiri_lab.native_iso import installer_filename
+from xiri_lab.native_iso import (CD_FILES, DONOR_FILES, XIRIPREP_FILES, XIRIPREP_PROGRAMS,
+                                 installer_filename, write_set)
 
 spec = importlib.util.spec_from_file_location('rev05', ROOT / 'lab/native-iso/compose-rev05.py')
 rev05 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rev05)
+spec = importlib.util.spec_from_file_location('prep_tools', ROOT / 'scripts/package-xiriprep-tools.py')
+prep_tools = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(prep_tools)
 
 
 class NativeIsoTests(unittest.TestCase):
@@ -37,6 +44,33 @@ class NativeIsoTests(unittest.TestCase):
         script.write_text('echo unrecognized\n')
         with self.assertRaises(ValueError):
             installer_filename(self.work, 5, date.today())
+
+    def installer_files(self, declared, provided):
+        name = 'sgimips/binary/sets/kern-GENERIC32_IP2x.tgz'
+        path = self.work / 'kernel.tgz'
+        write_set(path, {p: p.encode() for p in provided}, 0, executables=XIRIPREP_PROGRAMS)
+        data = path.read_bytes()
+        inventory = dict(kernel_set_files=declared, sha256={name: hashlib.sha256(data).hexdigest()})
+        with patch.object(prep_tools, 'member', side_effect=[json.dumps(inventory), data]):
+            return prep_tools.installer_files('test.iso')
+
+    def test_extract_tools_from_donor_only_and_integrated_installers(self):
+        legacy = tuple(p for p in DONOR_FILES if not p.endswith(('.video', '.recorder')))
+        for files in (legacy, DONOR_FILES, XIRIPREP_FILES):
+            self.assertEqual(self.installer_files(files, files), {p: p.encode() for p in files})
+
+        # An integrated installer must carry the full donor set as well.
+        partial = legacy + CD_FILES
+        for declared, provided in ((partial, partial), (XIRIPREP_FILES, partial)):
+            with self.assertRaisesRegex(ValueError, 'Missing installer entry'):
+                self.installer_files(declared, provided)
+
+    def test_reject_incomplete_cd_tools(self):
+        partial = DONOR_FILES + CD_FILES[:-1]
+        for declared, provided in ((partial, partial), (XIRIPREP_FILES, partial),
+                                   (DONOR_FILES, XIRIPREP_FILES), (XIRIPREP_FILES, DONOR_FILES)):
+            with self.assertRaisesRegex(ValueError, 'Incomplete installer CD tools'):
+                self.installer_files(declared, provided)
 
     def archive(self, driver='gallium_dri.so'):
         data = io.BytesIO()

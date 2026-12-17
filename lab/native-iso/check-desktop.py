@@ -31,13 +31,15 @@ native = load('native_iso_check', 'lab/native-iso/check-install.py')
 saver = load('native_saver_check', 'lab/sgi-saver/check.py')
 
 
-def donor_medium(donor, work, makefs):
+def donor_medium(donor, work, makefs, *, raw=False):
     if makefs:
         directory = work / 'donors'
         directory.mkdir()
-        shutil.copyfile(donor, directory / 'IRIX donor.chd')
+        shutil.copyfile(donor, directory / ('IRIX donor.img' if raw else 'IRIX donor.chd'))
         output = work / 'donors.ffs'
-        subprocess.run([makefs, '-t', 'ffs', '-B', 'be', '-o', 'version=2',
+        # One large image needs few inodes. The default bytes-per-inode
+        # estimate for the 8 GiB donor exceeds makefs's signed 32-bit field.
+        subprocess.run([makefs, '-t', 'ffs', '-B', 'be', '-o', 'version=2,density=1048576',
                         output, directory], check=True)
         return output
     output = work / 'donor.iso'
@@ -69,7 +71,7 @@ def poweroff(lab):
     raise RuntimeError('IRIS did not observe the guest powering off')
 
 
-def prepare(guest, release, filesystem):
+def prepare(guest, release, filesystem, *, raw=False):
     cmd = guest.command
     mount = 'ffs /dev/sd1c' if filesystem else 'cd9660 /dev/cd0a'
     cmd(f'mkdir -p /cdrom && mount -r -t {mount} /cdrom')
@@ -79,7 +81,8 @@ def prepare(guest, release, filesystem):
     prefs = '/usr/people/xiritest/.Xresources'
     cmd(f"su -f xiritest -c 'echo \"UXTerm*scrollBar: true\" > {prefs}; echo \"exec ctwm\" > ~/.xsession'")
     cmd(f'prefhash=$(sha256 -q {prefs}); prephome=/usr/people/xiritest')
-    prep = """/usr/local/sbin/xiriprep --source '/cdrom/IRIX donor.chd' --user xiritest --allow-shutdown"""
+    image = 'IRIX donor.img' if raw else 'IRIX donor.chd'
+    prep = f"/usr/local/sbin/xiriprep --source '/cdrom/{image}' --user xiritest --allow-shutdown"
     denied = """su -f xiritest -c 'test ! -x /sbin/shutdown'"""
     checked = cmd(f'{prep} --check && test ! -e /var/db/xiri-install && {denied}')
     profile = next((line.split(': ', 1)[1] for line in checked.splitlines()
@@ -97,6 +100,12 @@ def prepare(guest, release, filesystem):
     cmd(prep, 1800)
     cmd('groupsum=$(sha256 -q /etc/group)')
     cmd(prep, 240)
+    if raw:
+        # A matching release number alone cannot switch the shared installation
+        # from a donor to the original CD profile, even for a different login.
+        conflict = cmd(f'! /usr/local/sbin/xiriprep --check --cds {release} --user native')
+        if 'existing desktop was prepared with a different profile' not in conflict:
+            raise ValueError(f'Unexpected CD selection result: {conflict}')
     cmd("""test "$groupsum" = "$(sha256 -q /etc/group)" && su -f xiritest -c 'test -x /sbin/shutdown' && """
         """su -f native -c 'test ! -x /sbin/shutdown'""")
     cmd(f'test "$prefhash" = "$(sha256 -q {prefs})" && grep -qx "exec ctwm" "$prephome/.xsession.before-xiriprep" && '
@@ -281,10 +290,10 @@ def run(args, work):
     expected_hash = args.donor_sha256
     if not expected_hash:
         pin = json.loads((ROOT / 'lab/irix-donor' / (args.release + '.json')).read_text())
-        expected_hash = pin['chd_sha256']
+        expected_hash = pin['raw_sha256' if args.raw else 'chd_sha256']
     if sha256(args.donor) != expected_hash:
         raise ValueError(f'Donor differs from the expected {args.release} disk')
-    medium = donor_medium(args.donor.resolve(), work, args.makefs)
+    medium = donor_medium(args.donor.resolve(), work, args.makefs, raw=args.raw)
     disk = work / 'blank.raw'
     with disk.open('xb') as stream:
         stream.truncate(6 * 1024**3)
@@ -299,7 +308,7 @@ def run(args, work):
     slot = '[scsi.2]\noverlay = true' if args.makefs else '[scsi.6]\ncdrom = true'
     prep.config_text += f'{slot}\npath = {json.dumps(str(medium))}\n'
     try:
-        receipt = prepare(cold_root(prep), args.release, args.makefs)
+        receipt = prepare(cold_root(prep), args.release, args.makefs, raw=args.raw)
         poweroff(prep)
     finally:
         prep.close()
@@ -349,6 +358,7 @@ def run(args, work):
             games.close()
     result.update(release=args.release, cpu=cpu, receipt=receipt, clean_poweroff=True,
                   installer_sha256=sha256(args.iso), donor_sha256=sha256(args.donor),
+                  donor_format='raw' if args.raw else 'chd', medium='ffs' if args.makefs else 'cd9660',
                   iris_sha256=sha256(probe.IRIS))
     (args.output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
 
@@ -363,10 +373,13 @@ if __name__ == '__main__':
     parser.add_argument('--check-camera-icon', action='store_true',
                         help='also cold-boot the 6.5.22f Indy with and without its digital camera')
     parser.add_argument('--makefs', type=Path, help='NetBSD nbmakefs for donors on a second FFS disk')
-    parser.add_argument('--donor-sha256', help='expected CHD hash for an independently installed donor')
+    parser.add_argument('--raw', action='store_true', help='use the raw donor digest and supply the image on FFS')
+    parser.add_argument('--donor-sha256', help='expected disk image hash for an independently installed donor')
     parser.add_argument('--software-cd', type=Path, help='release-specific installer supplement')
     parser.add_argument('--freeware-cd', type=Path, help='May 2004 Freeware disc 4')
     args = parser.parse_args()
+    if args.raw and not args.makefs:
+        parser.error('the raw reference disks require --makefs for a second FFS disk')
     if args.check_camera_icon:
         if args.release != '6.5.22f':
             parser.error('the Indy VINO desktop test requires the 6.5.22f Indy donor')
