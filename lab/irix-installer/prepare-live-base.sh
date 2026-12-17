@@ -32,7 +32,10 @@ if test "$receipt" = installed; then
     if test ! -e /sbin/stat && test ! -L /sbin/stat; then ln -s "$root/sbin/stat" /sbin/stat; fi
     test /sbin/stat -ef "$root/sbin/stat"
 fi
-# chroot cannot use the native root fallback for SGI's runtime loader.
+# A fresh CD install runs before the first run of xiri_devices. The installer's
+# chroot needs these devices and cannot fall back to the native /dev.
+test ! -L "$root/dev" || exit 1
+mkdir -p -m 755 "$root/dev"
 for name in null zero; do
     dest=$root/dev/$name
     major=$(/usr/bin/stat -f %Hr "/dev/$name")
