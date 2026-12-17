@@ -95,7 +95,10 @@ def import_cds(guest, release, images, *, supplemental=False):
     if machine.wait(r'\nCD_RC=(\d+)\n', 360)[1] != '0':
         raise RuntimeError(machine.serial_text()[-1200:])
     cmd('groupsum=$(sha256 -q /etc/group) && test -s /emul/irix/usr/lib/filetype/desktop.otr.before-xiri')
-    cmd(prep, 240)
+    repeated = cmd(prep, 240)
+    reboot = 'Reboot XiriBSD before logging in as xiritest at xdm.'
+    if reboot not in repeated or 'Log out and back in' in repeated:
+        raise ValueError(f'Missing first-boot guidance: {repeated[-500:]}')
     cmd("""test "$groupsum" = "$(sha256 -q /etc/group)" && su -f xiritest -c 'test -x /sbin/shutdown' &&
         su -f native -c 'test ! -x /sbin/shutdown' && test ! -e /home/native/.xsession &&
         test "$prefhash" = "$(sha256 -q "$home/.Xresources")" && test -x "$home/.xsession" &&
@@ -140,7 +143,10 @@ def run(args, work):
     medium = args.tools.resolve() if args.tools else images['applications']
     prep = native.open_lab(probe, work / 'prepare', cpu, disk, prom, medium, cd_id=6)
     try:
-        result = import_cds(lab.cold_root(prep), args.release, images, supplemental=bool(args.tools))
+        guest = lab.cold_root(prep)
+        result = import_cds(guest, args.release, images, supplemental=bool(args.tools))
+        if args.check_early_login:
+            result['early_xdm_sha256'] = lab.early_login(guest, args.output.resolve())
         lab.poweroff(prep)
     finally:
         prep.close()
@@ -148,7 +154,10 @@ def run(args, work):
     boot = native.open_lab(probe, work / 'desktop', cpu, disk, prom)
     try:
         guest = lab.cold_root(boot)
-        result['desktop'] = lab.desktop(guest, args.output.resolve(), password,
+        ready = guest.command(f'/usr/local/sbin/xiriprep --cds {args.release} --user xiritest')
+        if 'Log in as xiritest at xdm' not in ready or 'Reboot XiriBSD' in ready:
+            raise ValueError(f'Unexpected guidance after reboot: {ready[-500:]}')
+        result['desktop'] = lab.desktop(guest, args.output.resolve(), password, check_clock=True,
                                         check_no_videod=args.release == '6.5.30f')
         lab.poweroff(boot)
     finally:
@@ -164,6 +173,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('iso', 'media', 'emulator', 'serial-prom', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--check-early-login', action='store_true',
+                        help='try xdm before the required reboot and check its explanation')
     parser.add_argument('--tools', type=Path, help='optional tools CD for a revision 05 guest')
     parser.add_argument('--release', choices=RELEASES, required=True)
     args = parser.parse_args()

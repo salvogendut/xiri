@@ -17,6 +17,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from xiri_lab import Guest, load_probe, sha256
+from xiri_lab.clock_fonts import FONT_DIR, FONT_HASHES, INDEX, INDEX_SHA
 from xiri_lab.vino import FRAME_BYTES, verify_frames
 
 
@@ -208,7 +209,42 @@ def inactive_video_service(guest, *, donor_has_videod):
     return dict(donor_executable=donor_has_videod, running=False, local_socket=False)
 
 
-def desktop(guest, output, password, *, check_vino=False, check_camera_icon=False, check_no_videod=False):
+def early_login(guest, output):
+    """Check that the first xdm attempt explains missing boot services."""
+    q = saver.desktop
+    q.greeter(guest)
+    guest.command('test ! -f /var/run/xiri-pty-ready')
+    q.login(guest, 'xiritest')
+    guest.wait_for('grep -q "xiri_devices" /usr/people/xiritest/.xsession-errors && '
+                   'xwininfo -root -tree | grep -q "IRIX desktop unavailable"', 45)
+    guest.command('grep -q "reboot XiriBSD" /usr/people/xiritest/.xsession-errors')
+    path = output / 'early-xdm.png'
+    guest.lab.ci('screenshot', str(path))
+    guest.monitor('key Return')
+    q.greeter(guest)
+    return sha256(path)
+
+
+def catalog_clock(guest, output):
+    """Double-click the SGI clock in DesktopTools, independent of the session xclock."""
+    fonts = '/emul/irix/' + FONT_DIR
+    for name, digest in {**FONT_HASHES, INDEX: INDEX_SHA}.items():
+        guest.command(f'test "$(sha256 -q {fonts}{name})" = {digest}')
+    x, y = saver.raise_catalog(guest)
+    guest.monitor(f'ptr click {x+435} {y+461} left')
+    guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: DesktopTools"', 60)
+    # The title changes before the first row is drawn.
+    time.sleep(3)
+    guest.monitor(f'ptr click {x+370} {y+73} left 2')
+    result = saver.desktop.check_clock_window(
+        guest, output, lambda path: guest.lab.ci('screenshot', str(path)))
+    guest.monitor(f'ptr click {x+65} {y+461} left')
+    guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: Applications"', 60)
+    return result
+
+
+def desktop(guest, output, password, *, check_vino=False, check_camera_icon=False,
+            check_no_videod=False, check_clock=False):
     q = saver.desktop
     q.greeter(guest)
     guest.command('test -f /var/run/xiri-pty-ready && /etc/rc.d/xiri_famd status && /etc/rc.d/rpcbind status')
@@ -239,6 +275,8 @@ def desktop(guest, output, password, *, check_vino=False, check_camera_icon=Fals
         raise ValueError(dimensions)
     handoff = guest.read_text('cat "$job/handoff"').strip()
     guest.lab.ci('screenshot', str(output / 'desktop.png'))
+    if check_clock:
+        captured['sgi_clock'] = catalog_clock(guest, output)
     saver.logout(guest)
     animation = saver.check_session(guest, check_next_login=True)
     for key in ('key type native', 'key Return', 'key type ' + password, 'key Return'):
@@ -308,7 +346,10 @@ def run(args, work):
     slot = '[scsi.2]\noverlay = true' if args.makefs else '[scsi.6]\ncdrom = true'
     prep.config_text += f'{slot}\npath = {json.dumps(str(medium))}\n'
     try:
-        receipt = prepare(cold_root(prep), args.release, args.makefs, raw=args.raw)
+        guest = cold_root(prep)
+        receipt = prepare(guest, args.release, args.makefs, raw=args.raw)
+        if args.check_early_login:
+            warning = early_login(guest, args.output.resolve())
         poweroff(prep)
     finally:
         prep.close()
@@ -323,6 +364,7 @@ def run(args, work):
         guest.command('test "$(hostname)" = xiriindy && getent hosts xiriindy >/dev/null')
         result = desktop(guest, args.output.resolve(), password,
                          check_vino=args.check_vino, check_camera_icon=args.check_camera_icon,
+                         check_clock=args.check_clock,
                          check_no_videod=args.release == '6.5.30f')
         poweroff(boot)
     finally:
@@ -356,6 +398,8 @@ def run(args, work):
             poweroff(games)
         finally:
             games.close()
+    if args.check_early_login:
+        result['early_xdm_sha256'] = warning
     result.update(release=args.release, cpu=cpu, receipt=receipt, clean_poweroff=True,
                   installer_sha256=sha256(args.iso), donor_sha256=sha256(args.donor),
                   donor_format='raw' if args.raw else 'chd', medium='ffs' if args.makefs else 'cd9660',
@@ -368,6 +412,10 @@ if __name__ == '__main__':
     for name in ('iso', 'donor', 'emulator', 'serial-prom', 'output'):
         parser.add_argument('--' + name, required=True, type=Path)
     parser.add_argument('--release', choices=['6.5.22f', '6.5.22m', '6.5.30f'], required=True)
+    parser.add_argument('--check-early-login', action='store_true',
+                        help='try xdm before the required reboot and check its explanation')
+    parser.add_argument('--check-clock', action='store_true',
+                        help='verify the SGI font set and launch Clock from DesktopTools')
     parser.add_argument('--check-vino', action='store_true',
                         help='exercise native IndyCam capture in the installed desktop session')
     parser.add_argument('--check-camera-icon', action='store_true',

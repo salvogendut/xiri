@@ -21,6 +21,9 @@ from xiri_lab.native_iso import (CD_FILES, DONOR_FILES, XIRIPREP_FILES, XIRIPREP
 spec = importlib.util.spec_from_file_location('rev05', ROOT / 'lab/native-iso/compose-rev05.py')
 rev05 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rev05)
+spec = importlib.util.spec_from_file_location('rev07', ROOT / 'lab/native-iso/compose-rev07.py')
+rev07 = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rev07)
 spec = importlib.util.spec_from_file_location('prep_tools', ROOT / 'scripts/package-xiriprep-tools.py')
 prep_tools = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(prep_tools)
@@ -53,6 +56,23 @@ class NativeIsoTests(unittest.TestCase):
         inventory = dict(kernel_set_files=declared, sha256={name: hashlib.sha256(data).hexdigest()})
         with patch.object(prep_tools, 'member', side_effect=[json.dumps(inventory), data]):
             return prep_tools.installer_files('test.iso')
+
+    def test_offline_installer_refreshes_boot_guidance_and_preserves_binaries(self):
+        source = self.work / 'base'
+        names = ('bin/xiri-session', 'sbin/xiri-update-filetypes')
+        for name in (*names, 'build/famd'):
+            path = source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'original')
+            path.chmod(0o755)
+        archive = self.work / 'base.tgz'
+        rev07.archive_tree(source, archive)
+        updated = rev07.refresh_runtime(self.work, archive.read_bytes())
+        with tarfile.open(updated) as tar:
+            for name in names:
+                self.assertEqual(tar.extractfile(name).read(), (ROOT / 'runtime' / name).read_bytes())
+                self.assertEqual(tar.getmember(name).mode, 0o755)
+            self.assertEqual(tar.extractfile('build/famd').read(), b'original')
 
     def test_extract_tools_from_donor_only_and_integrated_installers(self):
         legacy = tuple(p for p in DONOR_FILES if not p.endswith(('.video', '.recorder')))

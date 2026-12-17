@@ -139,7 +139,12 @@ def login(guest, user):
 def sgi_clock(guest, out):
     guest.command("su -m xiritest -c 'export HOME=/usr/people/xiritest; test \"$(id -un)\" = xiritest && "
                   "cd \"$HOME\" && exec /emul/irix/usr/sbin/clock' >/tmp/test-sgi-clock.log 2>&1")
-    window = r"""xwininfo -root -tree | awk '/\("clock" "Clock"\)/ {print $1; exit}'"""
+    return check_clock_window(guest, out, guest.capture)
+
+
+def check_clock_window(guest, out, capture):
+    # The SGI client also creates two unmapped 1x1 windows.
+    window = r"""xwininfo -root -tree | awk '/\("clock" "Clock"\) +100x100/ {print $1; exit}'"""
     guest.wait_for('test -n "$(' + window + ')"', 120)
     guest.command('clock_id=$(' + window + '); test -n "$clock_id" && xprop -id "$clock_id" WM_CLASS')
     guest.command('xwd -silent -id "$clock_id" -out /tmp/clock-first.xwd && sleep 3 && '
@@ -147,7 +152,7 @@ def sgi_clock(guest, out):
                   'test -s /tmp/clock-first.xwd && test "$(wc -c </tmp/clock-first.xwd)" -eq "$(wc -c </tmp/clock-second.xwd)" && '
                   '! cmp -s /tmp/clock-first.xwd /tmp/clock-second.xwd')
     evidence = guest.read_text('xprop -id "$clock_id" WM_CLASS; cksum /tmp/clock-first.xwd /tmp/clock-second.xwd').splitlines()
-    guest.capture(out / 'sgi-clock.png')
+    capture(out / 'sgi-clock.png')
     guest.command('xkill -id "$clock_id" && rm /tmp/clock-first.xwd /tmp/clock-second.xwd && xdpyinfo >/dev/null')
     return dict(window=evidence[0], samples=evidence[1:], png_sha256=sha256(out / 'sgi-clock.png'))
 
