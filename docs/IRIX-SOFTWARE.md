@@ -1,5 +1,11 @@
 # IRIX application import and installation
 
+On Indy installer revision 08, `xiriprep --cds` prepares Software Manager
+with the desktop. On an existing 6.5.22f or 6.5.30f desktop with the
+current tools, root can add it with `xiriprep --software-cds`. A `wheel`
+user opens **Toolchest → System → Software Manager** and supplies the
+root password once. [Set up the media, install a game and find its icon](XIRIPREP.md#install-software-from-4dwm)
+
 SGI Software Manager 4.1 also installs products from the original IRIX Applications and Installation Tools & Overlays CDs. The dual-release Indy check covers NEdit 5.3, the release-specific Desktop Tools and direct installation from original EFS optical media with the updated kernel. [Procedure and results](results/2026-12-12-sgi-install-cds.md).
 
 Open Inventor Maze from the original overlays runs from the Demos page on the updated Indy. [Prerequisites, Xorg update and screenshots](results/2026-12-13-inventor-maze.md).

@@ -72,8 +72,23 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
-On December 17 the Indy installer check found IRIS upstream at
-`dc8ec0d9`, already covered by [IRIS PR 14](https://github.com/salvogendut/iris/pull/14).
+The December 17 revision 08 cycle fetched
+[upstream `952a9273`](https://github.com/techomancer/iris/commit/952a9273c89b4b68b89b3f744bffa013f81ed5be).
+[IRIS PR 15](https://github.com/salvogendut/iris/pull/15) includes PR 14
+and the next 12 upstream commits. The tested merge `fcd23b91` preserves
+embedded headless startup, analog input and reset after clean power-off.
+The updated reset checks also cover fatal device faults. Linux passed
+6,049 core, six serialized snapshot, 29 GUI, 195 GUI core, 69 GPU and
+13 board tests. The GPU tests used Mesa software Vulkan. Diskless Octane
+V12 reached the PROM on R10000 and R12000. The accelerated Linux binary
+is in `.work/emulators/iris-xiri-fcd23b91/accelerated`.
+[Indy installation checks](results/2026-12-17-indy-installer-08.md)
+cover the R4400 and R5000. Apple SDK builds, Windows WARP, physical
+Spaceball input and hardware graphics still need separate testing.
+
+Earlier on December 17, the Indy installer check found IRIS upstream at
+`dc8ec0d9`, covered by [IRIS PR 14](https://github.com/salvogendut/iris/pull/14)
+and now included in PR 15.
 The [revision 06](results/2026-12-17-indy-installer.md) and
 [revision 07](results/2026-12-17-indy-installer-07.md) tests use the
 accelerated Linux build at `a114c46e`, whose tree matches the fork's

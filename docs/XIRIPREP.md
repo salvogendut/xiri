@@ -1,7 +1,7 @@
 # Prepare an IRIX desktop account on XiriBSD
 
 Run `/usr/local/sbin/xiriprep` **as root inside the installed XiriBSD system**.
-[Indy revision 07](INSTALL-INDY-PRISMATIC.md) includes both readers.
+[Indy revision 08](INSTALL-INDY-PRISMATIC.md) includes both readers.
 Choose one source for the shared desktop on this system disk.
 
 | What you have | Option | Release |
@@ -11,6 +11,12 @@ Choose one source for the shared desktop on this system disk.
 
 Use your ordinary NetBSD login in place of `xiritest`. If it is missing,
 `xiriprep` offers to create it. Add `--check` to preview either selection.
+In revision 08, confirming creation gives the new user `wheel` for
+[Software Manager](#install-software-from-4dwm) and `operator` for desktop
+shutdown. These also allow `su -` with the root password and raw disk reads.
+An existing `wheel` user gains `operator`. Other existing users keep their
+groups. [Options to change these defaults](#allow-desktop-shutdown-for-an-existing-account)
+
 After the first successful import, [reboot and log in](#check-the-first-login).
 For another user, repeat the same method and release with a different
 `--user`. Keep separate system disks for different releases or sources.
@@ -37,16 +43,79 @@ change. A wrong disc prompts again. Type `q` at a prompt to cancel.
 
 The reader mounts `/dev/cd0h` read-only and verifies the selected records
 before publishing them. The guest builds the icon tables with the imported
-SGI compiler. The result is a fixed 4Dwm desktop selection. Install extra
-applications separately. Later users can reuse this installation with
+SGI compiler. Revision 08 also sets up SGI Software Manager from the
+same discs. Later users can reuse this installation with
 `--cds` and the same release with the media detached.
 
+## Install software from 4Dwm
+
+On a fresh revision 08 **`--cds`** installation, reboot after the import
+and go straight to the desktop steps below. The SGI program, its
+prerequisites and package history come from your discs. The XiriBSD ISO
+contains the readers and launch scripts.
+
+**Installed donor or earlier desktop.** On a prepared 6.5.22f or 6.5.30f
+system with [revision 08 tools](#use-the-tools-cd-on-an-existing-indy),
+leave one CD drive available and run these
+commands as root. The first lists the required CDs. The second prompts for
+Foundation 1 and the matching first and second overlays. It keeps the
+desktop, accounts and existing installation receipt.
+
+```sh
+/usr/local/sbin/xiriprep --check --software-cds
+/usr/local/sbin/xiriprep --software-cds
+```
+
+`--software-cds` is a system operation. Omit `--user`. It reuses a
+registered installation on repeat runs and refuses to replace an unknown
+SGI history. Keep a separate disk for 6.5.22m. There is no matching
+Software Manager profile for that donor. Complete any pending first reboot
+before using the desktop.
+
+1. Insert an IRIX or Freeware CD with a `dist` directory and wait for
+   `/CDROM` to appear. Use trusted media since installation hooks run as root.
+2. Choose **Toolchest → System → Software Manager**. As a `wheel` user,
+   enter the **root password once** in the authorization terminal. Other
+   users need a `wheel` administrator to authenticate first. No additional
+   account or passwordless root access is needed for a `wheel` login.
+3. If prompted, select the drive by number. Press Return at **Product** to
+   browse the disc. To try the tested example on SGI Freeware May 2004 CD 4,
+   enter `fw_xmahjongg`, then `install`. Review the selection in Software
+   Manager and click **Start**. Close Software Manager after completion.
+4. If this creates the **Freeware** page, choose **Page → Exit** in the
+   running Icon Catalog, then **Toolchest → Find → Icon Catalog**. Open
+   **Freeware** and double-click **xmahjongg**. The game runs as the
+   desktop user.
+
+See [software installation and maintenance](IRIX-SOFTWARE.md) for product
+dependencies and known limitations. The initial import records only the
+verified prerequisite subsystems. It never imports a donor's entire package
+history.
+
 ## Use the tools CD on an existing Indy
+
+On a **revision 07 desktop**, keep a snapshot of the stopped disk. Build
+the current tools CD on the workstation from the native revision 08 ISO.
+
+```sh
+python3 scripts/package-xiriprep-tools.py \
+  .work/images/xiribsd-11.99.11-08-2026-12-17.iso \
+  .work/images/xiriprep-indy-rev08-tools.iso
+```
+
+Attach the tools CD at ID 6. If the desktop service mounted it at
+`/CDROM`, run `(cd / && tar -xzpf /CDROM/xiriprep.tgz)` as root.
+Otherwise use the manual mount commands below. Eject the tools CD,
+then [add Software Manager](#install-software-from-4dwm). Selecting an
+account again with the original import command reuses the shared desktop.
+The tools update by itself leaves group memberships and SGI history alone.
+
+### Earlier donor installations
 
 On a fresh **revision 05** installation the
 [supplemental CD](../lab/irix-cds/README.md#use-a-revision-05-installation)
 can add original CD support. Earlier kernels need the EFS optical drive
-support as well. Revisions 06 and 07 have the CD reader built in.
+support as well. Revisions 06 through 08 have the CD reader built in.
 
 For a **donor import on an earlier installation**, boot your existing
 system disk at SCSI ID 1. In Prismatic, attach
@@ -181,7 +250,7 @@ boot the installed disk. If the media are already detached, use
 `shutdown -r now`. The user you created in sysinst can keep a home under
 `/home` and the same password.
 
-If you sign in too early, revision 07 displays **IRIX desktop unavailable**.
+If you sign in too early, revision 07 or later displays **IRIX desktop unavailable**.
 Dismiss the message and reboot. If it persists after reboot, check
 `~/.xsession-errors`, `/var/run/xiri-pty-ready` and the boot messages for
 `xiri_devices`, `rpcbind` and `xiri_famd`. Selecting another user on a
@@ -192,7 +261,7 @@ Indys, 4Dwm opened at 1280×1024 with Toolchest, Icon Catalog, winterm
 and xclock. To check the
 Screen Saver, open its control panel, select Qix and click **Demo**. Press
 Space to return. Logging in as a user who kept the default XiriBSD session
-opens ctwm. [Revision 07 test results](results/2026-12-17-indy-installer-07.md) ·
+opens ctwm. [Revision 08 test results](results/2026-12-17-indy-installer-08.md) ·
 [Reference screenshots for both releases](results/2026-11-27-xiriprep-desktop.md) ·
 [Start a tested Indy image](XIRI-IMAGE.md#indy-images-created-with-xiriprep)
 
@@ -202,7 +271,7 @@ In **Icon Catalog → DesktopTools**, double-click **clock**. Look for a
 second, smaller clock whose hands move. The default `xclock` window uses
 different resources. The SGI program is `/emul/irix/usr/sbin/clock`.
 
-On fresh 6.5.22f and 6.5.30f Indy installations, revision 07 reads
+On fresh 6.5.22f and 6.5.30f Indy installations, revision 07 or later reads
 `ps2xlfd_map` and `misc/iris{10,12,13}.pcf.Z` from Overlay 1 or from
 the matching installed donor. It generates `misc/fonts.dir` and checks
 its digest. These files live under `/emul/irix/usr/lib/X11/fonts/`.
@@ -221,7 +290,8 @@ or optional components. [Donor comparison](results/2026-11-27-owner-donors.md)
 Both import paths verify the executables, shared libraries, fonts,
 desktop resources and original catalog links inside private staging directories.
 The published trees are `/emul/irix` and `/usr/local/share/xiri/fonts`. Allow
-192 MiB free on the filesystem containing `/var/db`, 184 MiB on the destination
+208 MiB free for CDs or 192 MiB for a donor on the filesystem containing
+`/var/db`, 184 MiB on the destination
 filesystem for `/emul`, and 8 MiB under `/usr/local/share/xiri`. On a typical
 single-filesystem Indy install, the staging tree is renamed into place.
 
@@ -296,8 +366,8 @@ separate installation procedures.
 ## Account and session behavior
 
 - **Inspect first.** `--check` identifies the donor or lists the requested
-  CDs and reports whether the account exists. It leaves the media,
-  account and session unchanged.
+  CDs. It also reports whether the account exists and which groups it
+  would join. It leaves the media, account and session unchanged.
 - **Existing account.** Omit `--check` to prepare the user. Their native
   home and password are preserved. When the matching shared desktop is
   installed, xiriprep writes the session as the user and saves a previous
@@ -307,26 +377,45 @@ separate installation procedures.
 - **Missing account.** After selecting the source, xiriprep asks whether
   to create the user. Enter accepts the default **No**. If you answer **Yes**,
   xiriprep verifies the shared desktop, creates the user with home
-  `/usr/people/<login>`, adds them to NetBSD's `operator` group, and prompts
-  for a password. Use a password with a mix of letters and digits. NetBSD
-  can prompt again for an all-lowercase password. At the next xdm login the user can choose **Toolchest →
-  System → Shut Down System**. Operator membership also permits reading raw
-  disk devices. In a non-interactive run, create the account first.
+  `/usr/people/<login>` and prompts for a password. The prompt describes
+  the group privileges before you confirm. Use `--no-wheel` and
+  `--no-shutdown` together for a new account with neither privilege.
+  NetBSD can prompt again for an all-lowercase password. In a
+  non-interactive run, create the account first.
 
 ### Allow desktop shutdown for an existing account
 
-With the updated tools, add `--allow-shutdown` when preparing an existing
-login that should be able to power off the workstation. Existing users keep
-their current permissions by default. NetBSD appends the operator group
-and preserves the user's other memberships.
+NetBSD uses `wheel` for `su -`. A member can open **a full root shell**
+with the root password, including outside Software Manager. The `operator`
+group permits both `/sbin/shutdown` and **reading raw disk devices**.
+Starting with revision 08, both source methods use the following rules.
+
+| Account selected by `--user` | Default | Override |
+| --- | --- | --- |
+| Existing member of `wheel`, including a sysinst user | Add `operator` and keep `wheel` | `--no-shutdown` skips the addition |
+| Other existing account | Keep current groups | `--allow-shutdown` adds `operator` |
+| New account created by `xiriprep` | Add `wheel` and `operator` on confirmed creation | `--no-wheel` skips `wheel`. `--no-shutdown` skips `operator`. |
+
+Other accounts are unaffected. The options never remove a group.
+`--no-wheel` only affects account creation. An existing operator keeps
+that access even with `--no-shutdown`. To keep a `wheel` user out of
+`operator`, include `--no-shutdown` each time you select that user.
+
+For example, the following command enables desktop shutdown for `xiriman`
+if you added that account to `wheel` in sysinst.
+
+```sh
+/usr/local/sbin/xiriprep --cds 6.5.22f --user xiriman
+```
+
+For an existing user outside `wheel`, request the grant explicitly.
 
 ```sh
 /usr/local/sbin/xiriprep --allow-shutdown --source '/cdrom/IRIX donor.chd' --user xiritest
 ```
 
-For an original-CD installation, use the same release and add
-`--allow-shutdown` to the `--cds` command. For example, on a 6.5.22f system
-run `/usr/local/sbin/xiriprep --allow-shutdown --cds 6.5.22f --user xiritest`.
+The same flag works with `--cds`. Revisions 06 and 07 require it for
+existing users even when they belong to `wheel`.
 
 For an already prepared desktop, including the November 27 SuperIRIX CHD,
 run these commands in a **NetBSD root shell inside the guest**. This repair
@@ -337,8 +426,10 @@ usermod -G operator xiritest
 /usr/local/sbin/xiri-sync-users
 ```
 
-Log out of 4Dwm and back in at xdm. Open **Toolchest → System → Shut Down
-System** and choose **Shut Down** to confirm.
+After a group change, log out of 4Dwm and back in at xdm. For the first
+import, [reboot first](#check-the-first-login). In winterm, run `id -Gn`
+to check that the new session includes `operator`. Open **Toolchest →
+System → Shut Down System** and choose **Shut Down** to confirm.
 
 ## Rebuild the tools CD
 

@@ -1,6 +1,6 @@
 # Prepare 4Dwm from original IRIX installation CDs
 
-[Indy installer revision 07](../../docs/results/2026-12-17-indy-installer-07.md)
+[Indy installer revision 08](../../docs/results/2026-12-17-indy-installer-08.md)
 includes the reader and both release profiles. Install XiriBSD, then run
 `xiriprep` on the Indy with your original SGI media. You can skip the
 separate IRIX installation, donor export and tools CD. The native ISO
@@ -13,7 +13,7 @@ If you have an installed image, including a SuperIRIX 6.5.22m donor,
 ## Try it on an Indy
 
 1. [Install XiriBSD](../../docs/INSTALL-INDY-PRISMATIC.md) using
-   `xiribsd-11.99.11-07-2026-12-17.iso` on a blank disk at SCSI ID 1.
+   `xiribsd-11.99.11-08-2026-12-17.iso` on a blank disk at SCSI ID 1.
    Use 256 MiB of RAM and one CD-ROM drive at ID 6. Use an R4400 for
    6.5.22f or an R5000 for 6.5.30f.
 2. Before booting the installed system, keep the CD drive configured.
@@ -66,9 +66,17 @@ If you have an installed image, including a SuperIRIX 6.5.22m donor,
    sessions. Run the same command with another login
    to reuse the installed desktop without reading the discs again.
 
-A missing user triggers the usual account creation prompt. New accounts
-join `operator`, which grants shutdown and raw device access. Existing
-accounts retain their groups unless you specify `--allow-shutdown`.
+A missing user triggers the usual account creation prompt. Revision 08
+adds new accounts and the selected `wheel` user to `operator` for shutdown
+and raw disk access. Add `--no-shutdown` to skip this grant. Other existing
+accounts need `--allow-shutdown` to opt in. Confirming a new account
+also grants `wheel` for Software Manager and a root shell with the root
+password. Add `--no-wheel` to skip that grant.
+[Shutdown permissions](../../docs/XIRIPREP.md#allow-desktop-shutdown-for-an-existing-account)
+
+After reboot, insert an application CD and open **Toolchest → System →
+Software Manager**. A `wheel` member enters the root password once.
+[Install xmahjongg and open the Freeware page](../../docs/XIRIPREP.md#install-software-from-4dwm)
 
 A wrong disc prompts again. Type `q` at a disc prompt to cancel. A record
 or digest failure stops the import. The shared installer stages all media
@@ -97,15 +105,25 @@ The guest checks a disc identification file in `dist` and verifies the
 record path, length and SHA-256 for each requested file in its expected archive.
 It decodes the single `compress` layer used by SGI archives, preserving
 any compression inside the file. It creates links last from trusted
-metadata. No package scripts run. The native installer then calls SGI's
+metadata. The native installer then calls SGI's
 `fftr` to build the desktop and device icon tables and adds Xiri's local
 rules. The desktop uses the same service, font and login setup as
 `--source`.
 
-This is a fixed selection for the desktop. It does not create an IRIX
-system disk, maintain an SGI `inst` database, or install arbitrary
-subsystems. Other CD editions, CPU selections and physical drives still
-need testing.
+Revision 08 imports [seven additional SGI files](../../docs/results/2026-12-17-indy-installer-08.md#installation-media).
+It also checks 44 ranges
+of installation metadata and archive data per release, using under 8 MiB
+of temporary payload for the installer. SGI `inst` reads these files in a
+private directory and initializes `/emul/irix/var/inst/hist` with eight
+prerequisite subsystems. The [path list](../irix-installer/base-paths)
+limits which files it installs. The guest verifies the result with
+`versions`, registers the launcher, and removes the staging directory
+after a successful import. Repeat runs preserve installed products.
+
+On a prepared 6.5.22f or 6.5.30f donor desktop with the current tools,
+`xiriprep --software-cds` reads just Foundation 1 and overlays 1 and 2
+to perform this step. Other CD editions, CPU selections and physical
+drives still need testing.
 
 ## Use a revision 05 installation
 
@@ -114,7 +132,7 @@ used revision 05 and the separate `xiriprep-indy-cd-tools-2026-12-17.iso`.
 On a fresh revision 05 disk, attach that disc at ID 6 and run the following
 as root before step 3. This updates `xiriprep` and the shared installer
 and adds the native reader, scripts and metadata. Skip this step on
-revisions 06 and 07.
+revisions 06 through 08.
 
 ```sh
 mkdir -p /cdrom
@@ -167,16 +185,28 @@ file. Keep the output path short enough for the IRIS monitor socket.
 
 ```sh
 python3 lab/irix-cds/check.py \
-    --iso .work/images/xiribsd-11.99.11-07-2026-12-17.iso \
+    --iso .work/images/xiribsd-11.99.11-08-2026-12-17.iso \
     --media "$HOME/Downloads/IRIX media" --release 6.5.22f \
-    --emulator .work/emulators/iris-xiri-a114c46e/accelerated \
-    --serial-prom .work/indy-netbsd/nvram.bin --output .work/cds-22
+    --emulator .work/emulators/iris-xiri-fcd23b91/accelerated \
+    --serial-prom .work/indy-netbsd/nvram.bin --output .work/cds-22 --check-wheel
 ```
 
 The test uses a new disposable 6 GiB disk. It checks the reboot instructions,
 launches SGI Clock from DesktopTools and compares two window captures
 three seconds apart. It saves the desktop and Clock screenshots with the
-verification record. Add `--check-early-login` on revision 07 to exercise
+verification record. The `--check-wheel` option tests the revision 08
+default without an explicit shutdown grant. With this flag, add
+`--freeware-cd .work/irix-freeware/may2004-cd4.iso` to verify the creation
+prompt, both group overrides and the default login. This login installs
+xmahjongg through Toolchest and launches it from Icon Catalog. It then
+cancels a shutdown from Toolchest and confirms the same action from
+4Dwm's desktop menu. To test `--software-cds` as the existing `wheel`
+user after a donor import, use another output
+directory and add
+`--donor .work/donors/irix-6.5.22f-original-media/irix-donor.chd` or
+the corresponding 6.5.30f donor with its release.
+Use the matching source revision when testing earlier installer images.
+Add `--check-early-login` on revision 07 or later to exercise
 the xdm warning before reboot. Use `--release 6.5.30f --output .work/cds-30`
 for the separate R5000 run. For a revision 05 regression, use the earlier
 ISO with a freshly rebuilt `--tools "$tools"` supplement. The supplement

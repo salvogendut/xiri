@@ -6,11 +6,11 @@ the installation with just the ISO and a blank disk. When you later run
 `xiriprep`, it reads the IRIX programs, libraries, fonts and desktop artwork
 from either an installed donor image or original SGI installation CDs.
 The installer ISO for this build is
-`.work/images/xiribsd-11.99.11-07-2026-12-17.iso` in the Xiri checkout.
-Revision 07 includes both readers and enables experimental Newport 3D in xdm by default.
+`.work/images/xiribsd-11.99.11-08-2026-12-17.iso` in the Xiri checkout.
+Revision 08 includes both readers and enables experimental Newport 3D in xdm by default.
 Use an emulated Indy with 24-bit Newport. The ISO contains native software
 only. Maze and other SGI demos require separate installation from your media.
-[Installer checks](results/2026-12-17-indy-installer-07.md)
+[Installer checks](results/2026-12-17-indy-installer-08.md)
 
 For an existing Indy, the [tools CD](XIRIPREP.md#use-the-tools-cd-on-an-existing-indy)
 updates the importer. It leaves the installed graphics stack in place.
@@ -25,7 +25,7 @@ follow the installation in the Prismatic window.
 | In **F9 → Media** | What to attach |
 | --- | --- |
 | **SCSI ID 1 → New disk…** | Choose **Raw**, enter **6144 MiB**, give it a new filename such as `xiribsd-indy.raw`, then select **Create disk and attach to draft**. The installer will format this disk. |
-| **SCSI ID 6 → CD-ROM** | Select `xiribsd-11.99.11-07-2026-12-17.iso`. |
+| **SCSI ID 6 → CD-ROM** | Select `xiribsd-11.99.11-08-2026-12-17.iso`. |
 
 ## 2. Boot the CD
 
@@ -57,7 +57,10 @@ The frame is built into the kernel and works before any IRIX import.
    directory, use `sgimips/binary/sets`. Wait for all **15 sets** to unpack.
 3. Set the root password. In the configuration menu, set **Enable xdm
    (X Display Manager)** to **YES** and create your regular login account.
-   If you plan to use `su -` from that account, add it to `wheel`.
+   Choose **Yes** when asked to add the account to `wheel` if you plan to
+   use `su -` or install applications by entering the root password once
+   in Software Manager. In revision 08, selecting that account in
+   `xiriprep` also enables shutdown from 4Dwm by default.
 4. Select **Finished configuring**, then **Exit Install System**. At the
    installer’s `#` prompt, type `halt` and wait for the disk to unmount.
 
@@ -94,6 +97,13 @@ installation has an empty hostname, set it before starting 4Dwm.
 
 Use a root shell on the installed system. A member of `wheel` can run
 `su -` in the ctwm terminal. Choose **one** of the following sources.
+New users and the selected `wheel` account join `operator`, which also
+permits raw disk reads. Add `--no-shutdown` to skip this change. For other
+existing accounts use `--allow-shutdown` to opt in.
+If you confirm creation of a missing login, `xiriprep` also adds it to
+`wheel` unless you specify `--no-wheel`. This permits a root shell with
+the root password. Existing users keep their current `wheel` membership.
+[Shutdown permissions](XIRIPREP.md#allow-desktop-shutdown-for-an-existing-account)
 
 * **Donor disk image** — [Mount the filesystem holding the file](XIRIPREP.md#read-a-donor-from-external-media)
   and run `/usr/local/sbin/xiriprep --source /mnt/donors/irix.chd --user alice`
@@ -107,18 +117,27 @@ Use a root shell on the installed system. A member of `wheel` can run
   guest. [Disc list and live changes](../lab/irix-cds/README.md#try-it-on-an-indy)
 
 Replace `alice` with the intended login. Add `--check` to preview either
-command. **The first import needs a reboot.** From the root shell run
+command. If that login does not exist, review the group permissions and
+type `y` to confirm creation. Pressing Return declines. The password
+prompt for a new login comes after the shared desktop is ready.
+
+**The first import needs a reboot.** From the root shell run
 `shutdown -p now`, wait for power-off, disconnect the media and boot
 from disk. Logging out of ctwm leaves the desktop services inactive.
 
-At xdm use the same account and password you created in sysinst. Open
+At xdm sign in as the user you selected with `--user`. Use the existing
+NetBSD password or the one you just set in `xiriprep`. Open
 **Icon Catalog → DesktopTools** and double-click **clock**. A small SGI
 Clock should open alongside the session’s xclock.
+To power off, choose **Toolchest → System → Shut Down System**.
+For software CDs, choose **Toolchest → System → Software Manager**.
+The original-CD import includes it. A donor installation needs a
+[one-time setup with matching CDs](XIRIPREP.md#install-software-from-4dwm).
 [First login and troubleshooting](XIRIPREP.md#check-the-first-login)
 
 ## Switch the Newport renderer
 
-On revisions 05 through 07, run `/usr/local/sbin/xiri-newport status` to
+On revisions 05 through 08, run `/usr/local/sbin/xiri-newport status` to
 see which renderer xdm will use. The initial setting is `accelerated`. The
 fast path applies to eligible indirect GLX draws. Mesa still handles other
 draws. The [Newport tests](results/2026-12-15-indy-maze-rows.md) describe

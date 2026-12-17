@@ -17,9 +17,15 @@ intended user. Compare the result with the working desktop for the same
 IRIX release. [Standard installation](XIRI-INSTALLATION.md#standard-installation) ·
 [Reference desktops](results/2026-11-27-indy-saver-install.md)
 
-The [revision 07 native Indy installer](results/2026-12-17-indy-installer-07.md)
+The [revision 08 native Indy installer](results/2026-12-17-indy-installer-08.md)
 includes `xiriprep` with both `--cds` for original media and `--source`
-for installed IRIX images. The first import calls for a reboot. Verify
+for installed IRIX images. The CD path prepares
+[SGI Software Manager](XIRIPREP.md#install-software-from-4dwm).
+The matching donor installations can add it with `--software-cds`.
+New accounts receive `wheel` and `operator` on confirmation.
+The selected `wheel` account now gets
+[desktop shutdown](XIRIPREP.md#allow-desktop-shutdown-for-an-existing-account)
+by default. The first import calls for a reboot. Verify
 [SGI Clock in DesktopTools](XIRIPREP.md#verify-sgi-clock) on both paths for
 6.5.22f and 6.5.30f. Blank-disk installs imported
 both reference donors, restored 4Dwm preferences across login and kept ctwm
