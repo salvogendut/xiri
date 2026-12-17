@@ -9,7 +9,8 @@ import subprocess
 import tarfile
 import tempfile
 
-from xiri_lab.native_iso import CD_FILES, DONOR_FILES, IRIS_FONTS, XIRIPREP_FILES, XIRIPREP_PROGRAMS, write_set
+from xiri_lab.native_iso import (CD_FILES, DONOR_FILES, IRIS_FONTS, SOFTWARE_FILES,
+                                 XIRIPREP_FILES, XIRIPREP_PROGRAMS, write_set)
 
 # Early donor-only installers predate some profiles and supplements.
 LEGACY_OPTIONAL = ('-ip28.plan', '-ip30.plan', '/6.5.22m.plan', '.audio', '.video', '.recorder',
@@ -33,8 +34,17 @@ def installer_files(iso):
         provided = cd_files.intersection(name.removeprefix('./') for name in archive.getnames())
         if declared != provided or (declared and declared != cd_files):
             raise ValueError('Incomplete installer CD tools')
+        # Revisions 06 and 07 have the CD reader but no Software Manager
+        # bootstrap. New media must carry every part of the bootstrap together.
+        tools = set(SOFTWARE_FILES)
+        manager = tools.intersection(inventory['kernel_set_files'])
+        present = tools.intersection(name.removeprefix('./') for name in archive.getnames())
+        if manager != present or (manager and (not declared or manager != tools)):
+            raise ValueError('Missing installer entry: incomplete Software Manager tools')
         required = XIRIPREP_FILES if declared else DONOR_FILES
         for name in required:
+            if name in tools and not manager:
+                continue
             if name not in inventory['kernel_set_files']:
                 # Revision 06 has complete CD tools but predates the donor font plan.
                 if name == IRIS_FONTS and './' + name not in archive.getnames():

@@ -2,6 +2,7 @@
 """Build a native CD selection table. The output contains metadata only."""
 import argparse
 from collections import defaultdict, Counter
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -15,6 +16,10 @@ from xiri_lab import sha256
 from xiri_lab.irix_import import PREFIX, absolute, destination, validate_parents
 
 RELEASES = ('6.5.22f', '6.5.30f')
+INSTALLER = ROOT / 'lab/irix-installer'
+INSTALLER_FILES = ('sbin/stat', 'usr/sbin/iconcatalogedit', 'usr/sbin/inst',
+                   'usr/sbin/showfiles', 'usr/sbin/showprods', 'usr/sbin/versions',
+                   'var/inst/machfile')
 # Recompile the file-type tables from the selected packages. The generic
 # tables on the discs predate the Applications rules and device artwork.
 GENERATED = {f'usr/lib/filetype/{d}/{name}'
@@ -69,6 +74,12 @@ def selections(release):
     rows[PREFIX + '/' + icon] = dict(
         type='file', source=icon, mode='0444',
         value='a8162b988be53e500b67649b1a69c1cd0ba4e310d92d538a59f2f9d848efbe9c')
+    # These are original disc records. The installed executables on a donor
+    # have gone through rqs and need not be byte-identical.
+    for name in INSTALLER_FILES:
+        rows[PREFIX + '/' + name] = dict(
+            type='file', source=name, mode='0444' if name == 'var/inst/machfile' else '0555',
+            disc='foundation1' if name == 'usr/sbin/iconcatalogedit' else 'overlay1', value=None)
     validate_parents(rows)
     return rows
 
@@ -88,12 +99,12 @@ def select(row, paths, candidates, release):
     # Other spellings of a byte-identical installed file include /bin/sh,
     # libGL and the unversioned DSO names. Never follow extracted symlinks.
     src, digest = row['source'], row['value']
-    names = paths[digest] | {alternate(src, release)}
+    names = (paths[digest] if digest else set()) | {alternate(src, release)}
     options = [e for name in names for e in candidates.get(name, [])
                if e.get('mach') != 'CPUARCH=R8000']
     if 'disc' in row:
         options = [e for e in options if e['disc'] == row['disc'] and
-                   e['installPath'] == src and e['sha256'] == digest]
+                   e['installPath'] == src and (not digest or e['sha256'] == digest)]
     if not options:
         raise ValueError('No disc file for ' + src)
     # First prefer identical installed bytes. For files modified at install
@@ -159,7 +170,45 @@ def disc_records(work, image, disc, selected, instigator):
     marker = ('imgtools' if disc == 'applications' else sorted(indexes)[0]) + '.idb'
     yield ('disc', disc, image.stem, marker, sha256(work / marker))
     for record in sorted(files):
-        yield ('f', disc, *record)
+        kind = 'tool' if record[4] in INSTALLER_FILES else 'f'
+        yield (kind, disc, *record)
+
+
+def installer_records(directory, image, disc, instigator, paths):
+    """Keep the original offsets for the few records inst -Y will read."""
+    spec = json.loads((INSTALLER / 'base-media.json').read_text()).get(
+        '/'.join(image.parts[-2:]))
+    if spec is None:
+        if disc in ('applications', 'overlay3'):
+            return
+        raise ValueError(f'Missing installer products for {image}')
+    directory.mkdir(exist_ok=True)
+    for product in spec['products']:
+        for suffix in ('', '.idb', '.sw'):
+            name = product + suffix
+            subprocess.run([instigator, 'dump', image, 'dist/' + name, directory],
+                           check=True, stdout=subprocess.DEVNULL)
+            path = directory / name
+            size = path.stat().st_size
+            if suffix == '.idb':
+                rows = inventory(path.read_text('latin1'))
+            if suffix != '.sw':
+                spans = [(0, size)]
+            else:
+                # im001 header plus the selected length/name/payload records.
+                spans = [(0, 13)]
+                for (target, sub, _), records in rows.items():
+                    if target in paths and '.sw.' in sub:
+                        for offset, plain, compressed in records:
+                            spans.append((offset, 2 + len(target) + (compressed or plain)))
+            with path.open('rb') as stream:
+                for offset, count in sorted(spans):
+                    stream.seek(offset)
+                    data = stream.read(count)
+                    if len(data) != count or not 0 < count <= 16 * 1024**2:
+                        raise ValueError(f'Bad installer range in {name} at {offset}')
+                    yield ('part', disc, name, offset, count, size, hashlib.sha256(data).hexdigest())
+            path.unlink()
 
 
 def build(release, directory, instigator, work):
@@ -169,7 +218,8 @@ def build(release, directory, instigator, work):
     for row in rows.values():
         if row['type'] == 'file':
             name = row['source']
-            paths[row['value']].add(name)
+            if row['value']:
+                paths[row['value']].add(name)
             names.update((name, alternate(name, release)))
     filters = [item for name in sorted(names) for item in ('--path', name)]
     candidates = defaultdict(list)
@@ -197,9 +247,12 @@ def build(release, directory, instigator, work):
             metadata.append((row['type'][0], 'tree', dest, row['value']))
             counts[row['type']] += 1
     records = []
+    selected_paths = (INSTALLER / 'base-paths').read_text().split()
     for disc, (filename, _) in discs.items():
         records.extend(disc_records(work / ('index-' + disc), directory / filename,
                                     disc, chosen[disc], instigator))
+        records.extend(installer_records(work / 'installer', directory / filename,
+                                         disc, instigator, selected_paths))
         print(disc, len(chosen[disc]))
     records.extend(sorted(metadata))
     print(release, dict(counts))

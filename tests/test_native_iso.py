@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from xiri_lab.native_iso import (CD_FILES, DONOR_FILES, XIRIPREP_FILES, XIRIPREP_PROGRAMS,
+from xiri_lab.native_iso import (CD_FILES, DONOR_FILES, IRIS_FONTS, SOFTWARE_FILES, XIRIPREP_FILES, XIRIPREP_PROGRAMS,
                                  installer_filename, write_set)
 
 spec = importlib.util.spec_from_file_location('rev05', ROOT / 'lab/native-iso/compose-rev05.py')
@@ -75,11 +75,14 @@ class NativeIsoTests(unittest.TestCase):
                 ('users wheel staff', [], True),
                 ('users wheel', ['--no-shutdown'], False),
                 ('users wheel operator', [], False),
+                ('users wheel', ['--no-wheel'], True),
                 ('users', [], False),
                 ('users bigwheel', [], False),
                 ('users', ['--allow-shutdown'], True),
                 ('', [], True),
-                ('', ['--no-shutdown'], False)):
+                ('', ['--no-shutdown'], False),
+                ('', ['--no-wheel'], True),
+                ('', ['--no-shutdown', '--no-wheel'], False)):
             with self.subTest(groups=groups, flags=flags):
                 result = subprocess.run(
                     ['sh', '-c', stubs + prep, 'xiriprep', '--check', '--cds', '6.5.22f',
@@ -87,6 +90,8 @@ class NativeIsoTests(unittest.TestCase):
                     text=True, capture_output=True, check=True)
                 self.assertEqual('operator' in result.stdout, grant, result.stdout)
                 self.assertEqual('raw disk' in result.stdout, grant, result.stdout)
+                self.assertEqual('wheel access' in result.stdout, not groups and '--no-wheel' not in flags)
+                self.assertEqual('root shell' in result.stdout, not groups and '--no-wheel' not in flags)
 
     def test_shutdown_overrides_are_mutually_exclusive(self):
         flags = ['--allow-shutdown', '--no-shutdown']
@@ -126,8 +131,12 @@ class NativeIsoTests(unittest.TestCase):
     def test_extract_tools_from_donor_only_and_integrated_installers(self):
         legacy = tuple(p for p in DONOR_FILES if not p.endswith(('.video', '.recorder')))
         rev06 = DONOR_FILES + CD_FILES
-        for files in (legacy, DONOR_FILES, rev06, XIRIPREP_FILES):
+        rev07 = rev06 + (IRIS_FONTS,)
+        for files in (legacy, DONOR_FILES, rev06, rev07, XIRIPREP_FILES):
             self.assertEqual(self.installer_files(files, files), {p: p.encode() for p in files})
+        partial = rev07 + SOFTWARE_FILES[:-1]
+        with self.assertRaisesRegex(ValueError, 'incomplete Software Manager tools'):
+            self.installer_files(partial, partial)
         for declared, provided in ((rev06, XIRIPREP_FILES), (XIRIPREP_FILES, rev06)):
             with self.assertRaisesRegex(ValueError, 'Missing installer entry'):
                 self.installer_files(declared, provided)

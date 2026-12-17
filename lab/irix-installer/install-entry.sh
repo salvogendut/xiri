@@ -7,7 +7,11 @@ cd "$(dirname "$0")"
 dest=/usr/local/libexec/xiri-software
 entry=/emul/irix/usr/sbin/SoftwareManager
 test -s /emul/irix/var/inst/hist && test -x /emul/irix/usr/sbin/swmgr
-read -r release rest </var/db/xiri-install/installed
+case ${1:-installed} in
+    inputs) read -r release rest </var/db/xiri-install/inputs ;;
+    installed) read -r release rest </var/db/xiri-install/installed ;;
+    *) exit 2 ;;
+esac
 case "$release" in
     6.5.22f) original=910a9298ef1e48e5ef64b11dc5385094dc9959fe0b7e8f856e3e642d7c5f9c86 ;;
     6.5.30f) original=bebf4a5be084974868685cdd8ca65c3afe8ddf6f9eaf7a7b48b44d9dc1557990 ;;

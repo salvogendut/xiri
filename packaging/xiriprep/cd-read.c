@@ -121,6 +121,52 @@ copy_file(int dist, char **fields)
 	free(plain);
 }
 
+/*
+ * inst -Y seeks to the selected records by offset in each software image.
+ * Stage the product and IDB in full, but keep the .sw files sparse. These
+ * files live outside the published emulation tree and are only used by inst.
+ */
+static void
+copy_part(int dist, char **fields)
+{
+	const char *disc = fields[1], *name = fields[2], *subdir;
+	unsigned start = number(fields[3], INT_MAX);
+	unsigned count = number(fields[4], MAX_RECORD);
+	unsigned size = number(fields[5], INT_MAX);
+	char hex[SHA256_DIGEST_STRING_LENGTH], path[PATH_MAX];
+	struct stat st;
+
+	if (!strcmp(disc, "foundation1"))
+		subdir = "inst/foundation";
+	else if (!strcmp(disc, "overlay1") || !strcmp(disc, "overlay2"))
+		subdir = "inst/overlay";
+	else
+		errx(1, "unexpected installer disc %s", disc);
+	if (!*name || *name == '.' || strchr(name, '/') || !count ||
+	    start > size || count > size - start ||
+	    snprintf(path, sizeof(path), "%s/%s", subdir, name) >= (int)sizeof(path))
+		errx(1, "invalid installer range in %s", name);
+	int fd = openat(dist, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+	if (fd == -1 || fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size != size)
+		errx(1, "unexpected installer source %s", name);
+	FILE *in = fdopen(fd, "rb");
+	void *data = malloc(count);
+	if (!in || !data || fseeko(in, start, SEEK_SET) ||
+	    fread(data, 1, count, in) != count || fclose(in))
+		errx(1, "cannot read installer range in %s", name);
+	if (!SHA256_Data(data, count, hex) || strcmp(hex, fields[6]))
+		errx(1, "CD digest mismatch for %s at %u", name, start);
+	directory("inst");
+	directory(subdir);
+	fd = open(path, O_WRONLY | O_NOFOLLOW | O_NONBLOCK |
+	    (start == 0 ? O_CREAT | O_EXCL : 0), 0600);
+	if (fd == -1 || fstat(fd, &st) || !S_ISREG(st.st_mode) ||
+	    (start == 0 ? ftruncate(fd, size) != 0 : st.st_size != size) ||
+	    pwrite(fd, data, count, start) != (ssize_t)count || close(fd))
+		errx(1, "cannot stage installer range in %s", name);
+	free(data);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -154,8 +200,11 @@ main(int argc, char **argv)
 			errx(1, "invalid CD plan row");
 		if (strcmp(fields[1], argv[2]) || !strcmp(fields[0], "disc"))
 			continue;
-		if (dist != -1 && n == 10 && !strcmp(fields[0], "f"))
+		if (dist != -1 && n == 10 &&
+		    (!strcmp(fields[0], "f") || !strcmp(fields[0], "tool")))
 			copy_file(dist, fields);
+		else if (dist != -1 && n == 7 && !strcmp(fields[0], "part"))
+			copy_part(dist, fields);
 		else if (dist == -1 && n == 4 && !strcmp(fields[0], "d"))
 			directory(destination(fields[2]));
 		else if (dist == -1 && n == 4 && !strcmp(fields[0], "s")) {

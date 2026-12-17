@@ -7,6 +7,7 @@ import tarfile
 import tempfile
 
 from build_plan import RELEASES, ROOT, sha256
+from xiri_lab.native_sources import SOFTWARE_SOURCES
 
 PREP = ROOT / 'packaging/xiriprep'
 
@@ -39,6 +40,8 @@ def main():
             'libexec/xiri/build-cd-filetypes.sh': PREP / 'build-cd-filetypes.sh',
             'libexec/xiri/xiri-cd-read': reader,
         }
+        for source in SOFTWARE_SOURCES:
+            entries['libexec/xiri/software/' + Path(source).name] = ROOT / source
         releases = (args.release,) if args.release else RELEASES
         for release in releases:
             plan = args.plans / (release + '.cds')
@@ -53,7 +56,7 @@ def main():
                     raise ValueError(f'Expected a regular file: {path}')
                 entry.uid, entry.gid = 0, 0
                 entry.uname, entry.gname = 'root', 'wheel'
-                entry.mode = 0o444 if name.endswith(('.cds', '.fonts')) else 0o555
+                entry.mode = 0o444 if name.endswith(('.cds', '.fonts')) or '/software/' in name else 0o555
                 with path.open('rb') as src:
                     tar.addfile(entry, src)
         image = work / 'tools.iso'

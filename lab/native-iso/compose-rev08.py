@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from xiri_lab.native_iso import (XIRIPREP_FILES, XIRIPREP_PROGRAMS, build_readers, digest,
                                  installer_filename, publish, write_set)
 from xiri_lab.native_package import archive_tree
-from xiri_lab.native_sources import RECIPE, git
+from xiri_lab.native_sources import RECIPE, SOFTWARE_SOURCES, git
 
 BASE = 'xiribsd-11.99.11-05-2026-12-16.iso'
 BASE_SHA256 = '40770586d8f78f65d2214f486b14cc6796c63a27d361f3ace881b92883057253'
@@ -80,6 +80,7 @@ def compose(work, base, tools, output):
     sources = inventory['sources']
     recipe = [p for p in RECIPE if p.startswith(('packaging/xiriprep/', 'profiles/irix-',
                                                 'scripts/setup-xiri-user.sh', 'scripts/xiri_lab/native_'))]
+    recipe.extend(SOFTWARE_SOURCES)
     recipe.extend("runtime/" + name for name in RUNTIME_SCRIPTS)
     recipe.append(str(Path(__file__).resolve().relative_to(ROOT)))
     sources['xiriprep'] = {

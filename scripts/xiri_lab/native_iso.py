@@ -12,7 +12,7 @@ import subprocess
 import tarfile
 import tempfile
 
-from .native_sources import ROOT
+from .native_sources import ROOT, SOFTWARE_SOURCES
 
 # Keep this list in sync with the menu in lab/native-iso/indy-sysinst.patch.
 SYSTEM_SETS = ('base', 'etc', 'comp', 'rescue', 'games', 'man', 'misc', 'text',
@@ -36,7 +36,8 @@ CD_FILES = (*CD_PROGRAMS, 'usr/local/share/xiri/plans/6.5.22f.cds',
             'usr/local/share/xiri/plans/6.5.30f.cds')
 XIRIPREP_PROGRAMS = DONOR_PROGRAMS + CD_PROGRAMS
 IRIS_FONTS = 'usr/local/share/xiri/plans/iris.fonts'
-XIRIPREP_FILES = DONOR_FILES + CD_FILES + (IRIS_FONTS,)
+SOFTWARE_FILES = tuple('usr/local/libexec/xiri/software/' + Path(p).name for p in SOFTWARE_SOURCES)
+XIRIPREP_FILES = DONOR_FILES + CD_FILES + (IRIS_FONTS,) + SOFTWARE_FILES
 
 
 def build_readers(work, jobs, *, prefix=(), env=None, libchdr=None):

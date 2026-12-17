@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the shared tree from the source and plan identified by xiriprep.
 set -eu
-PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/X11R7/bin
+PATH=/bin:/usr/bin:/sbin:/usr/sbin:/usr/X11R7/bin
 export PATH
 umask 022
 fail() { echo "xiriprep: $*" >&2; exit 1; }
@@ -61,7 +61,10 @@ if test "$need" = yes; then
         free=$(df -Pk "$dir" | awk 'END {print $4}')
         test "$free" -ge "$2" || fail "$dir needs $2 KiB free ($free available)"
     }
-    check_space "$state" 196608
+    case $profile in
+        *.cds) check_space "$state" 212992 ;; # includes private inst input
+        *) check_space "$state" 196608 ;;
+    esac
     check_space /emul 188416
     check_space "$share" 8192
     mkdir "$work/tree"
@@ -91,6 +94,16 @@ if test "$need" = yes; then
     fi
     cp "$work/identity" "$work/inputs"
     mv "$work/inputs" "$state/inputs"
+    # Keep the verified inst input through interrupted publication. A normal
+    # rename preserves the sparse software archives on the state filesystem.
+    if test -d "$work/tree/inst"; then
+        if test -e "$state/cd-inst" || test -L "$state/cd-inst"; then
+            owned "$state/cd-inst" || fail 'unexpected SGI installer staging directory'
+            rm -rf "$state/cd-inst"
+        fi
+        cp "$work/identity" "$work/tree/inst/.xiri-install-inputs"
+        mv "$work/tree/inst" "$state/cd-inst"
+    fi
     for dest in /emul/irix "$share/fonts"; do
         owned "$dest" && continue
         parent=$(dirname "$dest")
@@ -134,6 +147,12 @@ case $profile in
         /usr/local/libexec/xiri/build-cd-filetypes.sh "$share/plans/$release.plan" ;;
 esac
 sh "$work/native/install.sh" --enable-xdm
+case $profile in
+    *.cds)
+        owned "$state/cd-inst" || fail 'missing matching SGI installer records'
+        /bin/sh /usr/local/libexec/xiri/software/prepare-live-base.sh --staged "$state/cd-inst" ||
+            fail 'could not initialize Software Manager. See /emul/irix/var/inst/xiri-base/base.log' ;;
+esac
 mkdir -p /emul/irix/etc
 mkfontdir "$share/fonts"
 # The native installer may already have written just the server flags here.
@@ -142,4 +161,5 @@ if ! ( . /etc/rc.subr; load_rc_config xdm; checkyesno xdm ); then
 fi
 cp "$work/identity" "$work/installed"
 mv "$work/installed" "$state/installed"
+case $profile in *.cds) rm -rf "$state/cd-inst" ;; esac
 echo "Installed the shared IRIX $release desktop. Reboot to start its desktop services."

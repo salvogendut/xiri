@@ -1,25 +1,33 @@
 #!/bin/sh
 # Prepare a native account and select its IRIX desktop source.
 set -eu
-PATH=/bin:/sbin:/usr/bin:/usr/sbin
+PATH=/bin:/usr/bin:/sbin:/usr/sbin
 export PATH
 fail() { printf 'xiriprep: %s\n' "$*" >&2; exit 1; }
-usage() { echo 'usage: xiriprep [--check] [--allow-shutdown | --no-shutdown] (--source disk-image | --cds release) --user login'; }
+usage() {
+    echo 'usage: xiriprep [--check] [--no-wheel] [--allow-shutdown | --no-shutdown] (--source disk-image | --cds release) --user login'
+    echo '       xiriprep [--check] --software-cds'
+}
 in_group() { id -Gn "$login" | tr ' ' '\n' | grep -qx "$1"; }
 
-source_image= cd_release= login= check=no allow_shutdown=auto
+source_image= cd_release= login= check=no allow_shutdown=auto new_wheel=yes software=no
 while [ "$#" -gt 0 ]; do
     case $1 in
     --help)
         usage
         echo '  --source disk-image   Read an installed IRIX disk (CHD or raw image).'
         echo '  --cds release         Read original 6.5.22f or 6.5.30f CDs from /dev/cd0h.'
+        echo '  --software-cds        Add Software Manager to an existing 6.5.22f or 6.5.30f desktop.'
         echo '  --check               Check the selection and list any required CDs without installing.'
+        echo '  --no-wheel            Create a new account without wheel. Existing memberships are preserved.'
         echo '  --allow-shutdown      Add an existing user outside wheel to operator too.'
         echo '  --no-shutdown         Skip adding operator. Existing memberships are preserved.'
         echo 'New accounts and selected wheel users join operator by default for shutdown and raw disk access.'
+        echo 'New accounts also get wheel for Software Manager and su with the root password.'
         exit 0 ;;
     --check) check=yes; shift ;;
+    --software-cds) software=yes; shift ;;
+    --no-wheel) new_wheel=no; shift ;;
     --allow-shutdown|--no-shutdown)
         [ "$allow_shutdown" = auto ] || fail "$(usage)"
         if [ "$1" = --allow-shutdown ]; then allow_shutdown=yes; else allow_shutdown=no; fi
@@ -33,8 +41,15 @@ while [ "$#" -gt 0 ]; do
     *) fail "$(usage)" ;;
     esac
 done
-[ -n "$source_image$cd_release" ] && [ -n "$login" ] || fail "$(usage)"
+if [ "$software" = yes ]; then
+    [ -z "$source_image$cd_release$login" ] && [ "$allow_shutdown/$new_wheel" = auto/yes ] || fail "$(usage)"
+else
+    [ -n "$source_image$cd_release" ] && [ -n "$login" ] || fail "$(usage)"
+fi
 [ "$(uname -s)" = NetBSD ] && [ "$(id -u)" = 0 ] || fail 'run as root on the XiriBSD machine'
+if [ "$software" = yes ]; then
+    exec /bin/sh /usr/local/libexec/xiri/software/prepare-from-cds.sh "$check"
+fi
 case $login in -*|*:*|*/*|*[![:print:]]*|[0-9]*) fail 'supply a native login name' ;; esac
 if [ -n "$cd_release" ]; then
     case $cd_release in
@@ -86,10 +101,12 @@ check_desktop() {
     [ "$installed_release" = "$release" ] || fail "shared desktop is IRIX $installed_release, requested $release"
     cd_plan=/usr/local/share/xiri/plans/$release.cds
     # A tools update leaves the original installation receipt intact. Recognize
-    # revision 06 CD trees for account selection only, never for a new import.
+    # revisions 06 and 07 for account selection only, never for a new import.
     case "$release/$installed_plan" in
         6.5.22f/544340ccb2100220e54143c762e17ded3b30821aa1bef3ee26060cc6eebbb3d7|\
-        6.5.30f/3601e0b1c4f770b6af4cbacd0f5de2354595e9e051032522988d5fcda3d08736)
+        6.5.30f/3601e0b1c4f770b6af4cbacd0f5de2354595e9e051032522988d5fcda3d08736|\
+        6.5.22f/a2c76c5394524b1c90c3b3a86527b1f0ccd44b0d542adbb41e7aaebc0c57bcc7|\
+        6.5.30f/fa43d9d631e5e1f7d96ee1f540bb7935734c7bccab1181753350636b9fa112c0)
             from_cds=yes ;;
         *) from_cds=no
             if [ -f "$cd_plan" ] && [ "$installed_plan" = "$(sha256 -q "$cd_plan")" ]; then
@@ -132,6 +149,10 @@ else
         access=' with operator access (shutdown and raw disks)'
         allow_shutdown=yes
     fi
+    if [ "$new_wheel" = yes ]; then
+        if [ -n "$access" ]; then access="$access and"; else access=' with'; fi
+        access="$access wheel access (Software Manager and a root shell with the root password)"
+    fi
     if [ "$check" = yes ]; then
         printf 'Account %s does not exist. Preparation will offer to create it%s.\n' "$login" "$access"
         exit 0
@@ -172,6 +193,9 @@ if [ "$create" = yes ]; then
         "XIRI_USER created "*) : ;;
         *) fail "account $login already exists; rerun to prepare the existing account" ;;
     esac
+    if [ "$new_wheel" = yes ]; then
+        usermod -G wheel "$login" && in_group wheel || fail "could not add $login to wheel"
+    fi
 fi
 if [ "$allow_shutdown" = yes ]; then
     # NetBSD usermod -G appends to the user's supplementary groups.
@@ -187,6 +211,13 @@ fi
 /usr/local/sbin/xiri-sync-users
 su -f "$login" -c 'exec /bin/sh /usr/local/libexec/xiri/select-desktop.sh'
 printf 'IRIX %s desktop selected for %s.\n' "$release" "$login"
+if [ -x /usr/local/libexec/xiri-software/manage ] && [ -s /emul/irix/var/inst/hist ]; then
+    if in_group wheel; then
+        echo 'To install software, open Toolchest > System > Software Manager and enter the root password.'
+    else
+        echo 'Software Manager requires a wheel administrator login followed by the root password.'
+    fi
+fi
 # A second selection before the first reboot also needs boot-time device setup.
 if [ "$desktop_ready" = no ] || [ ! -f /var/run/xiri-pty-ready ]; then
     echo 'Logging out alone will not start the desktop services.'

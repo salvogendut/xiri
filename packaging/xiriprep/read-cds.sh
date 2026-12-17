@@ -6,13 +6,15 @@ PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export PATH
 fail() { echo "xiriprep: $*" >&2; exit 1; }
 reader=/usr/local/libexec/xiri/xiri-cd-read
+software=no
+if test "$1" = --software; then software=yes; shift; fi
 case $1 in
     --check) plan=$2 ;;
     *) plan=$1 ;;
 esac
 case ${plan##*/} in
-    6.5.22f.cds) expected=a2c76c5394524b1c90c3b3a86527b1f0ccd44b0d542adbb41e7aaebc0c57bcc7 ;;
-    6.5.30f.cds) expected=fa43d9d631e5e1f7d96ee1f540bb7935734c7bccab1181753350636b9fa112c0 ;;
+    6.5.22f.cds) expected=aae0bede33d27cb960734560174e4713b27e1cdd71be96ced85b06dbed921c96 ;;
+    6.5.30f.cds) expected=bd06b0bedc9128dd30664c2ab81810448d415562a2f8a55aaa5fedfed7350c02 ;;
     *) fail "unknown CD profile" ;;
 esac
 test -x "$reader" && test -x /usr/local/libexec/xiri/build-cd-filetypes.sh &&
@@ -20,10 +22,15 @@ test -x "$reader" && test -x /usr/local/libexec/xiri/build-cd-filetypes.sh &&
     fail "missing CD tools or incorrect CD plan for ${plan##*/}"
 if test "$1" = --check; then
     echo 'Original IRIX CDs required for first installation (media checked during import)'
-    awk -F '|' '$1 == "disc" {print "  " $3}' "$plan"
+    awk -F '|' -v sw="$software" '$1=="disc" && (sw=="no" || $2~/^(foundation1|overlay[12])$/) {print "  " $3}' "$plan"
     exit 0
 fi
 tree=$2
+if test "$software" = yes; then
+    awk -F '|' '$1=="tool" || $1=="part" || ($1=="disc" && $2~/^(foundation1|overlay[12])$/)' \
+        "$plan" >"$tree/software.cds"
+    plan=$tree/software.cds
+fi
 device=/dev/cd0h
 test -b "$device" || fail "missing EFS CD device $device"
 test -t 0 || fail 'use an interactive console for disc changes'
@@ -61,4 +68,4 @@ while IFS='|' read -r kind key label marker hash; do
     umount "$mountpoint"
     mounted=no
 done 3<&0 <"$plan"
-"$reader" "$plan" tree - "$tree"
+if test "$software" = no; then "$reader" "$plan" tree - "$tree"; fi

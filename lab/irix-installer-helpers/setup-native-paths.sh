@@ -1,5 +1,5 @@
 #!/bin/sh
-# Disposable NetBSD lab only: aliases for the observed bootstrap utility paths.
+# SGI installer scripts use absolute /usr/bin names for these NetBSD utilities.
 set -eu
 test "$(uname -s)" = NetBSD
 test "$(id -u)" = 0

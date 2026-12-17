@@ -79,6 +79,16 @@ file(COPY "${libchdr_SOURCE_DIR}/" DESTINATION "${bundle}/libchdr" PATTERN ".git
 set(prep_sources CMakeLists.txt donor-read.c cd-read.c read-cds.sh build-cd-filetypes.sh
   xiriprep select-desktop.sh install-shared.sh install-supplement.sh)
 file(COPY ${prep_sources} DESTINATION "${bundle}/xiri/packaging/xiriprep")
+# Use the same SGI history and authorization helpers as the private supplement.
+# They run through /bin/sh or are installed by install-entry.sh after import.
+foreach(source irix-installer-helpers/setup-native-paths.sh
+    irix-installer/prepare-from-cds.sh
+    irix-installer/prepare-live-base.sh irix-installer/base-paths irix-installer/install-entry.sh
+    irix-installer/software-manager irix-installer/authorize irix-installer/manage
+    irix-installer/desktop-artwork.sh)
+  install(FILES "../../lab/${source}" DESTINATION libexec/xiri/software)
+  configure_file("../../lab/${source}" "${bundle}/xiri/lab/${source}" COPYONLY)
+endforeach()
 # Only include the known import metadata in the corresponding source.
 set(plan_sources plans/6.5.22f.plan plans/6.5.30f.plan plans/6.5.22f.audio plans/6.5.30f.audio
   plans/6.5.22f.video plans/6.5.22f.recorder plans/iris.fonts plans/6.5.22f.cds plans/6.5.30f.cds

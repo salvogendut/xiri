@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'lab/irix-cds'))
-from build_plan import (GENERATED, RELEASES, alternate, disc_records, inventory,
+from build_plan import (GENERATED, INSTALLER_FILES, RELEASES, alternate, disc_records, inventory,
                         media, select, selections, sha256)
 from xiri_lab.clock_fonts import FONT_DIR, FONT_HASHES, INDEX_SHA
 
@@ -28,7 +28,7 @@ class CDPlans(unittest.TestCase):
             media('6.5.22m')
 
     def test_import_only_the_selected_desktop_and_supplements(self):
-        for release, counts in zip(RELEASES, ((1492, 105, 74), (1430, 94, 72))):
+        for release, counts in zip(RELEASES, ((1499, 105, 74), (1437, 94, 72))):
             rows = selections(release)
             self.assertEqual(tuple(sum(r['type'] == k for r in rows.values())
                                    for k in ('file', 'symlink', 'directory')), counts)
@@ -36,6 +36,8 @@ class CDPlans(unittest.TestCase):
             self.assertNotIn('/emul/irix/usr/lib/filetype/desktop.otr', rows)
             self.assertIn('/emul/irix/usr/adm/appletalk/icons/XINETImage.fti', rows)
             self.assertIn('/emul/irix/usr/sbin/sfrecord', rows)
+            for name in INSTALLER_FILES:
+                self.assertIn('/emul/irix/' + name, rows)
             self.assertEqual('/emul/irix/usr/etc/videod' in rows, release == '6.5.22f')
             self.assertEqual(sum(name.startswith('/usr/local/share/xiri/fonts/')
                                  for name in rows), 22)
@@ -69,6 +71,8 @@ class CDPlans(unittest.TestCase):
             self.assertIn(f'{path.name}) expected={sha256(path)} ;;', helper)
             targets = selections(release)
             labels = []
+            parts = {}
+            staged = 0
             for line in path.read_text().splitlines():
                 fields = line.split('|')
                 if fields[0] == 'disc':
@@ -76,8 +80,9 @@ class CDPlans(unittest.TestCase):
                     labels.append((disc, label))
                     self.assertTrue(marker.endswith('.idb'))
                     self.assertRegex(digest, '^[a-f0-9]{64}$')
-                elif fields[0] == 'f':
+                elif fields[0] in ('f', 'tool'):
                     _, disc, image, offset, size, stored, source, digest, mode, dest = fields
+                    self.assertEqual(fields[0] == 'tool', source in INSTALLER_FILES)
                     self.assertEqual(disc, labels[-1][0])
                     self.assertNotIn('/', image)
                     self.assertTrue(source and int(offset) >= 0 and int(size) > 0 and int(stored) >= 0)
@@ -85,13 +90,35 @@ class CDPlans(unittest.TestCase):
                     row = targets.pop(dest)
                     self.assertEqual(('file', mode), (row['type'], row['mode']))
                     if 'disc' in row:
-                        self.assertEqual((disc, source, digest),
-                                         (row['disc'], row['source'], row['value']))
+                        self.assertEqual((disc, source), (row['disc'], row['source']))
+                        if row['value'] is not None:
+                            self.assertEqual(digest, row['value'])
+                elif fields[0] == 'part':
+                    _, disc, image, offset, count, size, digest = fields
+                    self.assertEqual(disc, labels[-1][0])
+                    self.assertIn(disc, {'foundation1', 'overlay1', 'overlay2'})
+                    self.assertRegex(image, r'^[a-z+][a-z0-9+_.]*$')
+                    self.assertRegex(digest, '^[a-f0-9]{64}$')
+                    offset, count, size = map(int, (offset, count, size))
+                    self.assertTrue(0 < count <= 16 * 1024**2 and offset + count <= size)
+                    if image in parts:
+                        previous, length = parts[image]
+                        self.assertGreaterEqual(offset, previous)
+                        self.assertEqual(size, length)
+                    else:
+                        self.assertEqual(offset, 0)
+                        self.assertEqual(count, 13 if image.endswith('.sw') else size)
+                    parts[image] = offset + count, size
+                    staged += count
                 else:
                     kind, tree, dest, link = fields
                     row = targets.pop(dest)
                     self.assertEqual((kind, tree, link), (row['type'][0], 'tree', row['value']))
             self.assertEqual(targets, {})
+            products = {p for p in parts if '.' not in p}
+            self.assertEqual(len(products), 8)
+            self.assertEqual(set(parts), {p + suffix for p in products for suffix in ('', '.idb', '.sw')})
+            self.assertLess(staged, 8 * 1024**2)
             self.assertEqual(labels, [(key, Path(name).stem) for key, (name, _) in media(release).items()])
 
     def test_archive_offsets_are_per_image_and_count_compressed_bytes(self):
@@ -165,8 +192,23 @@ class CDPlans(unittest.TestCase):
     def test_mixed_or_repeated_sources_are_rejected_before_import(self):
         donor = ['--source', 'fixture']
         cds = ['--cds', '6.5.22f']
-        for args in (cds + donor, donor + cds, cds + cds, donor + donor, []):
+        for args in (cds + donor, donor + cds, cds + cds, donor + donor,
+                     ['--software-cds'], cds + ['--software-cds'], donor + ['--software-cds'], []):
             result = subprocess.run(['sh', ROOT / 'packaging/xiriprep/xiriprep',
                                      '--user', 'fixture', *args], text=True, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('usage:', result.stderr)
+
+    def test_software_only_prompt_omits_applications_and_last_overlay(self):
+        prep = ROOT / 'packaging/xiriprep'
+        script = (prep / 'read-cds.sh').read_text()
+        script = script.replace('/usr/local/libexec/xiri/xiri-cd-read', '/bin/true')
+        script = script.replace('/usr/local/libexec/xiri/build-cd-filetypes.sh', '/bin/true')
+        script = script.replace('sha256 -q "$plan"', 'sha256sum "$plan" | cut -d " " -f 1')
+        for release in RELEASES:
+            result = subprocess.run(['sh', '-c', script, 'read-cds', '--software',
+                                     '--check', prep / 'plans' / (release + '.cds')],
+                                    check=True, capture_output=True, text=True)
+            self.assertEqual(result.stdout.splitlines()[1:],
+                             ['  ' + Path(media(release)[k][0]).stem
+                              for k in ('foundation1', 'overlay1', 'overlay2')])

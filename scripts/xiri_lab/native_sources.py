@@ -18,7 +18,14 @@ SAVER = Path('external/mit/xorg-server.old/dist')
 INPUTS = ('lab/native-iso/newport-current.patch', 'lab/sgi-saver/saver.patch',
           'lab/sgi-saver/sgi-saver.inc', 'lab/native-iso/indy-sysinst.patch',
           'lab/native-iso/swrast-loader.patch')
+SOFTWARE_SOURCES = (
+    'lab/irix-installer-helpers/setup-native-paths.sh',
+    *('lab/irix-installer/' + name for name in (
+        'prepare-from-cds.sh', 'prepare-live-base.sh', 'base-paths', 'install-entry.sh', 'software-manager',
+        'authorize', 'manage', 'desktop-artwork.sh')),
+)
 RECIPE = ('scripts/build-xiribsd-iso.py', 'scripts/xiri_lab/native_sources.py',
+          *SOFTWARE_SOURCES,
           'scripts/xiri_lab/native_iso.py', 'lab/ip28-kernel/build.sh',
           'lab/ip28-kernel/build-module.sh', 'lab/irix-module/XIRI_IRIX_MODULE',
           'lab/newport-accel/xorg.conf', 'runtime/etc/xdm-Xservers',
