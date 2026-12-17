@@ -56,8 +56,12 @@ class NativeIsoTests(unittest.TestCase):
 
     def test_extract_tools_from_donor_only_and_integrated_installers(self):
         legacy = tuple(p for p in DONOR_FILES if not p.endswith(('.video', '.recorder')))
-        for files in (legacy, DONOR_FILES, XIRIPREP_FILES):
+        rev06 = DONOR_FILES + CD_FILES
+        for files in (legacy, DONOR_FILES, rev06, XIRIPREP_FILES):
             self.assertEqual(self.installer_files(files, files), {p: p.encode() for p in files})
+        for declared, provided in ((rev06, XIRIPREP_FILES), (XIRIPREP_FILES, rev06)):
+            with self.assertRaisesRegex(ValueError, 'Missing installer entry'):
+                self.installer_files(declared, provided)
 
         # An integrated installer must carry the full donor set as well.
         partial = legacy + CD_FILES

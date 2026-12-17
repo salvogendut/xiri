@@ -9,7 +9,7 @@ import subprocess
 import tarfile
 import tempfile
 
-from xiri_lab.native_iso import CD_FILES, DONOR_FILES, XIRIPREP_FILES, XIRIPREP_PROGRAMS, write_set
+from xiri_lab.native_iso import CD_FILES, DONOR_FILES, IRIS_FONTS, XIRIPREP_FILES, XIRIPREP_PROGRAMS, write_set
 
 # Early donor-only installers predate some profiles and supplements.
 LEGACY_OPTIONAL = ('-ip28.plan', '-ip30.plan', '/6.5.22m.plan', '.audio', '.video', '.recorder',
@@ -36,6 +36,9 @@ def installer_files(iso):
         required = XIRIPREP_FILES if declared else DONOR_FILES
         for name in required:
             if name not in inventory['kernel_set_files']:
+                # Revision 06 has complete CD tools but predates the donor font plan.
+                if name == IRIS_FONTS and './' + name not in archive.getnames():
+                    continue
                 if not declared and name.endswith(LEGACY_OPTIONAL):
                     continue
                 raise ValueError(f'Missing installer entry: {name}')

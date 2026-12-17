@@ -49,7 +49,7 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/donor-signatures" "${signatures}")
 install(TARGETS xiri-donor-read xiri-cd-read RUNTIME DESTINATION libexec/xiri)
 install(PROGRAMS read-cds.sh build-cd-filetypes.sh DESTINATION libexec/xiri)
 install(PROGRAMS xiriprep DESTINATION sbin)
-install(DIRECTORY plans DESTINATION share/xiri FILES_MATCHING PATTERN "*.plan" PATTERN "*.audio" PATTERN "*.video" PATTERN "*.recorder")
+install(DIRECTORY plans DESTINATION share/xiri FILES_MATCHING PATTERN "*.plan" PATTERN "*.audio" PATTERN "*.video" PATTERN "*.recorder" PATTERN "*.fonts")
 find_package(Git REQUIRED)
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plans")
 foreach(profile 6.5.22f-ip28 6.5.30f-ip30 6.5.22m)
@@ -81,7 +81,7 @@ set(prep_sources CMakeLists.txt donor-read.c cd-read.c read-cds.sh build-cd-file
 file(COPY ${prep_sources} DESTINATION "${bundle}/xiri/packaging/xiriprep")
 # Only include the known import metadata in the corresponding source.
 set(plan_sources plans/6.5.22f.plan plans/6.5.30f.plan plans/6.5.22f.audio plans/6.5.30f.audio
-  plans/6.5.22f.video plans/6.5.22f.recorder plans/6.5.22f.cds plans/6.5.30f.cds
+  plans/6.5.22f.video plans/6.5.22f.recorder plans/iris.fonts plans/6.5.22f.cds plans/6.5.30f.cds
   plans/6.5.22f-ip28.patch plans/6.5.30f-ip30.patch plans/6.5.22m.patch)
 file(COPY ${plan_sources} DESTINATION "${bundle}/xiri/packaging/xiriprep/plans")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS

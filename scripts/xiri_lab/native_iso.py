@@ -35,7 +35,8 @@ CD_PROGRAMS = ('usr/local/libexec/xiri/xiri-cd-read', 'usr/local/libexec/xiri/re
 CD_FILES = (*CD_PROGRAMS, 'usr/local/share/xiri/plans/6.5.22f.cds',
             'usr/local/share/xiri/plans/6.5.30f.cds')
 XIRIPREP_PROGRAMS = DONOR_PROGRAMS + CD_PROGRAMS
-XIRIPREP_FILES = DONOR_FILES + CD_FILES
+IRIS_FONTS = 'usr/local/share/xiri/plans/iris.fonts'
+XIRIPREP_FILES = DONOR_FILES + CD_FILES + (IRIS_FONTS,)
 
 
 def build_readers(work, jobs, *, prefix=(), env=None, libchdr=None):

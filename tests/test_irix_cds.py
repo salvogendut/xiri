@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'lab/irix-cds'))
 from build_plan import (GENERATED, RELEASES, alternate, disc_records, inventory,
                         media, select, selections, sha256)
+from xiri_lab.clock_fonts import FONT_DIR, FONT_HASHES, INDEX_SHA
 
 
 def record(digest, disc='foundation1', name='usr/bin/fixture', mach=''):
@@ -27,7 +28,7 @@ class CDPlans(unittest.TestCase):
             media('6.5.22m')
 
     def test_import_only_the_selected_desktop_and_supplements(self):
-        for release, counts in zip(RELEASES, ((1488, 105, 74), (1426, 94, 72))):
+        for release, counts in zip(RELEASES, ((1492, 105, 74), (1430, 94, 72))):
             rows = selections(release)
             self.assertEqual(tuple(sum(r['type'] == k for r in rows.values())
                                    for k in ('file', 'symlink', 'directory')), counts)
@@ -38,6 +39,27 @@ class CDPlans(unittest.TestCase):
             self.assertEqual('/emul/irix/usr/etc/videod' in rows, release == '6.5.22f')
             self.assertEqual(sum(name.startswith('/usr/local/share/xiri/fonts/')
                                  for name in rows), 22)
+
+    def test_sgi_clock_uses_qualified_font_files_on_overlay_one(self):
+        prep = ROOT / 'packaging/xiriprep'
+        self.assertIn(INDEX_SHA, (prep / 'install-shared.sh').read_text())
+        for release in RELEASES:
+            targets = selections(release)
+            for name, digest in FONT_HASHES.items():
+                source = FONT_DIR + name
+                row = targets['/emul/irix/' + source]
+                self.assertEqual(row, dict(type='file', source=source, mode='0444',
+                                           value=digest, disc='overlay1'))
+                other = 'usr/bin/other'
+                paths = {digest: {source, other}}
+                options = {source: [record(digest, 'foundation1', source),
+                                    record('different', 'overlay1', source)],
+                           other: [record(digest, 'overlay1', other)]}
+                with self.assertRaisesRegex(ValueError, 'No disc file'):
+                    select(row, paths, options, release)
+                expected = record(digest, 'overlay1', source)
+                options[source].append(expected)
+                self.assertEqual(select(row, paths, options, release), expected)
 
     def test_installer_cd_metadata_matches_the_release_and_pin(self):
         prep = ROOT / 'packaging/xiriprep'
@@ -62,6 +84,9 @@ class CDPlans(unittest.TestCase):
                     self.assertRegex(digest, '^[a-f0-9]{64}$')
                     row = targets.pop(dest)
                     self.assertEqual(('file', mode), (row['type'], row['mode']))
+                    if 'disc' in row:
+                        self.assertEqual((disc, source, digest),
+                                         (row['disc'], row['source'], row['value']))
                 else:
                     kind, tree, dest, link = fields
                     row = targets.pop(dest)

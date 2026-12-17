@@ -11,8 +11,8 @@ case $1 in
     *) plan=$1 ;;
 esac
 case ${plan##*/} in
-    6.5.22f.cds) expected=544340ccb2100220e54143c762e17ded3b30821aa1bef3ee26060cc6eebbb3d7 ;;
-    6.5.30f.cds) expected=3601e0b1c4f770b6af4cbacd0f5de2354595e9e051032522988d5fcda3d08736 ;;
+    6.5.22f.cds) expected=a2c76c5394524b1c90c3b3a86527b1f0ccd44b0d542adbb41e7aaebc0c57bcc7 ;;
+    6.5.30f.cds) expected=fa43d9d631e5e1f7d96ee1f540bb7935734c7bccab1181753350636b9fa112c0 ;;
     *) fail "unknown CD profile" ;;
 esac
 test -x "$reader" && test -x /usr/local/libexec/xiri/build-cd-filetypes.sh &&

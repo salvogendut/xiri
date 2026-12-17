@@ -32,6 +32,7 @@ def main():
                         '-Werror', '-s', '-o', reader, PREP / 'cd-read.c', '-larchive'], check=True)
         helper = PREP / 'read-cds.sh'
         entries = {
+            'share/xiri/plans/iris.fonts': PREP / 'plans/iris.fonts',
             'sbin/xiriprep': PREP / 'xiriprep',
             'libexec/xiri/install-shared.sh': PREP / 'install-shared.sh',
             'libexec/xiri/read-cds.sh': helper,
@@ -52,7 +53,7 @@ def main():
                     raise ValueError(f'Expected a regular file: {path}')
                 entry.uid, entry.gid = 0, 0
                 entry.uname, entry.gname = 'root', 'wheel'
-                entry.mode = 0o444 if name.endswith('.cds') else 0o555
+                entry.mode = 0o444 if name.endswith(('.cds', '.fonts')) else 0o555
                 with path.open('rb') as src:
                     tar.addfile(entry, src)
         image = work / 'tools.iso'

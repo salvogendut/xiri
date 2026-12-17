@@ -69,6 +69,26 @@ if test "$need" = yes; then
         *.cds) /usr/local/libexec/xiri/read-cds.sh "$plan" "$work/tree" ;;
         *) /usr/local/libexec/xiri/xiri-donor-read --extract "$plan" "$image" "$work/tree" ;;
     esac
+    # SGI clock uses fmfindfont("Iris") in the IRIX tree. The Xorg Scr*
+    # fonts in $share/fonts are a different set. Both CD selections include
+    # these files, but a custom donor may lack the optional font product.
+    fonts=/emul/irix/usr/lib/X11/fonts
+    case $profile in
+        6.5.22f.plan|6.5.30f.plan)
+            mkdir "$work/iris"
+            if /usr/local/libexec/xiri/xiri-donor-read --extract "$share/plans/iris.fonts" "$image" "$work/iris"; then
+                mkdir -p "$work/tree${fonts%/*}"
+                mv "$work/iris$fonts" "$work/tree$fonts"
+            else
+                echo 'xiriprep: SGI Iris fonts unavailable on donor. Clock needs these fonts.' >&2
+            fi ;;
+    esac
+    misc=$work/tree$fonts/misc
+    if test -d "$misc"; then
+        LC_ALL=C mkfontdir "$misc"
+        test "$(sha256 -q "$misc/fonts.dir")" = 5aff3ddd1a3b26812f72b7ddd295c2319afc05a7a5238386494afc2c325bd334 ||
+            fail 'unexpected SGI Iris font index'
+    fi
     cp "$work/identity" "$work/inputs"
     mv "$work/inputs" "$state/inputs"
     for dest in /emul/irix "$share/fonts"; do

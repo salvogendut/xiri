@@ -45,11 +45,12 @@ def media(release):
 
 def selections(release):
     rows = {}
-    groups = ['plan', 'audio']
+    groups = ['plan', 'audio', 'fonts']
     if release == '6.5.22f':
         groups.extend(('video', 'recorder'))
     for group in groups:
-        profile = ROOT / 'packaging/xiriprep/plans' / f'{release}.{group}'
+        filename = 'iris.fonts' if group == 'fonts' else f'{release}.{group}'
+        profile = ROOT / 'packaging/xiriprep/plans' / filename
         for line in profile.read_text().splitlines():
             kind, mode, src, dest, value = line.split('|')
             dest = destination(dest or PREFIX + src)
@@ -60,6 +61,8 @@ def selections(release):
                 raise ValueError('Duplicate target ' + dest)
             rows[dest] = dict(type={'f': 'file', 's': 'symlink', 'd': 'directory'}[kind],
                               source=name, mode=mode, value=value)
+            if group == 'fonts':
+                rows[dest]['disc'] = 'overlay1'
     # Xinet.image.ftr includes this by absolute name. Donors already have
     # compiled rules and don't need the extra compiler input at runtime.
     icon = 'usr/adm/appletalk/icons/XINETImage.fti'
@@ -88,6 +91,9 @@ def select(row, paths, candidates, release):
     names = paths[digest] | {alternate(src, release)}
     options = [e for name in names for e in candidates.get(name, [])
                if e.get('mach') != 'CPUARCH=R8000']
+    if 'disc' in row:
+        options = [e for e in options if e['disc'] == row['disc'] and
+                   e['installPath'] == src and e['sha256'] == digest]
     if not options:
         raise ValueError('No disc file for ' + src)
     # First prefer identical installed bytes. For files modified at install

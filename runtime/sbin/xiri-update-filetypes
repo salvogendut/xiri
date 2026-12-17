@@ -48,4 +48,6 @@ printf '%s %s %s\n' "$after" "$rulehash" "$applicationhash" >"$work/state"
 chmod 444 "$work/state"
 mv "$work/state" "$state"
 printf 'Filetypes before=%s after=%s rules=%s applications=%s\n' "$before" "$after" "$rulehash" "$applicationhash"
-echo 'Log out and back in to reload filetype rules.'
+if test -f /var/run/xiri-pty-ready; then
+    echo 'Log out and back in to reload filetype rules.'
+fi

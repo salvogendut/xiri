@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Build the Indy revision 06 CD offline using the verified revision 05 release."""
+"""Build the Indy revision 07 CD offline using the verified revision 05 release."""
 import argparse
 from datetime import date
 import io
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -14,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from xiri_lab.native_iso import (XIRIPREP_FILES, XIRIPREP_PROGRAMS, build_readers, digest,
                                  installer_filename, publish, write_set)
+from xiri_lab.native_package import archive_tree
 from xiri_lab.native_sources import RECIPE, git
 
 BASE = 'xiribsd-11.99.11-05-2026-12-16.iso'
@@ -21,6 +23,21 @@ BASE_SHA256 = '40770586d8f78f65d2214f486b14cc6796c63a27d361f3ace881b92883057253'
 KERNEL = 'sgimips/binary/sets/kern-GENERIC32_IP2x.tgz'
 BUNDLE = 'usr/local/share/xiri/xiriprep-source.tgz'
 RUNTIME = 'usr/local/share/xiri/desktop-runtime.tgz'
+RUNTIME_SCRIPTS = ('bin/xiri-session', 'sbin/xiri-update-filetypes')
+
+
+def refresh_runtime(work, data):
+    """Retain the base release's native binaries and refresh the login scripts."""
+    tree = work / 'runtime'
+    with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+        archive.extractall(tree, filter='data')
+    for name in RUNTIME_SCRIPTS:
+        if not (tree / name).is_file() or (tree / name).is_symlink():
+            raise ValueError(f'Unexpected runtime entry: {name}')
+        shutil.copyfile(ROOT / 'runtime' / name, tree / name)
+    target = work / 'desktop-runtime.tgz'
+    archive_tree(tree, target)
+    return target
 
 
 def compose(work, base, tools, output):
@@ -28,7 +45,7 @@ def compose(work, base, tools, output):
         raise ValueError(f'Expected the qualified {BASE}')
     read = ['isoinfo', '-R', '-i', base, '-x']
     inventory = json.loads(subprocess.check_output([*read, '/native-media.json']))
-    if not output.name.startswith('xiribsd-' + inventory['kernel_release'] + '-06-'):
+    if not output.name.startswith('xiribsd-' + inventory['kernel_release'] + '-07-'):
         raise ValueError('NetBSD source version differs from the base ISO')
     cd = work / 'cd'
     for name, expected in inventory['sha256'].items():
@@ -57,11 +74,13 @@ def compose(work, base, tools, output):
     for name in XIRIPREP_FILES:
         if name != RUNTIME:
             files[name] = work / 'xiriprep-stage' / name
+    files[RUNTIME] = refresh_runtime(work, files[RUNTIME])
     write_set(cd / KERNEL, files, stamp, executables=XIRIPREP_PROGRAMS)
     inventory['kernel_set_files'] = sorted(files)
     sources = inventory['sources']
     recipe = [p for p in RECIPE if p.startswith(('packaging/xiriprep/', 'profiles/irix-',
                                                 'scripts/setup-xiri-user.sh', 'scripts/xiri_lab/native_'))]
+    recipe.extend("runtime/" + name for name in RUNTIME_SCRIPTS)
     recipe.append(str(Path(__file__).resolve().relative_to(ROOT)))
     sources['xiriprep'] = {
         'base_installer': BASE, 'base_sha256': BASE_SHA256, 'xiri_recipe': git(ROOT, 'rev-parse', 'HEAD'),
@@ -81,7 +100,7 @@ def main():
     parser.add_argument('--tools', type=Path, required=True, help='NetBSD mipseb TOOLDIR with nbsgivol')
     parser.add_argument('--output-dir', type=Path, default=ROOT / '.work/images')
     args = parser.parse_args()
-    output = args.output_dir.resolve() / installer_filename(args.src.resolve(), 6, date.today())
+    output = args.output_dir.resolve() / installer_filename(args.src.resolve(), 7, date.today())
     if any(p.exists() or p.is_symlink() for p in (output, Path(str(output)+'.sources.json'), Path(str(output)+'.sha256'))):
         parser.error(f'Installer or sidecar exists at {output}')
     output.parent.mkdir(exist_ok=True, parents=True)

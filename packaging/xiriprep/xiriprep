@@ -79,10 +79,20 @@ check_desktop() {
     read -r installed_release runtime_hash installed_plan < "$receipt" || fail 'cannot read the installed desktop receipt'
     [ "$installed_release" = "$release" ] || fail "shared desktop is IRIX $installed_release, requested $release"
     cd_plan=/usr/local/share/xiri/plans/$release.cds
+    # A tools update leaves the original installation receipt intact. Recognize
+    # revision 06 CD trees for account selection only, never for a new import.
+    case "$release/$installed_plan" in
+        6.5.22f/544340ccb2100220e54143c762e17ded3b30821aa1bef3ee26060cc6eebbb3d7|\
+        6.5.30f/3601e0b1c4f770b6af4cbacd0f5de2354595e9e051032522988d5fcda3d08736)
+            from_cds=yes ;;
+        *) from_cds=no
+            if [ -f "$cd_plan" ] && [ "$installed_plan" = "$(sha256 -q "$cd_plan")" ]; then
+                from_cds=yes
+            fi ;;
+    esac
     if [ -n "$cd_release" ]; then
-        [ "$installed_plan" = "$(sha256 -q "$cd_plan")" ] ||
-            fail 'existing desktop was prepared with a different profile'
-    elif [ -f "$cd_plan" ] && [ "$installed_plan" = "$(sha256 -q "$cd_plan")" ]; then
+        [ "$from_cds" = yes ] || fail 'existing desktop was prepared with a different profile'
+    elif [ "$from_cds" = yes ]; then
         fail "existing desktop was installed from CDs, use --cds $release"
     fi
     cmp -s "$receipt" /var/db/xiri-install/inputs &&
@@ -158,4 +168,11 @@ if [ "$create" = yes ]; then
 fi
 /usr/local/sbin/xiri-sync-users
 su -f "$login" -c 'exec /bin/sh /usr/local/libexec/xiri/select-desktop.sh'
-printf 'IRIX %s desktop selected for %s at the next xdm login.\n' "$release" "$login"
+printf 'IRIX %s desktop selected for %s.\n' "$release" "$login"
+# A second selection before the first reboot also needs boot-time device setup.
+if [ "$desktop_ready" = no ] || [ ! -f /var/run/xiri-pty-ready ]; then
+    echo 'Logging out alone will not start the desktop services.'
+    printf 'Reboot XiriBSD before logging in as %s at xdm.\n' "$login"
+else
+    printf 'Log in as %s at xdm to start the IRIX desktop.\n' "$login"
+fi

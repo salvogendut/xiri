@@ -1224,6 +1224,10 @@ f|overlay1|x_eoe_6530m.sw|75071052|5758|0|usr/lib/X11/fonts/misc/ScrB18.pcf.Z|ab
 f|overlay1|x_eoe_6530m.sw|75076847|4646|0|usr/lib/X11/fonts/misc/ScrB7.pcf.Z|0680aac2ca0e495a48b3931d0dfc43d8d32a0956985ab4282d583d712d2ed18d|0444|/usr/local/share/xiri/fonts/ScrB7.pcf.Z
 f|overlay1|x_eoe_6530m.sw|75081529|4799|0|usr/lib/X11/fonts/misc/ScrB8.pcf.Z|27c3743a451e080269a8c40c0911846d7dddf2967b4f92f8e46a958b67bc4151|0444|/usr/local/share/xiri/fonts/ScrB8.pcf.Z
 f|overlay1|x_eoe_6530m.sw|75086364|4538|0|usr/lib/X11/fonts/misc/ScrB9.pcf.Z|e107ba1416dfbc323c624015f4feb333884afcefe2c0cbb0d4eee984aa53a24e|0444|/usr/local/share/xiri/fonts/ScrB9.pcf.Z
+f|overlay1|x_eoe_6530m.sw|75253249|4865|0|usr/lib/X11/fonts/misc/iris10.pcf.Z|80511f387b1409779c52a1f7a6c10cc0addac88df6fa5735244aebe0bd6e0b11|0444|/emul/irix/usr/lib/X11/fonts/misc/iris10.pcf.Z
+f|overlay1|x_eoe_6530m.sw|75258151|5156|0|usr/lib/X11/fonts/misc/iris12.pcf.Z|d8e4d171f962cef09114c2d661e45abd42c4a2c221cba26449db36879fec78e5|0444|/emul/irix/usr/lib/X11/fonts/misc/iris12.pcf.Z
+f|overlay1|x_eoe_6530m.sw|75263344|5278|0|usr/lib/X11/fonts/misc/iris13.pcf.Z|575cf3cfecdf3034aa2f8672cb81b24fd9dbd4f5b9cc13b74da51f7ad48acbb2|0444|/emul/irix/usr/lib/X11/fonts/misc/iris13.pcf.Z
+f|overlay1|x_eoe_6530m.sw|75349318|18968|5702|usr/lib/X11/fonts/ps2xlfd_map|ad312e4fe00a89c1f642c131e510250e27b01f83d327afb1c92680ae175154a2|0444|/emul/irix/usr/lib/X11/fonts/ps2xlfd_map
 f|overlay1|x_eoe_6530m.sw|75403730|241|207|usr/lib/X11/locale/C/XI18N_OBJS|8db56149fb92e480d5ef17f2df12891c5f6ac633bbf760ecb43b5118e92c84e1|0444|/emul/irix/usr/lib/X11/locale/C/XI18N_OBJS
 f|overlay1|x_eoe_6530m.sw|75403970|763|561|usr/lib/X11/locale/C/XLC_LOCALE|47a7a63fbb452b0eb3d78302ec53ff4971dcb9653775f6837b67fcb60f83bd94|0444|/emul/irix/usr/lib/X11/locale/C/XLC_LOCALE
 f|overlay1|x_eoe_6530m.sw|75900037|34421|9074|usr/lib/X11/locale/iso8859-1/Compose|2b148c63fdee67957daefea1e03e53c85c31582f10cb528f206e77ef20a03912|0444|/emul/irix/usr/lib/X11/locale/iso8859-1/Compose
