@@ -39,6 +39,36 @@ class CDPlans(unittest.TestCase):
             self.assertEqual(sum(name.startswith('/usr/local/share/xiri/fonts/')
                                  for name in rows), 22)
 
+    def test_installer_cd_metadata_matches_the_release_and_pin(self):
+        prep = ROOT / 'packaging/xiriprep'
+        helper = (prep / 'read-cds.sh').read_text()
+        for release in RELEASES:
+            path = prep / 'plans' / (release + '.cds')
+            self.assertIn(f'{path.name}) expected={sha256(path)} ;;', helper)
+            targets = selections(release)
+            labels = []
+            for line in path.read_text().splitlines():
+                fields = line.split('|')
+                if fields[0] == 'disc':
+                    _, disc, label, marker, digest = fields
+                    labels.append((disc, label))
+                    self.assertTrue(marker.endswith('.idb'))
+                    self.assertRegex(digest, '^[a-f0-9]{64}$')
+                elif fields[0] == 'f':
+                    _, disc, image, offset, size, stored, source, digest, mode, dest = fields
+                    self.assertEqual(disc, labels[-1][0])
+                    self.assertNotIn('/', image)
+                    self.assertTrue(source and int(offset) >= 0 and int(size) > 0 and int(stored) >= 0)
+                    self.assertRegex(digest, '^[a-f0-9]{64}$')
+                    row = targets.pop(dest)
+                    self.assertEqual(('file', mode), (row['type'], row['mode']))
+                else:
+                    kind, tree, dest, link = fields
+                    row = targets.pop(dest)
+                    self.assertEqual((kind, tree, link), (row['type'][0], 'tree', row['value']))
+            self.assertEqual(targets, {})
+            self.assertEqual(labels, [(key, Path(name).stem) for key, (name, _) in media(release).items()])
+
     def test_archive_offsets_are_per_image_and_count_compressed_bytes(self):
         records = inventory(
             'f 0555 root sys one x a.sw.base size(100) cmpsize(7)\n'

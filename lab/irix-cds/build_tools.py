@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the optional native CD reader and verified metadata for a test Indy."""
+"""Make a supplemental CD for an Indy installed from revision 05."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -8,7 +8,6 @@ import tempfile
 
 from build_plan import RELEASES, ROOT, sha256
 
-HERE = Path(__file__).resolve().parent
 PREP = ROOT / 'packaging/xiriprep'
 
 
@@ -16,7 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cc', type=Path, required=True, help='NetBSD mipseb cross compiler')
     parser.add_argument('--sysroot', type=Path, required=True)
-    parser.add_argument('--plans', type=Path, required=True)
+    parser.add_argument('--plans', type=Path, default=PREP / 'plans')
     parser.add_argument('--release', choices=RELEASES,
                         help='package just this release if you only have one disc set')
     parser.add_argument('--output', type=Path, required=True, help='new tools CD file')
@@ -30,13 +29,13 @@ def main():
         # the mipseb cross linker. Use the same startup files in both cases.
         sysroot = args.sysroot.resolve(strict=True)
         subprocess.run([args.cc, '--sysroot=' + str(sysroot), '-O2', '-Wall', '-Wextra',
-                        '-Werror', '-s', '-o', reader, HERE / 'cd-read.c', '-larchive'], check=True)
-        helper = HERE / 'read-cds.sh'
+                        '-Werror', '-s', '-o', reader, PREP / 'cd-read.c', '-larchive'], check=True)
+        helper = PREP / 'read-cds.sh'
         entries = {
             'sbin/xiriprep': PREP / 'xiriprep',
             'libexec/xiri/install-shared.sh': PREP / 'install-shared.sh',
             'libexec/xiri/read-cds.sh': helper,
-            'libexec/xiri/build-cd-filetypes.sh': HERE / 'build-cd-filetypes.sh',
+            'libexec/xiri/build-cd-filetypes.sh': PREP / 'build-cd-filetypes.sh',
             'libexec/xiri/xiri-cd-read': reader,
         }
         releases = (args.release,) if args.release else RELEASES

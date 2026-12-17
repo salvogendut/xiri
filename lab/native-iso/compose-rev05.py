@@ -13,7 +13,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from xiri_lab.native_iso import SYSTEM_SETS, XIRIPREP_FILES, assemble, digest, installer_filename
+from xiri_lab.native_iso import SYSTEM_SETS, DONOR_FILES, assemble, digest, installer_filename
 from xiri_lab.native_sources import git
 
 # These are the complete inputs. No donor or desktop CD is a build input.
@@ -99,7 +99,7 @@ def compose(work, src, tools, inputs, output):
                          ('module', 'module64/module/compat_irix_o32.kmod')]:
         put(work / target, member(inputs['efs'], name))
     with tarfile.open(fileobj=io.BytesIO(member(base, 'sgimips/binary/sets/kern-GENERIC32_IP2x.tgz'))) as kernel:
-        for name in XIRIPREP_FILES:
+        for name in DONOR_FILES:
             put(work / 'xiriprep-stage' / name, kernel.extractfile('./' + name).read())
         put(release / 'kernel/netbsd-GENERIC32_IP2x.gz',
             gzip.compress(kernel.extractfile('./netbsd.stock').read(), mtime=stamp))
@@ -142,7 +142,7 @@ def compose(work, src, tools, inputs, output):
             Path(__file__).resolve(), LAB / 'xorg-newport', LAB / 'xiri-newport',
             ROOT / 'scripts/xiri_lab/native_iso.py', ROOT / 'runtime/etc/xdm-Xservers')},
     }
-    assemble(work, output, sources, xservers=servers)
+    assemble(work, output, sources, xservers=servers, xiriprep_files=DONOR_FILES)
     Path(str(output) + '.sources.json').write_text(json.dumps(sources, sort_keys=True, indent=2) + '\n')
     Path(str(output) + '.sha256').write_text(f'{digest(output, "sha256")}  {output.name}\n')
 

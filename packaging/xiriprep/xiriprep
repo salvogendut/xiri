@@ -9,7 +9,13 @@ usage() { echo 'usage: xiriprep [--check] [--allow-shutdown] (--source disk-imag
 source_image= cd_release= login= check=no allow_shutdown=no
 while [ "$#" -gt 0 ]; do
     case $1 in
-    --help) usage; exit 0 ;;
+    --help)
+        usage
+        echo '  --source disk-image   Read an installed IRIX disk (CHD or raw image).'
+        echo '  --cds release         Read original 6.5.22f or 6.5.30f CDs from /dev/cd0h.'
+        echo '  --check               Check the selection and list any required CDs without installing.'
+        echo '  --allow-shutdown      Add the selected account to operator for shutdown and raw device access.'
+        exit 0 ;;
     --check) check=yes; shift ;;
     --allow-shutdown) allow_shutdown=yes; shift ;;
     --cds) [ "$#" -ge 2 ] && [ -z "$source_image$cd_release" ] && [ -n "$2" ] || fail "$(usage)"
@@ -31,7 +37,7 @@ if [ -n "$cd_release" ]; then
     esac
     profile=$release.cds
     cds=/usr/local/libexec/xiri/read-cds.sh
-    [ -x "$cds" ] || fail 'install the experimental IRIX CD tools first'
+    [ -x "$cds" ] || fail 'missing CD reader scripts, check your XiriBSD installation'
     "$cds" --check "/usr/local/share/xiri/plans/$profile"
 else
     [ -f "$source_image" ] && [ -r "$source_image" ] || fail "cannot read image file: $source_image"

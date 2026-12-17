@@ -19,11 +19,19 @@ spec.loader.exec_module(lab)
 native = lab.native
 
 
-def import_cds(guest, release, images):
+def import_cds(guest, release, images, *, supplemental=False):
     cmd = guest.command
     machine = guest.lab
-    cmd('mkdir -p /cdrom && mount -r -t cd9660 /dev/cd0a /cdrom && '
-        '(cd / && tar -xzpf /cdrom/cd-tools.tgz) && umount /cdrom')
+    cmd('mkdir -p /cdrom')
+    if supplemental:
+        cmd('mount -r -t cd9660 /dev/cd0a /cdrom && '
+            '(cd / && tar -xzpf /cdrom/cd-tools.tgz) && umount /cdrom')
+    else:
+        cmd('test "$(/usr/local/sbin/xiri-newport status)" = accelerated && '
+            'test -x /usr/local/libexec/xiri/xiri-donor-read && test -x /usr/local/libexec/xiri/xiri-cd-read')
+        for version in RELEASES:
+            plan = ROOT / 'packaging/xiriprep/plans' / (version + '.cds')
+            cmd(f'test "$(sha256 -q /usr/local/share/xiri/plans/{plan.name})" = {sha256(plan)}')
     cmd('test ! -e /emul/irix && test "$(hostname)" = xiriindy && test -b /dev/cd0h')
     cmd('/usr/local/libexec/xiri/setup-xiri-user.sh xiritest && '
         'usermod -p "$(pwhash -b 5 xiritest)" xiritest')
@@ -32,7 +40,9 @@ def import_cds(guest, release, images):
     prep = f'/usr/local/sbin/xiriprep --cds {release} --user xiritest --allow-shutdown'
     unchanged = """su -f xiritest -c 'test ! -x /sbin/shutdown' && test ! -e /emul/irix &&
         test ! -e /var/db/xiri-install/installed && grep -qx "exec ctwm" "$home/.xsession" """
-    cmd(f'plan=/usr/local/share/xiri/plans/{release}.cds; {prep} --check && {unchanged}')
+    checked = cmd(f'plan=/usr/local/share/xiri/plans/{release}.cds; {prep} --check && {unchanged}')
+    if any(image.stem not in checked for image in images.values()):
+        raise RuntimeError('Missing disc in xiriprep --check output')
     cmd('cp -p "$plan" /root/expected.cds && echo bad >>"$plan" && '
         f'! {prep} && {unchanged} && mv /root/expected.cds "$plan"')
 
@@ -126,10 +136,11 @@ def run(args, work):
     finally:
         setup.close()
     prom = setup.directory / 'nvram.bin'
-    print('Booting the installed system with the tools CD', flush=True)
-    prep = native.open_lab(probe, work / 'prepare', cpu, disk, prom, args.tools.resolve(), cd_id=6)
+    print('Booting with a tools CD' if args.tools else 'Booting with the built-in readers', flush=True)
+    medium = args.tools.resolve() if args.tools else images['applications']
+    prep = native.open_lab(probe, work / 'prepare', cpu, disk, prom, medium, cd_id=6)
     try:
-        result = import_cds(lab.cold_root(prep), args.release, images)
+        result = import_cds(lab.cold_root(prep), args.release, images, supplemental=bool(args.tools))
         lab.poweroff(prep)
     finally:
         prep.close()
@@ -142,7 +153,8 @@ def run(args, work):
         lab.poweroff(boot)
     finally:
         boot.close()
-    result.update(release=args.release, cpu=cpu, iso=sha256(args.iso), tools=sha256(args.tools),
+    result.update(release=args.release, cpu=cpu, iso=sha256(args.iso),
+                  tools=sha256(args.tools) if args.tools else None, clean_poweroff=True,
                   iris=sha256(probe.IRIS), media=media(args.release))
     (args.output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
     print(args.release, 'passed', flush=True)
@@ -150,8 +162,9 @@ def run(args, work):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('iso', 'tools', 'media', 'emulator', 'serial-prom', 'output'):
+    for name in ('iso', 'media', 'emulator', 'serial-prom', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--tools', type=Path, help='optional tools CD for a revision 05 guest')
     parser.add_argument('--release', choices=RELEASES, required=True)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)

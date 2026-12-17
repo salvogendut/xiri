@@ -1,5 +1,5 @@
 #!/bin/sh
-# Experimental one-drive source for install-shared.sh. The trusted local
+# One-drive source for install-shared.sh. The trusted local
 # plans contain only per-record instructions and checksums, no SGI payload.
 set -eu
 PATH=/bin:/sbin:/usr/bin:/usr/sbin
@@ -15,7 +15,8 @@ case ${plan##*/} in
     6.5.30f.cds) expected=3601e0b1c4f770b6af4cbacd0f5de2354595e9e051032522988d5fcda3d08736 ;;
     *) fail "unknown CD profile" ;;
 esac
-test -x "$reader" && test -f "$plan" && test "$(sha256 -q "$plan")" = "$expected" ||
+test -x "$reader" && test -x /usr/local/libexec/xiri/build-cd-filetypes.sh &&
+    test -f "$plan" && test "$(sha256 -q "$plan")" = "$expected" ||
     fail "missing CD tools or incorrect CD plan for ${plan##*/}"
 if test "$1" = --check; then
     echo 'Original IRIX CDs required for first installation (media checked during import)'
