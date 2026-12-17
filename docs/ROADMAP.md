@@ -1,6 +1,6 @@
 # Xiri execution roadmap
 
-Updated 2026-11-28. The current image runs the original 4Dwm desktop,
+Updated 2026-12-17. The current image runs the original 4Dwm desktop,
 Toolchest, Icon Catalog, File Manager, winterm and xclock on NetBSD/Xorg with
 accelerated Newport. Catalog launching, running-icon feedback, backdrop,
 desktop icons and logout pass bounded checks; the latest xmahjongg texture
@@ -17,7 +17,10 @@ intended user. Compare the result with the working desktop for the same
 IRIX release. [Standard installation](XIRI-INSTALLATION.md#standard-installation) ·
 [Reference desktops](results/2026-11-27-indy-saver-install.md)
 
-The native Indy installer now includes `xiriprep`. Blank-disk installs imported
+The [revision 06 native Indy installer](results/2026-12-17-indy-installer.md)
+includes `xiriprep` with both `--cds` for original media and `--source`
+for installed IRIX images. Keep both paths in the installer checks for
+6.5.22f and 6.5.30f. Blank-disk installs imported
 both reference donors, restored 4Dwm preferences across login and kept ctwm
 for a second account. Both prepared Indys also passed a native kernel,
 module and runtime update, interrupted recovery and rollback while keeping
@@ -372,8 +375,10 @@ work.
 
 ## Next packaging phase
 
-The next deployment cycle is [reproducible installation](XIRI-INSTALLATION.md).
-The initial source is an installed IRIX 6.5.22 donor built from original media.
+The [reproducible installation](XIRI-INSTALLATION.md) supports a fresh
+set of original CDs as well as an installed IRIX disk. Extend coverage to
+other disc editions and physical drives. The first donor was an installed
+IRIX 6.5.22 system built from original media.
 The existing Prismatic/Instigator installation now supplies a
 [verified 6.5.22f donor CHD](results/2026-11-14-irix-donor.md): combined disk/overlay
 export, exact raw round trip, graphical cold boot, clean power-off and resource

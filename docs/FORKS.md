@@ -72,6 +72,12 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 ## IRIS upstream updates
 
+On December 17 the Indy installer check found IRIS upstream at
+`dc8ec0d9`, already covered by [IRIS PR 14](https://github.com/salvogendut/iris/pull/14).
+The [revision 06 tests](results/2026-12-17-indy-installer.md) use the
+accelerated Linux build at `a114c46e`, whose tree matches the fork's
+`xiri` revision `9ea5dc19`. No emulator change was needed.
+
 On December 16 [Xiri PR 26](https://github.com/salvogendut/xiri/pull/26)
 merged the opt-in Mesa and Xorg renderer at `b6d40d4a`, and
 [IRIS PR 13](https://github.com/salvogendut/iris/pull/13) merged the

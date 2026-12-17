@@ -28,9 +28,10 @@ qualified artifacts until the replacement has been tested. See
 
 # Creating a Xiri system
 
-Install the native XiriBSD ISO, boot the installed system, then run `xiriprep` there as
-root with the owner's IRIX donor image and the target login. Use this path
-for new installation work and end-to-end qualification. Existing prepared
+Install the native XiriBSD ISO, boot the installed system, then run `xiriprep`
+there as root with the target login. The owner can supply an installed IRIX
+disk image (`--source`) or a fresh set of original IRIX CDs (`--cds`).
+Qualify the two paths on separate blank disks. Existing prepared
 CHDs and full desktop CDs are references for regression testing and recovery.
 [Installation workflow and current coverage](docs/XIRI-INSTALLATION.md)
 

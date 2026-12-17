@@ -234,6 +234,56 @@ need diagnosis before assigning them to missing resources.
 - [Supplied device-driver guide and Newport notes](NEWPORT.md#supplied-sgi-manual)
   — local copy of 007-0911-110, its checksum, relevant pages and hardware limits.
 
+### Original SGI discs and demos
+
+The [JRRA SGI/IRIX CD index](https://jrra.zone/sgi/) is a source of
+disc images and archive copies for future testing. Its
+[IRIX 6.5 section](https://jrra.zone/sgi/#pg-5) lists the following SGI
+part numbers. Use them to locate candidate discs for the
+[original-CD workflow](../lab/irix-cds/README.md#try-it-on-an-indy).
+
+| Disc in reader order | 6.5.22f, November 2003 | 6.5.30f, August 2006 |
+| --- | --- | --- |
+| Foundation 1, June 1998 | `812-0759-002` | `812-0759-002` |
+| Applications | `812-0877-022` | `812-0877-030` |
+| Installation Tools and Overlays 1 | `812-0818-022` | `812-0818-030` |
+| Overlays 2 | `812-0819-022` | `812-0819-030` |
+| Overlays 3 | Unused by the 6.5.22f desktop profile | `812-0817-030` |
+
+For graphics and Software Manager tests, browse [Demos](https://jrra.zone/sgi/#pg-8).
+Candidates include the IMPACT 6.2 collection, IndiZone, the O2 and Octane
+1.3 discs for IRIX 6.5 and the general and O2 collection for 6.5.11.
+The index also separates [Freeware](https://jrra.zone/sgi/#pg-1),
+[Development](https://jrra.zone/sgi/#pg-10),
+[patches](https://jrra.zone/sgi/#pg-4) and
+[other IRIX products](https://jrra.zone/sgi/#pg-3).
+
+Only the index was checked on December 17, 2026. Revision 06 used the
+project's existing original media. For a new test, record the disc's
+source, part number and SHA-256 separately. Compare the full disc image
+with the [6.5.22 audit](results/2026-11-14-irix-donor-audit.json)
+or the [6.5.30 audit](results/2026-11-14-irix-6.5.30-audit.json).
+The CD reader needs a mountable EFS image. A tar archive cannot serve
+as the disc in the emulated drive.
+
+To check a disc whose filename differs from ours, print the reference
+hashes in drive order from the Xiri checkout. Use `6.5.30f` in place of
+`6.5.22f` for the other set. Compare the full hash with the last command.
+
+```sh
+PYTHONPATH=lab/irix-cds python3 - 6.5.22f <<'PYTHON'
+import sys
+from build_plan import media
+for name, digest in media(sys.argv[1]).values():
+    print(digest, name, sep='  ')
+PYTHON
+sha256sum "/path/to/your/disc.iso"
+```
+
+A different hash means the copy differs from the one tested. On the
+guest, `xiriprep --check` lists the discs. Verification of the disc
+identifiers and selected files happens during import.
+
 ## Already extracted
 
 | Resource | Image paths | Evidence and current use |

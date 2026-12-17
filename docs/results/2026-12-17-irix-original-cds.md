@@ -2,9 +2,9 @@
 
 On December 17, 2026, two fresh XiriBSD systems reached 4Dwm from
 original IRIX installation CDs. Neither installation used a donor disk.
-The [procedure and reproducer](../../lab/irix-cds/README.md) use the
-same native installer and one optional tools CD. The experiment leaves
-the release ISO unchanged.
+These initial tests used [revision 05 and a supplemental tools CD](../../lab/irix-cds/README.md#use-a-revision-05-installation).
+For new installations [revision 06](2026-12-17-indy-installer.md) includes
+both source options directly.
 
 | Test | 6.5.22f | 6.5.30f |
 | --- | ---: | ---: |

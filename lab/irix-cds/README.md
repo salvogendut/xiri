@@ -1,42 +1,29 @@
 # Prepare 4Dwm from original IRIX installation CDs
 
-This experiment builds a working IRIX desktop directly on an installed
-XiriBSD Indy. You need your original SGI media and a small Xiri tools CD.
-You can skip installing IRIX and creating a donor disk. The native XiriBSD
-installer and tools CD contain no IRIX software.
+[Indy installer revision 06](../../docs/results/2026-12-17-indy-installer.md)
+includes the reader and both release profiles. Install XiriBSD, then run
+`xiriprep` on the Indy with your original SGI media. You can skip the
+separate IRIX installation, donor export and tools CD. The native ISO
+contains no IRIX software.
 
-[Indy test results and checksums](../../docs/results/2026-12-17-irix-original-cds.md)
-
-Use a fresh disk or snapshot. The tools CD replaces the guest's `xiriprep`
-and shared installer and adds a native reader, scripts and two sets of
-checksums. Keep one release and one source per system. For an existing
-donor installation or SuperIRIX 6.5.22m, use the
-[installed-image instructions](../../docs/XIRIPREP.md).
+Use a fresh disk or snapshot. Keep one release and one source per system.
+If you have an installed image, including a SuperIRIX 6.5.22m donor,
+[use the same program with `--source`](../../docs/XIRIPREP.md).
 
 ## Try it on an Indy
 
-The local test installer and tools disc are in `.work/images/`. Prepare
-them before starting. Keep the original IRIX CD images on the host.
-
-1. [Install XiriBSD](../../docs/INSTALL-INDY-PRISMATIC.md) to a blank
-   disk at SCSI ID 1. Use [revision 05](https://github.com/salvogendut/xiri/pull/28)
-   (`xiribsd-11.99.11-05-2026-12-16.iso`), 256 MiB of RAM and one
-   CD-ROM drive at ID 6. Use an R4400 for 6.5.22f or an R5000 for 6.5.30f.
+1. [Install XiriBSD](../../docs/INSTALL-INDY-PRISMATIC.md) using
+   `xiribsd-11.99.11-06-2026-12-17.iso` on a blank disk at SCSI ID 1.
+   Use 256 MiB of RAM and one CD-ROM drive at ID 6. Use an R4400 for
+   6.5.22f or an R5000 for 6.5.30f.
 2. Before booting the installed system, keep the CD drive configured.
    In Prismatic, select **F9 → Media → SCSI ID 6 → CD-ROM** and attach
-   `xiriprep-indy-cd-tools-2026-12-17.iso`. Enable **General → Tinker**
-   to show **Extensions**. Optionally queue the IRIX CDs in the order
+   **IRIX 6.5 Foundation 1**. Enable **General → Tinker** to show
+   **Extensions**. Optionally queue the remaining CDs in the order
    below with **Extensions → Storage → Add CD to changer…** on the
-   same drive. Save these settings and boot from disk.
-   Run the following commands as root on XiriBSD. From the native ctwm
-   desktop, a member of `wheel` can use `su -` in the terminal.
-
-   ```sh
-   mkdir -p /cdrom
-   mount -r -t cd9660 /dev/cd0a /cdrom
-   (cd / && tar -xzpf /cdrom/cd-tools.tgz)
-   umount /cdrom
-   ```
+   same drive. Save these settings and boot from disk. Leave the CD
+   unmounted. From the native ctwm desktop, a member of `wheel` can
+   run `su -` in the terminal to get a root shell.
 
 3. Select the release and login. Replace `6.5.22f`
    with `6.5.30f` for the other set. The first command checks the local
@@ -48,11 +35,12 @@ them before starting. Keep the original IRIX CD images on the host.
    /usr/local/sbin/xiriprep --cds 6.5.22f --user xiritest
    ```
 
-4. At each prompt, open **F9 → Extensions → Storage**. Set **Storage
+4. At the first prompt, press Return with **Foundation 1** still in
+   the drive. For later discs, open **F9 → Extensions → Storage**. Set **Storage
    action target** to the CD drive at ID 6 and choose **Storage actions…
    → Insert CD**. Pick the requested disc, confirm **Apply now**, return
    to the guest and press Return. If you queued the discs, use **Next CD**
-   at each prompt. **F9 → Media** changes the saved
+   to advance one disc at a time. **F9 → Media** changes the saved
    machine configuration and can restart the guest. Use the live tray
    action throughout the import.
 
@@ -69,7 +57,7 @@ them before starting. Keep the original IRIX CD images on the host.
    | 5 | Done | IRIX 6.5.30 Overlays (3 of 3) |
 
 5. After the desktop selection message, shut down XiriBSD with `poweroff`.
-   Disconnect the tools CD in the saved configuration, boot from disk
+   Eject the last CD, boot from disk
    and log in through xdm. The selected user gets 4Dwm. Other users
    keep their normal sessions. Run the same command with another login
    to reuse the installed desktop without reading the discs again.
@@ -83,7 +71,10 @@ or digest failure stops the import. The shared installer stages all media
 before publishing any IRIX files or changing the user's session. Retry
 with the same release after correcting the input. If icon compilation
 fails after publication, a retry can reuse the matching published files.
-Restore the pre-test snapshot to undo the experiment or switch sources.
+Restore the pre-installation snapshot to start over or switch sources.
+
+For the SGI part numbers, see the [media and demo index](../../docs/IRIX-RESOURCES.md#original-sgi-discs-and-demos).
+The tested editions are identified by their hashes.
 
 ## What the importer does
 
@@ -109,10 +100,26 @@ system disk, maintain an SGI `inst` database, or install arbitrary
 subsystems. Other CD editions, CPU selections and physical drives still
 need testing.
 
-## Reproduce the tools CD
+## Use a revision 05 installation
 
-Run from the Xiri checkout with a NetBSD mipseb cross compiler and
-matching sysroot, `genisoimage` and an Instigator build with
+The [earlier test](../../docs/results/2026-12-17-irix-original-cds.md)
+used revision 05 and the separate `xiriprep-indy-cd-tools-2026-12-17.iso`.
+On a fresh revision 05 disk, attach that disc at ID 6 and run the following
+as root before step 3. This updates `xiriprep` and the shared installer
+and adds the native reader, scripts and metadata. Skip this step on
+revision 06.
+
+```sh
+mkdir -p /cdrom
+mount -r -t cd9660 /dev/cd0a /cdrom
+(cd / && tar -xzpf /cdrom/cd-tools.tgz)
+umount /cdrom
+```
+
+## Verify the CD profiles
+
+The installer build uses the checked-in profiles. To verify them against
+your discs, run from the Xiri checkout with an Instigator build with
 `extract --path` and `dump`. Put the original EFS images under `common/`,
 `6.5.22/` and `6.5.30/` using the names in the table with the `.iso`
 extension. The plan builder checks the full image digests, uses temporary
@@ -120,33 +127,46 @@ extraction directories and retains only instructions and checksums.
 
 ```sh
 media="$HOME/Downloads/IRIX media"
-tools=.work/images/xiriprep-indy-cd-tools-2026-12-17.iso
 plans=.work/irix-cd-plans
-mkdir -p .work/images
 for version in 6.5.22f 6.5.30f; do
     python3 lab/irix-cds/build_plan.py --release "$version" --media "$media" \
         --instigator ../prismatic/target/release/instigator --output-dir "$plans" || break
+    cmp "$plans/$version.cds" "packaging/xiriprep/plans/$version.cds" || break
 done
-python3 lab/irix-cds/build_tools.py \
-    --cc .work/netbsd-irix-build/tools/bin/mipseb--netbsd-gcc \
-    --sysroot .work/fam/sysroot --plans "$plans" --output "$tools"
 ```
 
-For a single set, generate only the matching plan and pass the same
-`--release` to `build_tools.py`. Choose new output paths for rebuilds.
+## Rebuild the revision 05 supplement
+
+To create a separate tools CD for an older system, use `genisoimage`,
+the NetBSD mipseb cross compiler and matching sysroot. The default inputs
+are the two checked-in profiles.
+
+```sh
+tools=.work/images/indy-cd-tools-rebuild.iso
+python3 lab/irix-cds/build_tools.py \
+    --cc .work/netbsd-irix-build/tools/bin/mipseb--netbsd-gcc \
+    --sysroot .work/fam/sysroot --output "$tools"
+```
+
+To use a regenerated plan, supply `--plans "$plans"`. Use `--release` to
+limit the supplement to a single set. Choose new output paths for rebuilds.
 The builder checks each selected plan hash before packaging.
-The tools disc contains only `cd-tools.tgz`. Use the
-following test once per release with a serial-console Indy PROM settings
+The tools disc contains only `cd-tools.tgz`.
+
+## Test an integrated installer
+
+Run this test once per release with a serial-console Indy PROM settings
 file. Keep the output path short enough for the IRIS monitor socket.
 
 ```sh
 python3 lab/irix-cds/check.py \
-    --iso .work/images/xiribsd-11.99.11-05-2026-12-16.iso \
-    --tools "$tools" --media "$media" --release 6.5.22f \
+    --iso .work/images/xiribsd-11.99.11-06-2026-12-17.iso \
+    --media "$HOME/Downloads/IRIX media" --release 6.5.22f \
     --emulator .work/emulators/iris-xiri-a114c46e/accelerated \
     --serial-prom .work/indy-netbsd/nvram.bin --output .work/cds-22
 ```
 
 The test uses a new disposable 6 GiB disk. It keeps a desktop PNG and
 the verification record. Use `--release 6.5.30f --output .work/cds-30`
-for the separate R5000 run.
+for the separate R5000 run. For a revision 05 regression, substitute
+the earlier ISO and add `--tools "$tools"` to the command.

@@ -1,23 +1,54 @@
 # Prepare an IRIX desktop account on XiriBSD
 
-Run `/usr/local/sbin/xiriprep` **as root inside XiriBSD**. The first run installs the shared
-desktop from an installed IRIX disk. The supported profiles include our
-6.5.22f and 6.5.30f installations and the independently distributed
-SuperIRIX Indy 6.5.22m. The
-machine uses one donor release. The examples select `xiritest`. Substitute
-your ordinary NetBSD login, or repeat the command to prepare another user.
+Run `/usr/local/sbin/xiriprep` **as root inside the installed XiriBSD system**.
+[Indy revision 06](INSTALL-INDY-PRISMATIC.md) includes both readers.
+Choose one source for the shared desktop on this system disk.
 
-Have the original Foundation, Applications and Overlays discs? The
-[experimental CD workflow](../lab/irix-cds/README.md) runs on a freshly
-installed Indy and adds `xiriprep --cds` for 6.5.22f and 6.5.30f.
+| What you have | Option | Release |
+| --- | --- | --- |
+| [Installed IRIX disk image](#read-a-donor-from-external-media) | `--source /path/to/irix.chd` or `--source /path/to/irix.img` | Detected from the donor, including the independent SuperIRIX 6.5.22m Indy |
+| [Original installation CDs](#read-original-irix-cds) | `--cds 6.5.22f` or `--cds 6.5.30f` | Select the edition that matches the discs |
 
-The November 28 Indy installer includes all five desktop profiles, the
-account shutdown update, optical media support and the desktop microphone
-action. [Install the current ISO](INSTALL-INDY-PRISMATIC.md) · [Continue to the donor import](#read-a-donor-from-external-media)
+Use your ordinary NetBSD login in place of `xiritest`. If it is missing,
+`xiriprep` offers to create it. Add `--check` to preview either selection.
+After the first successful import, [reboot and log in](#check-the-first-login).
+For another user, repeat the same method and release with a different
+`--user`. Keep separate system disks for different releases or sources.
+
+## Read original IRIX CDs
+
+Start with a fresh installation. Leave one CD-ROM drive attached and
+unmounted. No donor image, previously installed IRIX system or additional
+tools CD is needed. Use **R4400** with the 6.5.22f set or **R5000** with
+6.5.30f for the tested Indy configurations.
+
+```sh
+/usr/local/sbin/xiriprep --check --cds 6.5.22f --user xiritest
+/usr/local/sbin/xiriprep --cds 6.5.22f --user xiritest
+```
+
+For 6.5.30f, change the release in both commands. The first command checks
+the local profile and lists the discs. The second prompts for Foundation 1,
+the matching Applications disc and the required overlays. It reads four
+discs for 6.5.22f and five for 6.5.30f. Press Return after each disc
+change. A wrong disc prompts again. Type `q` at a prompt to cancel.
+[Exact editions and Prismatic tray controls](../lab/irix-cds/README.md#try-it-on-an-indy) ·
+[SGI disc part numbers and demo sources](IRIX-RESOURCES.md#original-sgi-discs-and-demos)
+
+The reader mounts `/dev/cd0h` read-only and verifies the selected records
+before publishing them. The guest builds the icon tables with the imported
+SGI compiler. The result is a fixed 4Dwm desktop selection. Install extra
+applications separately. Later users can reuse this installation with
+`--cds` and the same release with the media detached.
 
 ## Use the tools CD on an existing Indy
 
-If you installed the earlier native or xiriprep ISO, boot your existing
+On a fresh **revision 05** installation the
+[supplemental CD](../lab/irix-cds/README.md#use-a-revision-05-installation)
+can add original CD support. Earlier kernels need the EFS optical drive
+support as well. Revision 06 needs no tools update.
+
+For a **donor import on an earlier installation**, boot your existing
 system disk at SCSI ID 1. In Prismatic, attach
 `.work/images/xiriprep-indy-operator-tools.iso` at **F9 → Media → SCSI ID 6 → CD-ROM**.
 In a root shell on the guest, mount the CD, install the tools and unmount it.
@@ -121,13 +152,18 @@ Select the operating-system CHD from the archive. The second, Freeware CHD
 supplies optional package media. [Archive checksums and provenance](IRIX-RESOURCES.md#provenance-of-the-downloads-images)
 
 To make a second disk for Prismatic on the workstation, give NetBSD’s
-`nbmakefs` a directory containing only the CHD. Run the commands below from
-the Xiri checkout with a new work directory and output file.
+`nbmakefs` a directory containing only the standalone CHD or raw file.
+Run the commands below from the Xiri checkout with a new work directory
+and output file. Substitute your image for `irix65.chd` as needed.
+
+For a large single file, specify `density=1048576`. With the 8 GiB
+6.5.30f raw donor, the automatic estimate allocated so much space for
+inodes that the file could not fit in the resulting FFS image.
 
 ```sh
 mkdir .work/superirix-media
 cp --reflink=auto "$HOME/Downloads/irix65_chd/irix65.chd" .work/superirix-media/
-.work/netbsd-irix-build/tools/bin/nbmakefs -t ffs -B be -o version=2 \
+.work/netbsd-irix-build/tools/bin/nbmakefs -t ffs -B be -o version=2,density=1048576 \
   .work/superirix-donor.ffs .work/superirix-media
 ```
 
@@ -143,18 +179,19 @@ the selected account’s usual credentials. On both tested Indys, 4Dwm opened
 at 1280×1024 with Toolchest, Icon Catalog, winterm and xclock. To check the
 Screen Saver, open its control panel, select Qix and click **Demo**. Press
 Space to return. Logging in as a user who kept the default XiriBSD session
-opens ctwm. [Results and screenshots for both releases](results/2026-11-27-xiriprep-desktop.md) ·
+opens ctwm. [Revision 06 test results](results/2026-12-17-indy-installer.md) ·
+[Reference screenshots for both releases](results/2026-11-27-xiriprep-desktop.md) ·
 [Start a tested Indy image](XIRI-IMAGE.md#indy-images-created-with-xiriprep)
 
 ## What gets installed
 
-The reader locates the SGI volume’s root XFS filesystem and identifies the
+With `--source`, the reader locates the SGI volume’s root XFS filesystem and identifies the
 release and profile from the combined fingerprints of its shell, 4Dwm and
 Toolchest. The shell and 4Dwm alone are identical on the tested 6.5.22f and
 6.5.22m disks. Independently installed systems can have different libraries
 or optional components. [Donor comparison](results/2026-11-27-owner-donors.md)
 
-The reader verifies the executables, shared libraries, fonts,
+Both import paths verify the executables, shared libraries, fonts,
 desktop resources and original catalog links inside private staging directories.
 The published trees are `/emul/irix` and `/usr/local/share/xiri/fonts`. Allow
 192 MiB free on the filesystem containing `/var/db`, 184 MiB on the destination
@@ -164,15 +201,28 @@ single-filesystem Indy install, the staging tree is renamed into place.
 XiriBSD supplies the session launcher, native FAM daemon and service scripts.
 The first import builds the font index and filetypes, synchronizes account
 lookups and sets up rpcbind, desktop devices, session shutdown and xdm for
-the next boot. If verification fails, correct the donor or free the requested
+the next boot. If verification fails, check the selected media or free the requested
 space and rerun. A matching installation is reused for later logins. Use a
 separate system disk for the other IRIX release.
 
-On the reference 6.5.22f and 6.5.30f Indy profiles the updated importer also
-copies SGI’s `/usr/sbin/sfrecord`, `/usr/sbin/sfplay` and their two converters
-from `/usr/lib32/dmedia/audioconverters` into the same paths under `/emul/irix`.
-Rerunning it with the matching donor adds missing audio files to an existing
-desktop. If an independently installed donor omits these optional files,
+The base profiles omit the optional gEdit icons. SGI's filetype compiler
+can print [two warnings](results/2026-11-24-indy-fam-service.md) about
+`gedit.open.fti` and `gedit.closed.fti`. Wait for the desktop selection
+message before rebooting. A digest error or an unexpected compiled table
+is a failed import.
+
+### Audio and camera files
+
+The CD profiles include the matching audio files in the initial import.
+The 6.5.22f set also includes the Indy camera and recorder files below.
+With `--source`, the importer installs those files as supplements to the
+reference donor profiles. On an existing donor installation, rerunning
+`xiriprep` with that donor can add missing supplements.
+
+Both reference releases supply SGI’s `/usr/sbin/sfrecord`,
+`/usr/sbin/sfplay` and their two converters from
+`/usr/lib32/dmedia/audioconverters` at the same paths under `/emul/irix`.
+If an independently installed donor omits these optional files,
 the installer reports that and continues preparing the desktop. Recording
 requires the capture-capable Indy kernel, module and IRIS
 binary. [Record and play a sample](results/2026-11-27-indy-microphone.md)
@@ -180,7 +230,7 @@ binary. [Record and play a sample](results/2026-11-27-indy-microphone.md)
 For the original-media **6.5.22f Indy** profile, the camera supplement
 imports the SGI video server (`/usr/etc/videod`), its VINO defaults and n32
 board library, and `genDeviceIcons`, `vlinfo` and `vidtomem` from
-`/usr/sbin`. All six files come from the owner's disk and retain their
+`/usr/sbin`. All six files come from the owner's media and retain their
 IRIX paths under `/emul/irix`. Running the updated `xiriprep` a second time
 checks existing copies and preserves conflicting local files. The 6.5.30f
 O2 donor uses its own video hardware and skips this supplement.
@@ -196,8 +246,7 @@ For QuickTime movie export, the recorder also opens
 target's SHA-256, and installs the file at the path SGI opens under
 `/emul/irix`. The recorder supplement also imports the movie ports
 `mvaudio.so`, `mvrenderGL.so` and `mvopenglx.so` under
-`/emul/irix/usr/lib32/dmedia/movie/`. These libraries need mode 0555. Rerun the updated `xiriprep`
-with the same donor and login to add missing files to an existing desktop.
+`/emul/irix/usr/lib32/dmedia/movie/`. These libraries need mode 0555.
 [Recorder files and checksums](../packaging/xiriprep/plans/6.5.22f.recorder) · [Movie capture checks](results/2026-12-04-indy-recorder.md)
 
 After rebooting with an IndyCam attached, the desktop's `camera` icon uses
@@ -219,19 +268,21 @@ separate installation procedures.
 
 ## Account and session behavior
 
-- **Inspect first.** `--check` identifies the donor and reports whether
-  the account exists. It does not write to the donor, account or session.
+- **Inspect first.** `--check` identifies the donor or lists the requested
+  CDs and reports whether the account exists. It leaves the media,
+  account and session unchanged.
 - **Existing account.** Omit `--check` to prepare the user. Their native
   home and password are preserved. When the matching shared desktop is
   installed, xiriprep writes the session as the user and saves a previous
   `~/.xsession` as `~/.xsession.before-xiriprep`. Repeating the command
   preserves that backup. Restore it to return to the previous session.
   Other logins retain their current desktops.
-- **Missing account.** After the donor is identified, xiriprep asks whether
+- **Missing account.** After selecting the source, xiriprep asks whether
   to create the user. Enter accepts the default **No**. If you answer **Yes**,
   xiriprep verifies the shared desktop, creates the user with home
   `/usr/people/<login>`, adds them to NetBSD's `operator` group, and prompts
-  for a password. At the next xdm login the user can choose **Toolchest →
+  for a password. Use a password with a mix of letters and digits. NetBSD
+  can prompt again for an all-lowercase password. At the next xdm login the user can choose **Toolchest →
   System → Shut Down System**. Operator membership also permits reading raw
   disk devices. In a non-interactive run, create the account first.
 
@@ -245,6 +296,10 @@ and preserves the user's other memberships.
 ```sh
 /usr/local/sbin/xiriprep --allow-shutdown --source '/cdrom/IRIX donor.chd' --user xiritest
 ```
+
+For an original-CD installation, use the same release and add
+`--allow-shutdown` to the `--cds` command. For example, on a 6.5.22f system
+run `/usr/local/sbin/xiriprep --allow-shutdown --cds 6.5.22f --user xiritest`.
 
 For an already prepared desktop, including the November 27 SuperIRIX CHD,
 run these commands in a **NetBSD root shell inside the guest**. This repair
@@ -260,10 +315,13 @@ System** and choose **Shut Down** to confirm.
 
 ## Rebuild the tools CD
 
-To make the tools CD again from a current installer on the workstation, run
+To extract the native tools from a trusted installer on the workstation, run
 `python3 scripts/package-xiriprep-tools.py installer.iso tools.iso`. Both
 images contain only native components and the release inventories. The installed
-reader’s source archive is at `/usr/local/share/xiri/xiriprep-source.tgz`.
+readers' source archive is at `/usr/local/share/xiri/xiriprep-source.tgz`.
+The resulting `xiriprep.tgz` includes the readers in that installer.
+This only updates userspace files. It leaves the kernel, device nodes and
+graphics stack in place.
 
 ## Upgrade or roll back the Indy kernel, module and desktop runtime
 
