@@ -21,9 +21,9 @@ from xiri_lab.native_iso import (CD_FILES, DONOR_FILES, XIRIPREP_FILES, XIRIPREP
 spec = importlib.util.spec_from_file_location('rev05', ROOT / 'lab/native-iso/compose-rev05.py')
 rev05 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rev05)
-spec = importlib.util.spec_from_file_location('rev07', ROOT / 'lab/native-iso/compose-rev07.py')
-rev07 = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(rev07)
+spec = importlib.util.spec_from_file_location('rev08', ROOT / 'lab/native-iso/compose-rev08.py')
+rev08 = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rev08)
 spec = importlib.util.spec_from_file_location('prep_tools', ROOT / 'scripts/package-xiriprep-tools.py')
 prep_tools = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(prep_tools)
@@ -48,6 +48,55 @@ class NativeIsoTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             installer_filename(self.work, 5, date.today())
 
+    def test_shutdown_preview_for_the_selected_account(self):
+        # Exercise the actual --check path with a synthetic NetBSD account
+        # database. The Indy checks cover usermod and fresh login credentials.
+        prep = (ROOT / 'packaging/xiriprep/xiriprep').read_text()
+        prep = (prep.replace('/usr/local/libexec/xiri/read-cds.sh', '/bin/true')
+                .replace('/var/db/xiri-install/installed', './no-receipt'))
+        stubs = """
+            uname() { echo NetBSD; }
+            id() {
+                case "$*" in
+                    -u) echo 0 ;;
+                    '-u alice') echo 1001 ;;
+                    '-Gn alice') echo "$MEMBERSHIPS" ;;
+                    *) exit 99 ;;
+                esac
+            }
+            getent() {
+                [ -n "$MEMBERSHIPS" ] || return 1
+                echo alice:x:1001:100::/home/alice:/bin/sh
+            }
+            usermod() { exit 97; }
+            su() { exit 98; }
+        """
+        for groups, flags, grant in (
+                ('users wheel staff', [], True),
+                ('users wheel', ['--no-shutdown'], False),
+                ('users wheel operator', [], False),
+                ('users', [], False),
+                ('users bigwheel', [], False),
+                ('users', ['--allow-shutdown'], True),
+                ('', [], True),
+                ('', ['--no-shutdown'], False)):
+            with self.subTest(groups=groups, flags=flags):
+                result = subprocess.run(
+                    ['sh', '-c', stubs + prep, 'xiriprep', '--check', '--cds', '6.5.22f',
+                     '--user', 'alice', *flags], env={'MEMBERSHIPS': groups}, cwd=self.work,
+                    text=True, capture_output=True, check=True)
+                self.assertEqual('operator' in result.stdout, grant, result.stdout)
+                self.assertEqual('raw disk' in result.stdout, grant, result.stdout)
+
+    def test_shutdown_overrides_are_mutually_exclusive(self):
+        flags = ['--allow-shutdown', '--no-shutdown']
+        for pair in (flags, flags[::-1]):
+            result = subprocess.run(
+                ['sh', ROOT / 'packaging/xiriprep/xiriprep', '--cds', '6.5.22f',
+                 '--user', 'alice', *pair], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('usage:', result.stderr)
+
     def installer_files(self, declared, provided):
         name = 'sgimips/binary/sets/kern-GENERIC32_IP2x.tgz'
         path = self.work / 'kernel.tgz'
@@ -66,8 +115,8 @@ class NativeIsoTests(unittest.TestCase):
             path.write_bytes(b'original')
             path.chmod(0o755)
         archive = self.work / 'base.tgz'
-        rev07.archive_tree(source, archive)
-        updated = rev07.refresh_runtime(self.work, archive.read_bytes())
+        rev08.archive_tree(source, archive)
+        updated = rev08.refresh_runtime(self.work, archive.read_bytes())
         with tarfile.open(updated) as tar:
             for name in names:
                 self.assertEqual(tar.extractfile(name).read(), (ROOT / 'runtime' / name).read_bytes())

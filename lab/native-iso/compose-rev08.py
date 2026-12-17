@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Indy revision 07 CD offline using the verified revision 05 release."""
+"""Build the Indy revision 08 CD offline using the verified revision 05 release."""
 import argparse
 from datetime import date
 import io
@@ -45,7 +45,7 @@ def compose(work, base, tools, output):
         raise ValueError(f'Expected the qualified {BASE}')
     read = ['isoinfo', '-R', '-i', base, '-x']
     inventory = json.loads(subprocess.check_output([*read, '/native-media.json']))
-    if not output.name.startswith('xiribsd-' + inventory['kernel_release'] + '-07-'):
+    if not output.name.startswith('xiribsd-' + inventory['kernel_release'] + '-08-'):
         raise ValueError('NetBSD source version differs from the base ISO')
     cd = work / 'cd'
     for name, expected in inventory['sha256'].items():
@@ -100,7 +100,7 @@ def main():
     parser.add_argument('--tools', type=Path, required=True, help='NetBSD mipseb TOOLDIR with nbsgivol')
     parser.add_argument('--output-dir', type=Path, default=ROOT / '.work/images')
     args = parser.parse_args()
-    output = args.output_dir.resolve() / installer_filename(args.src.resolve(), 7, date.today())
+    output = args.output_dir.resolve() / installer_filename(args.src.resolve(), 8, date.today())
     if any(p.exists() or p.is_symlink() for p in (output, Path(str(output)+'.sources.json'), Path(str(output)+'.sha256'))):
         parser.error(f'Installer or sidecar exists at {output}')
     output.parent.mkdir(exist_ok=True, parents=True)
