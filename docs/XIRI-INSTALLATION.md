@@ -2,11 +2,11 @@
 
 ## Standard installation
 
-For a new emulated Indy use `.work/images/xiribsd-11.99.11-06-2026-12-17.iso`.
-Revision 06 includes both import methods for 6.5.22f and 6.5.30f.
+For a new emulated Indy use `.work/images/xiribsd-11.99.11-07-2026-12-17.iso`.
+Revision 07 includes both import methods for 6.5.22f and 6.5.30f.
 It retains the default experimental 3D acceleration on 24-bit Newport in IRIS.
 You supply the IRIX software after installing XiriBSD.
-[Revision 06 checks](results/2026-12-17-indy-installer.md) ·
+[Revision 07 checks](results/2026-12-17-indy-installer-07.md) ·
 [Switch to the standard renderer](INSTALL-INDY-PRISMATIC.md#switch-the-newport-renderer)
 
 The existing BlueSCSI v1 images for physical Indy testing still use
@@ -27,8 +27,10 @@ XiriBSD revision 04).
 | [Original IRIX CDs](../lab/irix-cds/README.md) in one unmounted drive | `/usr/local/sbin/xiriprep --cds 6.5.22f --user alice` or substitute `6.5.30f` |
 
 The first import installs the shared desktop and fonts, prepares the native
-services and selects the named account. Reboot before that account’s first
-4Dwm login. Remove the source media after the import.
+services and selects the named account. **Reboot before the first 4Dwm
+login.** Run `shutdown -p now` as root, detach the media and boot the
+installed disk. Logging out alone leaves the boot services inactive.
+[First login and troubleshooting](XIRIPREP.md#check-the-first-login)
 [Reference donor checks](results/2026-11-27-xiriprep-desktop.md) ·
 [Independently installed donors and tools update](results/2026-11-27-owner-donors.md)
 
@@ -60,18 +62,21 @@ and pkgsrc sources. On Fedora add `--toolbox xiri-iris` to compile in the
 existing Toolbox while the workstation assembles and reads back the media.
 Run the build from the Xiri checkout.
 
-**Recreate revision 06 offline.** Use NetBSD-xiri for the release number,
+**Recreate revision 07 offline.** Use NetBSD-xiri for the release number,
 the verified [revision 05 ISO](results/2026-12-16-indy-installer.md) in
 `.work/images`, and the NetBSD mipseb tools directory. The
-[composition script](../lab/native-iso/compose-rev06.py) verifies the base
+[composition script](../lab/native-iso/compose-rev07.py) verifies the base
 ISO, takes headers, libraries, libchdr and XFS source from it, and builds
 both readers with the same CMake project as the full source build.
+It also updates the login and filetype scripts in the desktop runtime.
+For the earlier [revision 06](results/2026-12-17-indy-installer.md), use
+the script and profiles from commit `c393e21502e8`.
 The checked-in `.cds` files contain locations, modes and hashes. Building
 the installer requires no IRIX disc or donor. Use a fresh output directory.
 
 ```sh
-lab/native-iso/compose-rev06.py --tools .work/netbsd-irix-build/tools \
-  --src ../NetBSD-xiri --output-dir .work/replay-06
+lab/native-iso/compose-rev07.py --tools .work/netbsd-irix-build/tools \
+  --src ../NetBSD-xiri --output-dir .work/replay-07
 ```
 
 The output includes the ISO, `.iso.sha256` and `.iso.sources.json`. The
@@ -97,7 +102,7 @@ standard NetBSD and Xiri components, including both readers. The separate
 composition steps above supply the qualified accelerated graphics bundle.
 
 ```sh
-scripts/build-xiribsd-iso.py --work .work/native-indy --xiri-version 06 --output-dir .work/baseline
+scripts/build-xiribsd-iso.py --work .work/native-indy --xiri-version 07 --output-dir .work/baseline
 ```
 
 By default the builder writes `.work/images/xiribsd-OO.RR.rr-vv-YYYY-MM-DD.iso`.

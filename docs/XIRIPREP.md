@@ -1,7 +1,7 @@
 # Prepare an IRIX desktop account on XiriBSD
 
 Run `/usr/local/sbin/xiriprep` **as root inside the installed XiriBSD system**.
-[Indy revision 06](INSTALL-INDY-PRISMATIC.md) includes both readers.
+[Indy revision 07](INSTALL-INDY-PRISMATIC.md) includes both readers.
 Choose one source for the shared desktop on this system disk.
 
 | What you have | Option | Release |
@@ -46,7 +46,7 @@ applications separately. Later users can reuse this installation with
 On a fresh **revision 05** installation the
 [supplemental CD](../lab/irix-cds/README.md#use-a-revision-05-installation)
 can add original CD support. Earlier kernels need the EFS optical drive
-support as well. Revision 06 needs no tools update.
+support as well. Revisions 06 and 07 have the CD reader built in.
 
 For a **donor import on an earlier installation**, boot your existing
 system disk at SCSI ID 1. In Prismatic, attach
@@ -174,14 +174,41 @@ stopped donor first.
 
 ## Check the first login
 
-Run `shutdown -r now` as root and boot from the installed disk. At xdm, use
-the selected account’s usual credentials. On both tested Indys, 4Dwm opened
-at 1280×1024 with Toolchest, Icon Catalog, winterm and xclock. To check the
+**Reboot after the first import.** XiriBSD configures the IRIX devices
+early in the boot sequence. Logging out or restarting xdm leaves them
+unprepared. As root, run `shutdown -p now`, detach the import media, then
+boot the installed disk. If the media are already detached, use
+`shutdown -r now`. The user you created in sysinst can keep a home under
+`/home` and the same password.
+
+If you sign in too early, revision 07 displays **IRIX desktop unavailable**.
+Dismiss the message and reboot. If it persists after reboot, check
+`~/.xsession-errors`, `/var/run/xiri-pty-ready` and the boot messages for
+`xiri_devices`, `rpcbind` and `xiri_famd`. Selecting another user on a
+running, prepared machine does not require another reboot.
+
+At xdm, use the selected account’s usual credentials. On both tested
+Indys, 4Dwm opened at 1280×1024 with Toolchest, Icon Catalog, winterm
+and xclock. To check the
 Screen Saver, open its control panel, select Qix and click **Demo**. Press
 Space to return. Logging in as a user who kept the default XiriBSD session
-opens ctwm. [Revision 06 test results](results/2026-12-17-indy-installer.md) ·
+opens ctwm. [Revision 07 test results](results/2026-12-17-indy-installer-07.md) ·
 [Reference screenshots for both releases](results/2026-11-27-xiriprep-desktop.md) ·
 [Start a tested Indy image](XIRI-IMAGE.md#indy-images-created-with-xiriprep)
+
+### Verify SGI Clock
+
+In **Icon Catalog → DesktopTools**, double-click **clock**. Look for a
+second, smaller clock whose hands move. The default `xclock` window uses
+different resources. The SGI program is `/emul/irix/usr/sbin/clock`.
+
+On fresh 6.5.22f and 6.5.30f Indy installations, revision 07 reads
+`ps2xlfd_map` and `misc/iris{10,12,13}.pcf.Z` from Overlay 1 or from
+the matching installed donor. It generates `misc/fonts.dir` and checks
+its digest. These files live under `/emul/irix/usr/lib/X11/fonts/`.
+A donor without this optional font set can still provide the desktop.
+The installer warns if the set is unavailable. Repeating account selection
+on an existing revision 06 desktop leaves its shared tree unchanged.
 
 ## What gets installed
 

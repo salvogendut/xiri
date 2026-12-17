@@ -1,6 +1,6 @@
 # Prepare 4Dwm from original IRIX installation CDs
 
-[Indy installer revision 06](../../docs/results/2026-12-17-indy-installer.md)
+[Indy installer revision 07](../../docs/results/2026-12-17-indy-installer-07.md)
 includes the reader and both release profiles. Install XiriBSD, then run
 `xiriprep` on the Indy with your original SGI media. You can skip the
 separate IRIX installation, donor export and tools CD. The native ISO
@@ -13,7 +13,7 @@ If you have an installed image, including a SuperIRIX 6.5.22m donor,
 ## Try it on an Indy
 
 1. [Install XiriBSD](../../docs/INSTALL-INDY-PRISMATIC.md) using
-   `xiribsd-11.99.11-06-2026-12-17.iso` on a blank disk at SCSI ID 1.
+   `xiribsd-11.99.11-07-2026-12-17.iso` on a blank disk at SCSI ID 1.
    Use 256 MiB of RAM and one CD-ROM drive at ID 6. Use an R4400 for
    6.5.22f or an R5000 for 6.5.30f.
 2. Before booting the installed system, keep the CD drive configured.
@@ -44,6 +44,10 @@ If you have an installed image, including a SuperIRIX 6.5.22m donor,
    machine configuration and can restart the guest. Use the live tray
    action throughout the import.
 
+   With the standalone IRIS monitor and a queued drive, enter
+   `scsi eject 6` once per subsequent prompt in the host terminal.
+   Confirm the next disc name there before pressing Return in the guest.
+
    Wait for the next prompt before changing discs. The reader
    mounts the EFS partition on `/dev/cd0h` read-only and unmounts it.
    Leave the last disc in place until the command finishes.
@@ -56,10 +60,10 @@ If you have an installed image, including a SuperIRIX 6.5.22m donor,
    | 4 | IRIX 6.5.22 Overlay 2 of 3 | IRIX 6.5.30 Overlays (2 of 3) |
    | 5 | Done | IRIX 6.5.30 Overlays (3 of 3) |
 
-5. After the desktop selection message, shut down XiriBSD with `poweroff`.
-   Eject the last CD, boot from disk
-   and log in through xdm. The selected user gets 4Dwm. Other users
-   keep their normal sessions. Run the same command with another login
+5. **Reboot after the first import.** As root run `shutdown -p now` and
+   wait for power-off. Eject the last CD, boot from disk and log in through
+   xdm. The selected user gets 4Dwm. Other users keep their normal
+   sessions. Run the same command with another login
    to reuse the installed desktop without reading the discs again.
 
 A missing user triggers the usual account creation prompt. New accounts
@@ -81,7 +85,10 @@ The tested editions are identified by their hashes.
 The [workstation planner](build_plan.py) starts from Xiri's desktop paths,
 links, modes and known file hashes. It selects records from original
 media by product, release, architecture and content. Both sets include
-the audio selection. Only 6.5.22f includes the Indy video and recorder
+the audio selection and four SGI Iris font files on Overlay 1.
+The guest generates and verifies the index used by
+[SGI Clock](../../docs/XIRIPREP.md#verify-sgi-clock) before publishing
+the shared desktop. Only 6.5.22f includes the Indy video and recorder
 selections. The 6.5.30f test uses the R5000 selection. The supported sets
 are pinned to the [6.5.22 media audit](../../docs/results/2026-11-14-irix-donor-audit.json)
 and [6.5.30 media audit](../../docs/results/2026-11-14-irix-6.5.30-audit.json).
@@ -107,7 +114,7 @@ used revision 05 and the separate `xiriprep-indy-cd-tools-2026-12-17.iso`.
 On a fresh revision 05 disk, attach that disc at ID 6 and run the following
 as root before step 3. This updates `xiriprep` and the shared installer
 and adds the native reader, scripts and metadata. Skip this step on
-revision 06.
+revisions 06 and 07.
 
 ```sh
 mkdir -p /cdrom
@@ -160,13 +167,17 @@ file. Keep the output path short enough for the IRIS monitor socket.
 
 ```sh
 python3 lab/irix-cds/check.py \
-    --iso .work/images/xiribsd-11.99.11-06-2026-12-17.iso \
+    --iso .work/images/xiribsd-11.99.11-07-2026-12-17.iso \
     --media "$HOME/Downloads/IRIX media" --release 6.5.22f \
     --emulator .work/emulators/iris-xiri-a114c46e/accelerated \
     --serial-prom .work/indy-netbsd/nvram.bin --output .work/cds-22
 ```
 
-The test uses a new disposable 6 GiB disk. It keeps a desktop PNG and
-the verification record. Use `--release 6.5.30f --output .work/cds-30`
-for the separate R5000 run. For a revision 05 regression, substitute
-the earlier ISO and add `--tools "$tools"` to the command.
+The test uses a new disposable 6 GiB disk. It checks the reboot instructions,
+launches SGI Clock from DesktopTools and compares two window captures
+three seconds apart. It saves the desktop and Clock screenshots with the
+verification record. Add `--check-early-login` on revision 07 to exercise
+the xdm warning before reboot. Use `--release 6.5.30f --output .work/cds-30`
+for the separate R5000 run. For a revision 05 regression, use the earlier
+ISO with a freshly rebuilt `--tools "$tools"` supplement. The supplement
+keeps the existing xdm session script, so skip `--check-early-login` there.

@@ -187,7 +187,7 @@ winterm launches for Display, Audio Panel, Sounds and Screen Saver on both relea
 
 | Entry | Original target | Observed result / next check |
 | --- | --- | --- |
-| `clock` | `/usr/sbin/clock` | **Works on both Indy test desktops with the rebuilt Xorg/GLX pair and indexed Iris fonts.** The face draws, resizes and advances. The published v4 images still need both additions. [Screenshots](results/2026-11-24-indy-glx.md) · [Font diagnosis](results/2026-11-24-indy-link-clock-xosview.md) |
+| `clock` | `/usr/sbin/clock` | **Works on both Indy test desktops with the rebuilt Xorg/GLX pair and indexed Iris fonts.** The face draws, resizes and advances. The [revision 07 installer](XIRIPREP.md#verify-sgi-clock) supplies the index and reads the fonts from the owner’s media. The published v4 images still need both additions. [Screenshots](results/2026-11-24-indy-glx.md) · [Font diagnosis](results/2026-11-24-indy-link-clock-xosview.md) |
 | `colorview` | `/usr/sbin/colorview` | **Exits 1 without a window.** cannot open rgb database "/usr/lib/X11/rgb" |
 | `desktophelp` | `/usr/sbin/desktophelp` | **Exits 0 without a new window.** sh: /usr/bin/X11/xconfirm:  not found |
 | `enterlicense` | `/usr/etc/enterlicense` | **Window observed.** License Manager 3.4 - Privileges Required. Use and normal exit remain untested. |

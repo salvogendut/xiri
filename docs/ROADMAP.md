@@ -17,9 +17,10 @@ intended user. Compare the result with the working desktop for the same
 IRIX release. [Standard installation](XIRI-INSTALLATION.md#standard-installation) ·
 [Reference desktops](results/2026-11-27-indy-saver-install.md)
 
-The [revision 06 native Indy installer](results/2026-12-17-indy-installer.md)
+The [revision 07 native Indy installer](results/2026-12-17-indy-installer-07.md)
 includes `xiriprep` with both `--cds` for original media and `--source`
-for installed IRIX images. Keep both paths in the installer checks for
+for installed IRIX images. The first import calls for a reboot. Verify
+[SGI Clock in DesktopTools](XIRIPREP.md#verify-sgi-clock) on both paths for
 6.5.22f and 6.5.30f. Blank-disk installs imported
 both reference donors, restored 4Dwm preferences across login and kept ctwm
 for a second account. Both prepared Indys also passed a native kernel,

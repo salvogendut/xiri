@@ -74,7 +74,8 @@ in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-deskto
 
 On December 17 the Indy installer check found IRIS upstream at
 `dc8ec0d9`, already covered by [IRIS PR 14](https://github.com/salvogendut/iris/pull/14).
-The [revision 06 tests](results/2026-12-17-indy-installer.md) use the
+The [revision 06](results/2026-12-17-indy-installer.md) and
+[revision 07](results/2026-12-17-indy-installer-07.md) tests use the
 accelerated Linux build at `a114c46e`, whose tree matches the fork's
 `xiri` revision `9ea5dc19`. No emulator change was needed.
 

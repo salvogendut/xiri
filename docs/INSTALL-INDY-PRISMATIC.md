@@ -6,11 +6,11 @@ the installation with just the ISO and a blank disk. When you later run
 `xiriprep`, it reads the IRIX programs, libraries, fonts and desktop artwork
 from either an installed donor image or original SGI installation CDs.
 The installer ISO for this build is
-`.work/images/xiribsd-11.99.11-06-2026-12-17.iso` in the Xiri checkout.
-Revision 06 includes both readers and enables experimental Newport 3D in xdm by default.
+`.work/images/xiribsd-11.99.11-07-2026-12-17.iso` in the Xiri checkout.
+Revision 07 includes both readers and enables experimental Newport 3D in xdm by default.
 Use an emulated Indy with 24-bit Newport. The ISO contains native software
 only. Maze and other SGI demos require separate installation from your media.
-[Installer checks](results/2026-12-17-indy-installer.md)
+[Installer checks](results/2026-12-17-indy-installer-07.md)
 
 For an existing Indy, the [tools CD](XIRIPREP.md#use-the-tools-cd-on-an-existing-indy)
 updates the importer. It leaves the installed graphics stack in place.
@@ -25,7 +25,7 @@ follow the installation in the Prismatic window.
 | In **F9 → Media** | What to attach |
 | --- | --- |
 | **SCSI ID 1 → New disk…** | Choose **Raw**, enter **6144 MiB**, give it a new filename such as `xiribsd-indy.raw`, then select **Create disk and attach to draft**. The installer will format this disk. |
-| **SCSI ID 6 → CD-ROM** | Select `xiribsd-11.99.11-06-2026-12-17.iso`. |
+| **SCSI ID 6 → CD-ROM** | Select `xiribsd-11.99.11-07-2026-12-17.iso`. |
 
 ## 2. Boot the CD
 
@@ -107,12 +107,18 @@ Use a root shell on the installed system. A member of `wheel` can run
   guest. [Disc list and live changes](../lab/irix-cds/README.md#try-it-on-an-indy)
 
 Replace `alice` with the intended login. Add `--check` to preview either
-command. Once the first import completes, shut down, disconnect the media
-and boot from disk. Select the prepared account at xdm to start 4Dwm.
+command. **The first import needs a reboot.** From the root shell run
+`shutdown -p now`, wait for power-off, disconnect the media and boot
+from disk. Logging out of ctwm leaves the desktop services inactive.
+
+At xdm use the same account and password you created in sysinst. Open
+**Icon Catalog → DesktopTools** and double-click **clock**. A small SGI
+Clock should open alongside the session’s xclock.
+[First login and troubleshooting](XIRIPREP.md#check-the-first-login)
 
 ## Switch the Newport renderer
 
-On revision 05 or 06, run `/usr/local/sbin/xiri-newport status` to
+On revisions 05 through 07, run `/usr/local/sbin/xiri-newport status` to
 see which renderer xdm will use. The initial setting is `accelerated`. The
 fast path applies to eligible indirect GLX draws. Mesa still handles other
 draws. The [Newport tests](results/2026-12-15-indy-maze-rows.md) describe
