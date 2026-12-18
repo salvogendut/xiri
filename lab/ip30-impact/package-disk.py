@@ -5,8 +5,20 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
-from wsconsole import sha256
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'scripts'))
+from xiri_lab import sha256
+
+
+def check_parent(baseline, release, recorded_hash, disk):
+    # Older receipts name the release differently. Reject conflicting labels
+    # even if one of them matches the release requested on the command line.
+    versions = {baseline[k] for k in ('release', 'irix') if k in baseline}
+    if (versions != {release}
+            or baseline['chd_sha256'] != recorded_hash
+            or sha256(disk) != recorded_hash):
+        raise ValueError('release or parent disk does not match the installation')
 
 
 def write_configuration(dest, release, board):
@@ -37,6 +49,8 @@ overlay = true
     (dest/'README.txt').write_text(f'''Xiri for Octane R10000, IRIX {release}, {board}.
 
 Run ./run-iris.sh to boot from SCSI disk 1. If IRIS is paused, press Ctrl-P.
+The onboard iec0 uses DHCP on the private IRIS network. For a disconnected
+boot, run ./run-iris.sh --device none@ethernet with the qualified IRIS build.
 At xdm, use xiritest / xiritest for 4Dwm or netbsdtest / netbsdtest for ctwm.
 Serial administration is on localhost port {port + 1} (IOC3 port A).
 Run shutdown -h now as root and wait for the PROM menu before closing IRIS.
@@ -60,9 +74,7 @@ def main():
     original, = [Path(p) for p in run['inputs'] if p.endswith('.chd')]
     baseline = json.loads((original.parent/'qualification.json').read_text())
     parent_hash = run['inputs'][str(original)]
-    if (baseline['release'] != args.release or baseline['chd_sha256'] != parent_hash
-            or sha256(disk) != parent_hash):
-        raise ValueError('release or parent disk does not match the installation')
+    check_parent(baseline, args.release, parent_hash, disk)
     dest.mkdir(parents=True, exist_ok=False)
     image = dest/'netbsd-xiri.chd'
     subprocess.run([args.chdman, 'copy', '-i', overlay, '-ip', disk, '-o', image,
@@ -71,7 +83,11 @@ def main():
     for name in ('nvram.bin', 'flash.bin'):
         shutil.copyfile(src/name, dest/name)
     write_configuration(dest, args.release, run["board"])
-    print(f'{args.release} {sha256(image)}  {image}')
+    record = dict(model='ip30', irix=args.release, board=run['board'],
+                  parent_chd_sha256=parent_hash, chd_sha256=sha256(image),
+                  components=run.get('components', {}))
+    (dest/'installation.json').write_text(json.dumps(record, indent=2) + '\n')
+    print(f'{args.release} {record["chd_sha256"]}  {image}')
 
 
 if __name__ == '__main__':

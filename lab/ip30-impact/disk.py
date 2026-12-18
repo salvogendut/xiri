@@ -2,6 +2,7 @@
 """Install or cold-boot an Octane desktop disk on a private overlay."""
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import signal
@@ -14,7 +15,10 @@ from xdm_login import qualify
 
 
 def prepare_media(out, kernel, module, loader):
+    resources = Path(__file__).resolve().parents[2]/'runtime/etc'
     files = {'netbsd': kernel, 'compat_irix_o32.kmod': module, 'ip30boot': loader,
+             'xdm-Xresources': resources/'xdm-Xresources',
+             'xdm-logo.xpm': resources/'xiri-logo.xpm',
              'prepare.sh': Path(__file__).with_name('prepare-disk.sh')}
     hashes = out / 'SHA256'
     hashes.write_text(''.join(f'SHA256 ({name}) = {sha256(path)}\n' for name, path in files.items()))
@@ -37,6 +41,7 @@ def main():
         parser.error('--measure-redraw requires qualify')
     if args.frame_netbsd and args.mode != 'qualify':
         parser.error('--frame-netbsd requires qualify')
+    os.environ.pop('IRIS_CHD_DIFF_DIR', None)
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     paths = [args.disk, args.kernel, args.module, args.loader]
@@ -52,7 +57,7 @@ def main():
     subprocess.run(['cp', '--reflink=auto', '--', args.disk, out/'disk.chd'], check=True)
     config = f'''nvram = "nvram.bin"
 banks = [512, 0, 0, 0]
-headless = true
+headless = {json.dumps(args.mode == 'install')}
 no_audio = true
 ci = true
 [machine]
@@ -74,6 +79,12 @@ overlay = true
     lab = probe.Lab(SimpleNamespace(mode='ci', debugger=False), out, config_text=config,
                     working_directory=out, scsi1_from_config=True)
     result = dict(mode=args.mode, board=args.board, inputs=inputs, passed=False)
+    if args.mode == 'install':
+        result['components'] = {
+            name: inputs[str(path.resolve())]
+            for name, path in [('kernel', args.kernel), ('module', args.module),
+                               ('loader', args.loader), ('iris', probe.IRIS), ('iris-ci', probe.CI)]
+        }
 
     def prompt(command):
         lab.send(command)

@@ -114,7 +114,7 @@ def run(args):
     subprocess.run(['cp', '--reflink=auto', '--sparse=always', '--', args.disk, disk], check=True)
     config = f'''nvram = "nvram.bin"
 banks = [512, 0, 0, 0]
-headless = true
+headless = {json.dumps(not graphics)}
 no_audio = true
 ci = true
 nat_subnet = "192.168.231.0/24"
