@@ -8,6 +8,20 @@ from PIL import Image
 from xiri_lab import sha256
 
 
+def type_line(lab, text):
+    # The monitor queues a full text burst faster than wscons can drain it.
+    for char in text:
+        if char == ' ':
+            lab.monitor_command('key Space')
+        else:
+            reply = lab.monitor_command('key type ' + char)
+            if 'typed 1 of 1 chars' not in reply:
+                raise ValueError('keyboard input failed: ' + reply)
+        time.sleep(.035)
+    lab.monitor_command('key Return')
+    time.sleep(.4)
+
+
 def focus_terminal(lab, wm):
     # Xorg uses a software pointer. On this profile these PS/2 deltas
     # reach winterm's exposed title bar even with File Manager in front.
@@ -64,17 +78,7 @@ def qualify(lab, out, *, measure_redraw=False, before_shutdown=None, xdm_started
         results['screenshots'][name] = dict(size=[1280, 1024], sha256=sha256(path))
 
     def key(text):
-        # The monitor queues a full text burst faster than wscons can drain it.
-        for char in text:
-            if char == ' ':
-                lab.monitor_command('key Space')
-            else:
-                reply = lab.monitor_command('key type ' + char)
-                if 'typed 1 of 1 chars' not in reply:
-                    raise ValueError('keyboard input failed: ' + reply)
-            time.sleep(.035)
-        lab.monitor_command('key Return')
-        time.sleep(.4)
+        type_line(lab, text)
 
     def login(user, wm):
         key(user)

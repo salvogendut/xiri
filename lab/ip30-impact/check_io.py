@@ -181,6 +181,9 @@ def exercise(lab, out, record, phase, size, previous):
     if phase != 'offline':
         result['transfer'] = transfer(guest, out, 0 if first else 1, size, previous)
     if first:
+        if 'cdromd' in record['components']:
+            from desktop_check import check_desktop
+            result['desktop'] = check_desktop(guest, out, record['components'])
         # A distinct time set by NetBSD must survive a fresh IRIS process
         # without an rtc_offset override or network time synchronization.
         now = int(time.time()) + SAVED_OFFSET

@@ -1,4 +1,4 @@
-"""Add the SGI Font Manager resources to an authenticated Indy desktop import."""
+"""Extract verified SGI Font Manager resources for the desktop."""
 import gzip
 import json
 import os
@@ -20,12 +20,16 @@ INDEX_SHA = '5aff3ddd1a3b26812f72b7ddd295c2319afc05a7a5238386494afc2c325bd334'
 
 
 def extract_fonts(imported, overlay, instigator, work):
-    release = imported['release']
+    return extract_release_fonts(imported['release'], overlay, instigator, work, imported=imported)
+
+
+def extract_release_fonts(release, overlay, instigator, work, *, imported=None):
+    """Use only the original Overlay 1 disc for the selected release."""
     profile = json.loads((ROOT / 'profiles' / f'irix-{release}-indy-glx-v1.json').read_text())
+    if profile['release'] != release or (imported is not None and imported['profile'] != profile['base_profile']):
+        raise ValueError('Expected the matching base import for IRIX ' + release)
     media = json.loads((ROOT / 'lab/irix-installer/base-media.json').read_text())
     disc = media[profile['overlay']]
-    if imported['profile'] != profile['base_profile'] or profile['release'] != release:
-        raise ValueError('Expected the matching base import for IRIX ' + release)
     if release not in disc['releases'] or sha256(overlay) != disc['sha256']:
         raise ValueError('Expected the matching IRIX ' + release + ' Overlay 1 disc')
     args = [str(instigator), 'extract', '--name', 'clock']

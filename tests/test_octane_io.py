@@ -1,7 +1,10 @@
 """Octane I/O qualification must distinguish a link, a lease and traffic."""
 import importlib.util
+import json
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
+import tomllib
 import unittest
 from unittest.mock import Mock, patch
 
@@ -13,6 +16,9 @@ spec.loader.exec_module(io)
 package_spec = importlib.util.spec_from_file_location('octane_package', path.with_name('package-disk.py'))
 package = importlib.util.module_from_spec(package_spec)
 package_spec.loader.exec_module(package)
+media_spec = importlib.util.spec_from_file_location('desktop_media', path.with_name('desktop_media.py'))
+media = importlib.util.module_from_spec(media_spec)
+media_spec.loader.exec_module(media)
 
 LINK = '''iec0: flags=0x8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500
         media: Ethernet autoselect (100baseTX full-duplex)
@@ -59,6 +65,60 @@ class OctaneIOTests(unittest.TestCase):
                     self.assertIn(setting, lines)
                 self.assertEqual((root/'run-iris.sh').read_bytes(),
                                  path.with_name('run-disk.sh').read_bytes())
+                config = tomllib.loads((root/'iris.toml').read_text())
+                self.assertEqual(config['devices'], [
+                    {'name': 'optical', 'type': 'cdrom', 'at': 'scsi1/t6'}])
+                self.assertEqual(config['scsi']['1'], {'path': 'netbsd-xiri.chd', 'overlay': True})
+
+    def test_ip30_rules_only_add_the_optical_drive(self):
+        with TemporaryDirectory() as work:
+            files = media.optical_files(Path(work))
+            link = files['cd-icon.sh'].read_text()
+            self.assertIn('ln -s /var/run/xiri-cdrom/CDROM', link)
+            self.assertNotIn('microphone', link)
+            subprocess.run(['sh', '-n', files['cd-icon.sh']], check=True)
+            rules = files['cdrom.ftr'].read_text()
+            self.assertEqual(rules.count('TYPE '), 4)
+            for name in ('cdrom.unloaded', 'cdrom.loaded', 'addon.iso9660', 'addon.music'):
+                self.assertIn(name + '.fti', rules)
+            self.assertIn('CMD OPEN /usr/sbin/fm /CDROM', rules)
+            self.assertIn('cdromd --eject', rules)
+            self.assertNotIn('cd-player.sh', rules)
+            self.assertNotIn('/usr/sbin/cdman', rules)
+
+    def test_ip30_desktop_rejects_mixed_inputs_before_extraction(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            disk = root/'parent.chd'
+            disk.write_bytes(b'parent')
+            receipt = dict(model='ip30', irix='6.5.22', passed=True, chd_sha256=io.sha256(disk))
+            for change in (dict(release='6.5.30'), dict(passed=False), dict(model='ip22'),
+                           dict(chd_sha256='wrong')):
+                (root/'qualification.json').write_text(json.dumps({**receipt, **change}))
+                with self.assertRaisesRegex(ValueError, 'qualified IP30'):
+                    media.prepare_desktop(root, disk, root, root/'overlay1.iso')
+            (root/'qualification.json').write_text(json.dumps(receipt))
+            (root/'Xorg').write_bytes(b'wrong server')
+            with self.assertRaisesRegex(ValueError, 'component: Xorg'):
+                media.prepare_desktop(root, disk, root, root/'overlay1.iso')
+
+    def test_ip30_clock_uses_its_own_original_disc(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            disk = root/'parent.chd'
+            disk.write_bytes(b'parent')
+            tools = root/'tools'
+            tools.mkdir()
+            for name in media.NATIVE:
+                (tools/name).write_text(name)
+            native = {name: io.sha256(tools/name) for name in media.NATIVE}
+            for version in ('6.5.22', '6.5.30'):
+                receipt = dict(model='ip30', irix=version, passed=True, chd_sha256=io.sha256(disk))
+                (root/'qualification.json').write_text(json.dumps(receipt))
+                with patch.object(media, 'NATIVE', native), patch.object(media, 'extract_release_fonts') as fonts:
+                    overlay = root/(version + '.iso')
+                    media.prepare_desktop(root, disk, tools, overlay)
+                    fonts.assert_called_once_with(version + 'f', overlay, tools/'instigator', root)
 
     def test_require_the_gateway_on_the_onboard_port(self):
         self.assertEqual(io.link_status(LINK, True)['gateway'], '192.168.0.1')
