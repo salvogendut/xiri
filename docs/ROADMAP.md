@@ -1,6 +1,6 @@
 # Xiri execution roadmap
 
-Updated 2026-12-17. The current image runs the original 4Dwm desktop,
+Updated 2026-12-18. The current image runs the original 4Dwm desktop,
 Toolchest, Icon Catalog, File Manager, winterm and xclock on NetBSD/Xorg with
 accelerated Newport. Catalog launching, running-icon feedback, backdrop,
 desktop icons and logout pass bounded checks; the latest xmahjongg texture
@@ -785,18 +785,15 @@ Acceptance: another tester can install the system on the named physical Indy con
 
 ## Milestone 5 Indigo2 and Octane expansion
 
-**Native NetBSD support is a prerequisite for Xiri on both O2 and Octane.**
-As recorded at the user's request on November 14, these targets need a native
-NetBSD platform cycle before compatibility/desktop qualification: repair the
-existing O2 port's boot and driver issues, and implement the missing Octane
-board support. Require repeatable native boot/login, storage, cache/DMA,
-networking, input and a usable full-screen Xorg display before treating either
-machine as a Xiri target. Keep this work separate from IRIX ABI fixes and from
-the current Indy/R5000 6.5.30 application tests.
+The R10000 O2 and Octane both boot their own NetBSD kernels and run the
+two desktop releases in IRIS. The [O2 storage and Ethernet checks](results/2026-11-23-o2-io.md)
+cover a cold read and bidirectional transfers through `mec0`. Octane uses
+different hardware and its desktop services still use loopback.
 
 The [November 14 Octane check](results/2026-11-14-octane-platform.md) used an
-O2 kernel. The subsequent Octane topic branch boots its own NetBSD kernel
-to multi-user serial login through HEART, Bridge, IOC3 and QLogic SCSI. The
+O2 kernel. The merged IP30 port now reaches
+[multi-user login on `ttyC0`](https://github.com/salvogendut/NetBSD-xiri/issues/1#issuecomment-7833950453)
+through HEART, Bridge, IOC3 and QLogic SCSI. The
 [November 23 graphics probe](results/2026-11-23-octane-impact.md) detects
 Solid and High IMPACT on XIO. The [HQ4 drawing test](results/2026-11-23-octane-rectangle.md)
 checks a native PIO rectangle against every pixel of guest scanout. The
@@ -806,9 +803,8 @@ input](results/2026-11-23-octane-xorg.md) pass with a native Xlib client on
 both release disks. The merged NetBSD `xiri` branch now builds the
 [modular Octane 4Dwm desktop](results/2026-11-23-octane-desktop.md).
 Both vendor releases pass the module lifecycle, user shell and logout checks.
-Both [standalone Octane CHDs](results/2026-11-23-octane-xdm.md) now boot from
-SCSI into native xdm and pass authenticated IRIX and NetBSD desktop sessions.
-Native IOC3 Ethernet, HQ4 acceleration and physical Octane validation remain open.
+The [standalone Octane CHDs](results/2026-11-23-octane-xdm.md) boot from
+SCSI into native xdm and pass authenticated 4Dwm and ctwm sessions.
 
 - [ ] Classify the available physical Indigo2 by CPU and graphics; identify reusable support and additional port work.
 - [x] Boot native NetBSD on emulated IP28/R10000 with 1 GiB RAM, serial console, SCSI/FFS, Ethernet and clean halt. Both release-line disks pass; see the [November 22 result](results/2026-11-22-ip28-kernel.md).
@@ -828,13 +824,26 @@ Native IOC3 Ethernet, HQ4 acceleration and physical Octane validation remain ope
 - [x] Verify 192 MiB of writes per emulated O2 release, cold file persistence, DHCP and 32 MiB transfers each way on MEC Ethernet. [Results and manual network setup](results/2026-11-23-o2-io.md)
 - [ ] Exercise O2 cache/DMA coherency separately and repeat storage and Ethernet checks on physical hardware.
 - [x] Map Octane board support for the emulated configuration, including HEART, Bridge, IOC3 and both QLogic controllers.
-- [x] Boot emulated Octane through native memory, HEART interrupts, Bridge and QLogic SCSI to a NetBSD shell. Physical hardware and IOC3 Ethernet remain open.
+- [x] Verify two multi-user serial logins, clean shutdown and a file surviving a cold boot on the emulated Octane. [Test record](https://github.com/salvogendut/NetBSD-xiri/blob/060462d9d8ff211afb1facf8ff6e25fbb09ce850/xiri/platforms/ip30/2026-11-16-m4c-multi-user-login.json)
 - [x] Drive full-screen native Xorg on emulated Solid and High IMPACT with IOC3 input and run both IRIX desktop release lines.
 - [ ] Qualify each added configuration through boot, I/O, X display, desktop, and applications.
-- [ ] Investigate one graphics family for acceleration only after basic desktop operation is stable.
+- [x] Measure Octane redraws on both releases with the same HQ4 driver and the IRIS CPU interpreter and JIT. [Window timings](results/2026-11-23-octane-redraw.md)
+- [ ] Evaluate further HQ4 acceleration against those timings on Solid and High IMPACT.
 - [ ] Apply the [reverse-engineering workflow](ARCHITECTURE.md#reverse-engineering-workflow) to missing graphics initialization, command submission and synchronization behavior; retain probes and physical observations for each implemented interface.
 
 Acceptance: per-configuration support records and repeatable desktop results. Fuel remains outside the execution queue until hardware access and a port assessment exist.
+
+### Octane follow-ups
+
+The [serial login issue](https://github.com/salvogendut/NetBSD-xiri/issues/1)
+is complete in IRIS. The [December 18 recheck](results/2026-12-18-octane-serial.md)
+confirmed that both desktop images reach the serial shell. Serial input can
+still lose characters while xdm runs. Use a graphical terminal for long commands.
+Three NetBSD issues track the remaining platform work.
+
+- [ ] [Real-time clock, #17](https://github.com/salvogendut/NetBSD-xiri/issues/17). Timer interrupts work. Attach the clock and verify `date -u` against a known time distinct from the disk timestamp across a cold start.
+- [ ] [IOC3 Ethernet, #18](https://github.com/salvogendut/NetBSD-xiri/issues/18). Check bidirectional transfers and keep local login working with the cable disconnected.
+- [ ] [Physical Octane, #19](https://github.com/salvogendut/NetBSD-xiri/issues/19). Follow the [hardware handoff](https://github.com/salvogendut/NetBSD-xiri/blob/060462d9d8ff211afb1facf8ff6e25fbb09ce850/xiri/platforms/ip30/PHYSICAL-HANDOFF) through a read-only root mount and clean halt.
 
 ## Evidence to retain
 

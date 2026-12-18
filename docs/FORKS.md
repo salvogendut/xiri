@@ -70,7 +70,31 @@ Use `sys/arch/sgimips/conf/XIRI_IP30_DESKTOP` for a current build. The
 November 23 cycle checked IRIS upstream at `a05289ef`, already integrated
 in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-desktop.md)
 
+The [Octane follow-ups](ROADMAP.md#octane-follow-ups) track the real-time
+clock, IOC3 Ethernet and the first read-only boot on physical hardware.
+
 ## IRIS upstream updates
+
+The December 18 check covered four commits through
+[upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2).
+[IRIS PR 16](https://github.com/salvogendut/iris/pull/16) contains the
+tested merge `9e81a165` with upstream's US text input,
+Newport capture and 32-pixel line continuation changes. The only conflicts
+were in the changelog and developer guide. A separate test commit `3fc9dd59`
+sets the timing on both Newport boards in the checkpoint test. The previous
+fork tip also failed this test because the second board waited for a guest
+to set its mode.
+
+Linux passed 6,081 core tests, 285 selected tests with `rex-dirty-upload`
+and 398 graphics, board and input tests with Mesa software Vulkan.
+The accelerated `jitv2,rex-jit` build is in
+`.work/emulators/iris-xiri-9e81a165/accelerated`. On separate copies of the
+[Indy Maze disks](results/2026-12-15-indy-maze-rows.md), winterm received a
+literal backslash and pipe from the monitor on both the R4400 with an ISO
+keyboard (6.5.22f) and the R5000 with JIS (6.5.30f). Each drag produced 72
+gold frames. The board moved between every pair of captures.
+The [Octane serial checks](results/2026-12-18-octane-serial.md)
+used the same build. All four machines were emulated.
 
 The December 17 revision 08 cycle fetched
 [upstream `952a9273`](https://github.com/techomancer/iris/commit/952a9273c89b4b68b89b3f744bffa013f81ed5be).
