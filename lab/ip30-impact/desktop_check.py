@@ -10,13 +10,22 @@ from xiri_lab.clock_fonts import FONT_DIR, FONT_HASHES, INDEX, INDEX_SHA
 from xdm_login import type_line
 
 
-def click(guest, x, y, count=1):
+# The Indy and Octane tests share the same IRIX panel and CD-ROM checks.
+cd = runpy.run_path(str(ROOT/'lab/native-iso/check-cdrom.py'))
+saver = cd['desktop'].saver
+
+
+def move(guest, x, y):
     # IMPACT uses an Xorg software cursor. Anchor at the top left with
     # acceleration disabled for this session, then send relative motion.
     guest.monitor('ps2 mouse -1900 -1900 0')
     time.sleep(.7)
     guest.monitor(f'ps2 mouse {x} {y} 0')
     time.sleep(.5)
+
+
+def click(guest, x, y, count=1):
+    move(guest, x, y)
     for _ in range(count):
         guest.monitor('ps2 mouse 0 0 1')
         time.sleep(.04)
@@ -24,9 +33,12 @@ def click(guest, x, y, count=1):
         time.sleep(.04)
 
 
+def login(guest, user):
+    type_line(guest.lab, user)
+    type_line(guest.lab, user)
+
+
 def check_desktop(guest, out, components):
-    cd = runpy.run_path(str(ROOT/'lab/native-iso/check-cdrom.py'))
-    session = cd['desktop'].saver
     lab = guest.lab
     if 'cd0 at scsibus1 target 6 lun 0' not in lab.serial_text():
         raise ValueError('Missing external SCSI CD-ROM')
@@ -37,10 +49,6 @@ def check_desktop(guest, out, components):
     for name, digest in {**FONT_HASHES, INDEX: INDEX_SHA}.items():
         guest.command(f'test "$(sha256 -q /emul/irix/{FONT_DIR}{name})" = {digest}')
 
-    def login(guest, user):
-        type_line(guest.lab, user)
-        type_line(guest.lab, user)
-
     def capture(path):
         guest.monitor('screen shot ' + str(path))
 
@@ -49,17 +57,17 @@ def check_desktop(guest, out, components):
         time.sleep(5)
         capture(out/shot)
 
-    session.login_catalog(guest, session.desktop.greeter, login)
+    saver.login_catalog(guest, saver.desktop.greeter, login)
     guest.command('xset m 1/1 0 && test "$(readlink /usr/people/xiritest/.desktophost/$(hostname)/Icons/CDROM)" '
                   '= /var/run/xiri-cdrom/CDROM')
     # Exercise the third icon in DesktopTools. xclock already runs at login.
-    x, y = session.position(guest, 'Icon Catalog:')
+    x, y = saver.position(guest, 'Icon Catalog:')
     click(guest, x+760, y-14)
     click(guest, x+435, y+461)
     guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: DesktopTools"', 60)
     time.sleep(3)
     click(guest, x+370, y+73, 2)
-    clock = session.desktop.check_clock_window(guest, out, capture)
+    clock = saver.desktop.check_clock_window(guest, out, capture)
     click(guest, x+65, y+461)
     guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: Applications"', 60)
 
@@ -86,8 +94,8 @@ def check_desktop(guest, out, components):
     guest.wait_for("""xwininfo -root -tree | grep -F ':/CDROM": ("FileManager" "FileManager")'""", 45)
     time.sleep(3)
     capture(out/'opened.png')
-    session.logout(guest)
-    session.desktop.greeter(guest)
+    saver.logout(guest)
+    saver.desktop.greeter(guest)
     guest.command(eject)
     cd['tray'](guest, 'empty')
     return dict(clock=clock, drive='scsi1/t6', icon_click=[x, y], read_only=True, busy_refused=True,

@@ -190,6 +190,11 @@ def exercise(lab, out, record, phase, size, previous):
         stamp = datetime.fromtimestamp(now, timezone.utc).strftime('%Y%m%d%H%M.%S')
         guest.command('date -u ' + stamp)
         result['clock']['set_epoch'] = now
+        if 'session-guard' in record['components']:
+            from session_check import check_session
+            result['session'] = check_session(guest, out, record)
+            result['clean_halt'] = lab.clean_shutdown
+            return result
         lab.send('halt')
     else:
         lab.send('exit')

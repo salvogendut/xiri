@@ -81,21 +81,23 @@ def open_panel(guest):
     return position(guest, panel)
 
 
-def check_session(guest, check_next_login=False):
-    login_catalog(guest, desktop.greeter, desktop.login)
+def check_session(guest, check_next_login=False, *, login=desktop.login,
+                  panel=open_panel, select=click):
+    """Run the same saver assertions with Indy or Octane keyboard and pointer input."""
+    login_catalog(guest, desktop.greeter, login)
     guest.command("xdpyinfo | grep -qx '    SCREEN-SAVER' && xdpyinfo | grep -qx '    MIT-SCREEN-SAVER'")
-    x, y = open_panel(guest)
-    click(guest, x+15, y+116)
+    x, y = panel(guest)
+    select(guest, x+15, y+116)
     guest.wait_for("xset q | grep -Eq 'timeout: +600 '", 45)
     for _ in range(4):
-        click(guest, x+70, y+306)
+        select(guest, x+70, y+306)
         time.sleep(2)
         row = capture(guest, 'settings').crop((x+66, y+301, x+102, y+313)).convert('L')
         if sum(row.histogram()[:40]) > 200:
             break
     else:
         raise RuntimeError('Qix was not selected')
-    click(guest, x+210, y+199)
+    select(guest, x+210, y+199)
     demo = animation(guest, 'demo')
     # Use the server's actual inactivity timer, leaving the panel's preference intact.
     guest.command('xset s 8 600')
@@ -103,13 +105,13 @@ def check_session(guest, check_next_login=False):
     idle = animation(guest, 'idle')
     guest.command('xset s 600 600')
     if check_next_login:
-        click(guest, x+96, y+378)
+        select(guest, x+96, y+378)
         guest.wait_for("""! xwininfo -root -tree | grep -Eq '"ScreenSaver"[)] +300x420'""", 45)
         saved = guest.read_text('cat /usr/people/xiritest/.desktop-$(hostname)/panelsession')
         if '/usr/bin/X11/xlock -mode qix -besaver -nolock' not in saved:
             raise RuntimeError('The panel did not save the selected Qix command')
         logout(guest)
-        login_catalog(guest, desktop.greeter, desktop.login)
+        login_catalog(guest, desktop.greeter, login)
         guest.command("xset q | grep -Eq 'timeout: +600 '")
         guest.command("grep -q '^/emul/irix/usr/bin/X11/xlock ' \"$job/panelsession\"")
         if guest.read_text('cat /usr/people/xiritest/.desktop-$(hostname)/panelsession') != saved:
@@ -118,10 +120,10 @@ def check_session(guest, check_next_login=False):
         time.sleep(16)
         next_idle = animation(guest, 'next-login')
         guest.command('xset s 600 600')
-        x, y = open_panel(guest)
-    click(guest, x+15, y+116)
+        x, y = panel(guest)
+    select(guest, x+15, y+116)
     guest.wait_for("xset q | grep -Eq 'timeout: +0 '", 40)
-    click(guest, x+96, y+378)
+    select(guest, x+96, y+378)
     logout(guest)
     desktop.greeter(guest)
     guest.command("! ps -axww -o args | grep -Eq '(^|[ (])(/emul/irix)?[/]usr/bin/X11/xlock([ )]|$)'")

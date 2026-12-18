@@ -28,11 +28,15 @@ install -m 444 iris*.pcf.Z fonts.dir "$fonts/misc/"
 install -m 555 cdromd /usr/local/libexec/xiri/cdromd
 install -m 555 xiri_cdrom /etc/rc.d/xiri_cdrom
 echo xiri_cdrom=YES >/etc/rc.conf.d/xiri_cdrom
-sed '/^\/emul\/irix\/usr\/sbin\/bgicons -overlay /r /cdrom/cd-icon.sh' "$clients" >"$clients.ip30"
-grep -q '^cdicon=' "$clients.ip30"
-sh -n "$clients.ip30"
-chmod 555 "$clients.ip30"
-mv "$clients.ip30" "$clients"
+if test -f session.sh; then
+    . ./session.sh
+else
+    sed '/^\/emul\/irix\/usr\/sbin\/bgicons -overlay /r /cdrom/cd-icon.sh' "$clients" >"$clients.ip30"
+    grep -q '^cdicon=' "$clients.ip30"
+    sh -n "$clients.ip30"
+    chmod 555 "$clients.ip30"
+    mv "$clients.ip30" "$clients"
+fi
 cat "$rules" cdrom.ftr >"$rules.ip30"
 chmod 444 "$rules.ip30"
 mv "$rules.ip30" "$rules"
