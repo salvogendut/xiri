@@ -40,6 +40,15 @@ control and the new DMA path. The NetBSD worker groups changed
 uses PIO for small or sparse updates. Both boards produced the
 same visible pixels on all three paths.
 
+### Geometry in the emulator
+
+For Octane 3D use the [GE11 pixel test](results/2026-12-18-octane-geometry.md)
+and [window presentation checks](results/2026-12-18-octane-glx.md).
+They exercise the [IRIS MGRAS implementation](https://github.com/salvogendut/iris/tree/6377124f275b3e419c10e844a25d565f4508fcbf/src/dev/mgras)
+through the [NetBSD HQ4 driver](https://github.com/salvogendut/NetBSD-xiri/blob/9323f44b2153d5a63475b156276517cdbf4904d2/xiri/platforms/ip30/HQ4-GL).
+IRIS interprets geometry commands directly. The Linux framebuffer work
+above covers 2D operations. Physical GE firmware startup remains untested.
+
 ### Next comparisons
 
 * Use `impact_cursor.c` and `impact_regs.c` to check cursor placement,
@@ -50,13 +59,37 @@ same visible pixels on all three paths.
   before timing window moves. These are 2D references. A working OpenGL
   path also needs a renderer and a way to submit and synchronize commands.
 
+## Octane and Octane2 with VPro
+
+For a future IP30 Odyssey display driver, start with René Rebe's
+[xf86-video-vpro](https://github.com/rxrbln/xf86-video-vpro).
+We checked [revision `4382bf24`](https://github.com/rxrbln/xf86-video-vpro/tree/4382bf240657008611a9c5b8178d7c318ae5b1dd/src)
+on December 18, 2026. The current XiriBSD disks exercise Solid and High
+IMPACT. Keep VPro qualification separate. The [IRIS Odyssey model](https://github.com/techomancer/iris/blob/cd6fbc9be254e2b73fee14346568de28564deec2/docs/graphics/vpro.md)
+provides a way to test an Octane with this graphics option.
+
+* Start with a serial boot and identify the XIO widget. Compare the
+  [Linux framebuffer mapping](https://github.com/rxrbln/xf86-video-vpro/blob/4382bf240657008611a9c5b8178d7c318ae5b1dd/src/vpro_driver.c#L527-L562)
+  with NetBSD bus space. Keep register access in the driver. Check
+  [1280×1024 timing](https://github.com/rxrbln/xf86-video-vpro/blob/4382bf240657008611a9c5b8178d7c318ae5b1dd/src/vpro_modeset.c#L123-L138)
+  and the first visible rectangle before starting Xorg.
+* Compare [FIFO pixel uploads](https://github.com/rxrbln/xf86-video-vpro/blob/4382bf240657008611a9c5b8178d7c318ae5b1dd/src/vpro_accel.c#L378-L462)
+  with [ShadowFB refresh](https://github.com/rxrbln/xf86-video-vpro/blob/4382bf240657008611a9c5b8178d7c318ae5b1dd/src/vpro_accel.c#L502-L526).
+  Xorg keeps the desktop in host memory and uploads changed rectangles.
+  Verify odd widths, pitch, colour order and partial updates against the
+  displayed pixels. Check the [hardware cursor](https://github.com/rxrbln/xf86-video-vpro/blob/4382bf240657008611a9c5b8178d7c318ae5b1dd/src/vpro_cursor.c#L128-L248)
+  separately.
+* This gives us a 2D reference. An accelerated GLX path would need its
+  own Odyssey submission and synchronization code. Reuse the
+  [window, depth and Maze checks](results/2026-12-18-octane-glx.md)
+  to compare against IMPACT.
+
 ## Other boards
 
 | Hardware | Reference | What to compare |
 | --- | --- | --- |
 | O2 (IP32) | [sgi-crime](https://github.com/rxrbln/sgi-crime/tree/6c08fdb1e57cb057d93264491ba72a8b9e923702) | GBE scanout, CRIME rendering, the kernel interface used by Xorg and Mesa |
 | O2 (IP32) | [sgi-vice](https://github.com/rxrbln/sgi-vice/tree/f7c47f084eb145497c25b03a3d04be2fd42ff0f4) | VICE multimedia processing, local RAM and interrupts |
-| Octane with Odyssey / VPro | [xf86-video-vpro](https://github.com/rxrbln/xf86-video-vpro/tree/4382bf240657008611a9c5b8178d7c318ae5b1dd/src) | Odyssey command FIFO, acceleration and modesetting. Our two Octane test systems use IMPACT. |
 
 ## Octane base I/O
 

@@ -29,6 +29,13 @@ DMA for dense mixed-colour updates. Both boards cut the time to display a
 640×384 colour image roughly in half at the same polling interval. The
 window tests also include the work done by Xorg and 4Dwm.
 
+The [GE11 diagnostic](results/2026-12-18-octane-geometry.md) checked
+overlapping triangles with and without depth testing. Xorg and Mesa now
+send complete opaque windows to IMPACT on the [private Octane desktops](results/2026-12-18-octane-glx.md).
+Fixing a MIPS floating-point delay slot let Inventor finish its lighting
+calculations. Dragging the gold Maze board produced 22.87 visible FPS on
+Solid IMPACT and 22.53 on High IMPACT.
+
 ## November 27, 2026
 
 The Indy installer gained plans for the project’s Indigo2 and Octane donors

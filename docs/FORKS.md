@@ -83,6 +83,16 @@ Only the opt-in `XIRI_IP30_HQ4_DMA` configuration uses the test code.
 
 ## IRIS upstream updates
 
+For the December 18 [Octane 3D work](results/2026-12-18-octane-glx.md)
+we fetched [upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2)
+again. The fork at `4f4f3697` already included that revision. There were
+no upstream changes to integrate. [IRIS PR 18](https://github.com/salvogendut/iris/pull/18)
+at `6377124f` speeds up IMPACT readback. The release build with the GR4
+JIT and the library suite passed (6,096 tests, 69 ignored). Both
+emulated Octanes passed the display checks with the desktop kernel and
+module from [NetBSD PR 24](https://github.com/salvogendut/NetBSD-xiri/pull/24)
+at `9323f44b215`. The private images pin the tested emulator by SHA-256.
+
 For the December 18 [Octane HQ4 desktop tests](results/2026-12-18-octane-uploads.md),
 we fetched [upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2)
 and verified that IRIS `xiri` at `4f4f3697` already contains it.

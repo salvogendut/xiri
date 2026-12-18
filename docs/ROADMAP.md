@@ -834,6 +834,10 @@ SCSI into native xdm and pass authenticated 4Dwm and ctwm sessions.
 - [x] Measure Octane redraws on both releases with the same HQ4 driver and the IRIS CPU interpreter and JIT. [Window timings](results/2026-11-23-octane-redraw.md)
 - [x] Verify a [32-bit HQ4 DMA transfer](results/2026-12-18-octane-hq4-dma.md) pixel by pixel on both IMPACT boards using a diagnostic kernel.
 - [x] Compare [HQ4 DMA uploads](results/2026-12-18-octane-uploads.md) with programmed I/O on Solid and High IMPACT. Check partial updates, fallback, full-frame colours and 4Dwm redraws. [NetBSD issue 22](https://github.com/salvogendut/NetBSD-xiri/issues/22)
+- [x] Verify [GE11 triangle coverage and depth testing](results/2026-12-18-octane-geometry.md) before Xorg. Compare every pixel on both emulated Octanes and boot with the board absent.
+- [x] Connect indirect GLX to IMPACT on the emulated Octane. Check colour and depth reads, covered windows, moves, real application launches and over 20 visible FPS in [Inventor Maze on both releases](results/2026-12-18-octane-glx.md).
+- [ ] Qualify more IMPACT workloads. Track which draws stay in software, starting with texture mapping and blending. Physical Octane geometry startup and firmware remain separate work.
+- [ ] Investigate [VPro on Octane and Octane2](SGI-DRIVER-REFERENCES.md#octane-and-octane2-with-vpro) as a separate Odyssey target. Start with XIO detection, a visible rectangle, 2D uploads and the cursor.
 - [ ] Apply the [reverse-engineering workflow](ARCHITECTURE.md#reverse-engineering-workflow) to missing graphics initialization, command submission and synchronization behavior; retain probes and physical observations for each implemented interface.
 
 Acceptance: per-configuration support records and repeatable desktop results. Fuel remains outside the execution queue until hardware access and a port assessment exist.

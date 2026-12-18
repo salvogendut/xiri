@@ -412,8 +412,11 @@ testing.
 
 The emulated Octane/R10000 boots its IP30 kernel and brings up full-screen
 xdm and 4Dwm on Solid IMPACT and High IMPACT. Its disk layout requires the
-ELF64 `ip30boot` loader. The [Octane test disks](results/2026-12-18-octane-uploads.md)
-use HQ4 DMA for larger mixed-colour updates. They retain
+ELF64 `ip30boot` loader. The [private Octane disks](results/2026-12-18-octane-glx.md)
+use IMPACT for eligible indirect GLX windows and [HQ4 DMA](results/2026-12-18-octane-uploads.md)
+for larger mixed-colour updates. To try 3D, boot either disk with its
+matching IRIS launcher and open **Icon Catalog → Demos → maze**.
+Both images retain
 [SGI Clock, Screen Saver and shutdown](results/2026-12-18-octane-session.md)
 and an empty CD-ROM drive at external SCSI ID 6.
 On these disks `xiritest` can shut down from 4Dwm. Its `operator` membership

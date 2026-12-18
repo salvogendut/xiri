@@ -1,0 +1,845 @@
+{
+  "date": "2026-12-18",
+  "model": "IP30",
+  "environment": "IRIS, R10000, 1 CPU, 512 MiB, 1280x1024",
+  "sources": {
+    "netbsd": "9323f44b2153d5a63475b156276517cdbf4904d2",
+    "iris": "6377124f275b3e419c10e844a25d565f4508fcbf",
+    "iris_upstream": "cd6fbc9be254e2b73fee14346568de28564deec2",
+    "features": [
+      "jitv2",
+      "rex-jit",
+      "gr4-jit"
+    ],
+    "timed_display": "Xvfb 1600x1200x24, IRIS_NO_IDLE=1, IRIS_MGRAS_ENGINES=2, LIBGL_ALWAYS_SOFTWARE=1, LP_NUM_THREADS=2",
+    "xsrc_tgz_sha256": "c86f9dbd98282b6c5cabb7edd2f1bcd3f8959518c00fb9ca473a674a00a8512c"
+  },
+  "checks": {
+    "geometry": {
+      "kernel_sha256": "396d8572617be78c0738e6a18dc6e71608142eaba3ed560086391173f9b01a4e",
+      "no_board": "passed"
+    }
+  },
+  "software_control": "Same private disk, kernel and emulator, disable-impact-glx on the test overlay, fresh xdm server",
+  "preliminary_runs": [
+    {
+      "irix": "6.5.22",
+      "before_system_glx_fix": {
+        "changes": 635,
+        "seconds": 30,
+        "visible_fps": 21.166666666666668,
+        "samples": 5198,
+        "median_us": 8083,
+        "maximum_us": 10294,
+        "sha256": "6ec5bb38a6955d0b2960bc427ff6b2fec68efdf45245e5971b1518a82eca9fbb",
+        "completed_login_check": true
+      },
+      "after_system_glx_fix": {
+        "changes": 598,
+        "seconds": 30,
+        "visible_fps": 19.933333333333334,
+        "samples": 5197,
+        "median_us": 8084.0,
+        "maximum_us": 9839,
+        "sha256": "585cf7212978ebe8c8b34ed459d0608acb4968d61e78837c8d6c80acadba1ef7",
+        "completed_login_check": false
+      },
+      "repeat_default": {
+        "changes": 602,
+        "seconds": 30,
+        "visible_fps": 20.066666666666666,
+        "samples": 5197,
+        "median_us": 8082.0,
+        "maximum_us": 9371,
+        "sha256": "4788f4a95b65c0c128f753dc26e704a09cd03c1dfe5e1feffbaf965e4ec44234",
+        "completed_login_check": true
+      },
+      "stock_with_loader_fix": {
+        "changes": 24,
+        "seconds": 30,
+        "visible_fps": 0.8,
+        "samples": 5196,
+        "median_us": 8084,
+        "maximum_us": 9634,
+        "sha256": "bbf05f1d72bdf4780812d7d4c28bc65eb584390ee207faa5fc4273aa6bcc03c9",
+        "completed_login_check": true
+      },
+      "register_cache": {
+        "changes": 600,
+        "seconds": 30,
+        "visible_fps": 20.0,
+        "samples": 5196,
+        "median_us": 8085,
+        "maximum_us": 9662,
+        "sha256": "19a359e7301db9a538ca280116e4ccb5813cc3c3384d175d86333b60123ec218",
+        "completed_login_check": true
+      },
+      "three_jit_workers": {
+        "changes": 310,
+        "seconds": 30,
+        "visible_fps": 10.333333333333334,
+        "samples": 5198,
+        "median_us": 8082,
+        "maximum_us": 9859,
+        "sha256": "d9549d62383eb6f7e8c72e829c351e9c0f7b2647cf7baec0621b9c15f7046a0a",
+        "completed_login_check": true
+      },
+      "isolated_single_raster_thread": {
+        "changes": 600,
+        "seconds": 30,
+        "visible_fps": 20.0,
+        "samples": 5196,
+        "median_us": 8086,
+        "maximum_us": 9527,
+        "sha256": "bcc1529249c80442e9bb39f53976544bcad9663295201a424738c9b988dd65d5",
+        "completed_login_check": false
+      }
+    },
+    {
+      "irix": "6.5.30",
+      "before_system_glx_fix": {
+        "changes": 641,
+        "seconds": 30,
+        "visible_fps": 21.366666666666667,
+        "samples": 5197,
+        "median_us": 8084.0,
+        "maximum_us": 8796,
+        "sha256": "5506c0dcacc993e603859ded89824e3a2ee368eb44e918270c35ef6fb8c68f0e",
+        "completed_login_check": true
+      },
+      "after_system_glx_fix": {
+        "changes": 593,
+        "seconds": 30,
+        "visible_fps": 19.766666666666666,
+        "samples": 5206,
+        "median_us": 8063,
+        "maximum_us": 9527,
+        "sha256": "9a879aa919552fc9962b0f55549bcac0c70a134b3fb03327f6adab7549bb9934",
+        "completed_login_check": true
+      },
+      "repeat_default": {
+        "changes": 600,
+        "seconds": 30,
+        "visible_fps": 20.0,
+        "samples": 5197,
+        "median_us": 8083.0,
+        "maximum_us": 9535,
+        "sha256": "4a0a2ce60ea0ed0f01cc9cba00167300b2c32d6adaed0d9f7065262b16fb2034",
+        "completed_login_check": true
+      }
+    }
+  ],
+  "transfer_trials": {
+    "component_order": {
+      "board": "solidimpact",
+      "shape": [
+        896,
+        696
+      ],
+      "order": "ABBA",
+      "unit": "guest milliseconds for 30 swaps",
+      "ms_abgr": [
+        560,
+        546,
+        538,
+        515,
+        514,
+        552,
+        568,
+        525,
+        524,
+        499,
+        514,
+        524,
+        519,
+        531,
+        512,
+        524
+      ],
+      "ms_rgba": [
+        631,
+        567,
+        572,
+        552,
+        575,
+        557,
+        588,
+        583,
+        555,
+        549,
+        525,
+        559,
+        547,
+        555,
+        552,
+        556
+      ],
+      "abgr_median": 524.0,
+      "rgba_median": 556.5,
+      "abgr_average": 529.0625,
+      "rgba_average": 563.9375,
+      "saved_in_pairs": [
+        -46.0,
+        -35.5,
+        -33.0,
+        -39.0,
+        -40.5,
+        -23.0,
+        -26.0,
+        -36.0
+      ],
+      "mapped_xrgb_sha256": [
+        "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+        "d068efc07f5c6e181ee2799ed5dbb46483babf3fdf34994ba78017ce700e7f75",
+        "979893a958444f53abbcea0b41d5a63bdf9ef475cab10df2487607d8b2605ae1",
+        "d818e384d776d30dd276d2d882ede089d1c67f3b52ddd5c0f0b8029a720e3d9c"
+      ]
+    },
+    "band_rows": {
+      "board": "solidimpact",
+      "shape": [
+        896,
+        696
+      ],
+      "unit": "guest milliseconds for 30 swaps",
+      "readback": {
+        "ABGR16": [
+          549,
+          526,
+          525,
+          499,
+          497,
+          517,
+          506,
+          503
+        ],
+        "RGBA16": [
+          612,
+          581,
+          550,
+          523,
+          544,
+          544,
+          537,
+          529
+        ],
+        "ABGR32": [
+          536,
+          539,
+          500,
+          494,
+          509,
+          514,
+          511,
+          518
+        ],
+        "RGBA32": [
+          571,
+          582,
+          520,
+          552,
+          517,
+          546,
+          541,
+          537
+        ],
+        "ABGR64": [
+          530,
+          577,
+          496,
+          518,
+          512,
+          520,
+          507,
+          539
+        ],
+        "RGBA64": [
+          523,
+          574,
+          561,
+          524,
+          539,
+          554,
+          510,
+          561
+        ],
+        "ABGR128": [
+          518,
+          503,
+          543,
+          525,
+          539,
+          522,
+          490,
+          525
+        ],
+        "RGBA128": [
+          536,
+          523,
+          552,
+          563,
+          563,
+          566,
+          524,
+          552
+        ]
+      },
+      "mapped_xrgb_sha256": [
+        "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+        "d068efc07f5c6e181ee2799ed5dbb46483babf3fdf34994ba78017ce700e7f75",
+        "979893a958444f53abbcea0b41d5a63bdf9ef475cab10df2487607d8b2605ae1",
+        "d818e384d776d30dd276d2d882ede089d1c67f3b52ddd5c0f0b8029a720e3d9c"
+      ]
+    },
+    "desktop_comparison": {
+      "board": "solidimpact",
+      "shape": [
+        896,
+        696
+      ],
+      "order": "ABBA",
+      "unit": "guest milliseconds for 30 swaps",
+      "system_memcmp": [
+        555,
+        533,
+        530,
+        554,
+        524,
+        557,
+        542,
+        518,
+        505,
+        549,
+        527,
+        532,
+        524,
+        527,
+        527,
+        515
+      ],
+      "row_loop": [
+        576,
+        529,
+        518,
+        553,
+        533,
+        545,
+        537,
+        540,
+        521,
+        539,
+        517,
+        510,
+        524,
+        530,
+        534,
+        513
+      ],
+      "system_median": 528.5,
+      "row_median": 531.5,
+      "system_average": 532.4375,
+      "row_average": 532.4375,
+      "saved_in_pairs": [
+        -8.5,
+        6.5,
+        1.5,
+        -8.5,
+        -3.0,
+        16.0,
+        -1.5,
+        -2.5
+      ],
+      "mapped_xrgb_sha256": [
+        "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+        "d068efc07f5c6e181ee2799ed5dbb46483babf3fdf34994ba78017ce700e7f75",
+        "979893a958444f53abbcea0b41d5a63bdf9ef475cab10df2487607d8b2605ae1",
+        "d818e384d776d30dd276d2d882ede089d1c67f3b52ddd5c0f0b8029a720e3d9c"
+      ]
+    },
+    "strip_wait_two_triangles": {
+      "board": "solidimpact",
+      "shape": [
+        896,
+        696
+      ],
+      "order": "ABBA",
+      "unit": "guest milliseconds for 30 swaps",
+      "per_strip": [
+        722,
+        632,
+        635,
+        677,
+        575,
+        537,
+        551,
+        579,
+        554,
+        566,
+        561,
+        554,
+        537,
+        534,
+        557,
+        555
+      ],
+      "per_frame": [
+        554,
+        564,
+        648,
+        611,
+        546,
+        574,
+        544,
+        565,
+        608,
+        577,
+        571,
+        555,
+        516,
+        531,
+        555,
+        551
+      ],
+      "strip_median": 559.0,
+      "frame_median": 559.5,
+      "strip_average": 582.875,
+      "frame_average": 566.875,
+      "saved_in_pairs": [
+        118.0,
+        26.5,
+        -4.0,
+        10.5,
+        -32.5,
+        -5.5,
+        12.0,
+        3.0
+      ],
+      "mapped_xrgb_sha256": [
+        "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+        "d068efc07f5c6e181ee2799ed5dbb46483babf3fdf34994ba78017ce700e7f75",
+        "979893a958444f53abbcea0b41d5a63bdf9ef475cab10df2487607d8b2605ae1",
+        "d818e384d776d30dd276d2d882ede089d1c67f3b52ddd5c0f0b8029a720e3d9c"
+      ]
+    },
+    "strip_wait_1170_triangles": {
+      "board": "solidimpact",
+      "shape": [
+        896,
+        696
+      ],
+      "order": "ABBA",
+      "unit": "guest milliseconds for 30 swaps",
+      "per_strip": [
+        601,
+        587,
+        575,
+        586,
+        574,
+        577,
+        589,
+        552,
+        560,
+        566,
+        572,
+        588,
+        567,
+        579,
+        575,
+        563
+      ],
+      "per_frame": [
+        590,
+        585,
+        595,
+        584,
+        577,
+        573,
+        578,
+        584,
+        565,
+        570,
+        588,
+        577,
+        582,
+        602,
+        592,
+        592
+      ],
+      "strip_median": 575.0,
+      "frame_median": 584.0,
+      "strip_average": 575.6875,
+      "frame_average": 583.375,
+      "saved_in_pairs": [
+        6.5,
+        -9.0,
+        0.5,
+        -10.5,
+        -4.5,
+        -2.5,
+        -19.0,
+        -23.0
+      ],
+      "mapped_xrgb_sha256": [
+        "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+        "d068efc07f5c6e181ee2799ed5dbb46483babf3fdf34994ba78017ce700e7f75",
+        "979893a958444f53abbcea0b41d5a63bdf9ef475cab10df2487607d8b2605ae1",
+        "d818e384d776d30dd276d2d882ede089d1c67f3b52ddd5c0f0b8029a720e3d9c"
+      ]
+    }
+  },
+  "timing": "Stable changes at the host window in separate runs. Maze at 900x700 under 4Dwm. Native glxgears at 300x300 on Xorg with no window manager.",
+  "desktops": {
+    "6.5.22": {
+      "board": "solidimpact",
+      "parent_chd_sha256": "2188afe35db629d910f319b8b9022189f528fe1f7ca7faef113115dadee01175",
+      "chd_sha256": "8f8a3aaac805be82a09e030020cba4cd66cfc26835d32132bf02295dcb15a3e8",
+      "geometry": {
+        "size": [
+          1280,
+          1024
+        ],
+        "inside_errors": 0,
+        "outside_errors": 0,
+        "depth_wins": 9749,
+        "fresh": true
+      },
+      "present": {
+        "mapped_xrgb_sha256": [
+          "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+          "d068efc07f5c6e181ee2799ed5dbb46483babf3fdf34994ba78017ce700e7f75",
+          "979893a958444f53abbcea0b41d5a63bdf9ef475cab10df2487607d8b2605ae1",
+          "d818e384d776d30dd276d2d882ede089d1c67f3b52ddd5c0f0b8029a720e3d9c"
+        ],
+        "repeated_frames": 30,
+        "milliseconds": 540
+      },
+      "indirect_glx": {
+        "readbacks": {
+          "back.rgba": "9ef4fd8ced226346ce0b5382c25c28ee5856c0a926a7df516e178aa10a03c4c6",
+          "back.z": "ae24072a28027208abfdfb5c23698faffb7090391c642a3967d3dbfed1d37c92",
+          "screen.rgb": "299730784010124ad59881716d944588c60c18b1664a8fd74bcdf81b482780ca",
+          "z32-scenes.bin": "097a8b2b04af915c366bbcb6e25f427cbefa84dc183c40428f20fcd997445234",
+          "color-scenes.bin": "38a200e83bd745dbd52bfbd2150b51d87a89932f7418078926bfb0226991c88e",
+          "rows.bin": "f084bd95c04b9f48b6c6c833c8b8728620dcb131bfee3579bd5a9cc6a722e744"
+        },
+        "stages": [
+          "second flip",
+          "third flip",
+          "patch flip",
+          "after read",
+          "covered",
+          "moved before redraw",
+          "moved flip",
+          "closed"
+        ],
+        "gears_swaps": 333,
+        "gears_triangles": 129586,
+        "window_swaps": 9,
+        "software_swaps": 2,
+        "visible_gears": {
+          "changes": 227,
+          "seconds": 8,
+          "samples": 1968,
+          "visible_fps": 28.375
+        }
+      },
+      "maze": {
+        "impact": {
+          "changes": 686,
+          "seconds": 30,
+          "visible_fps": 22.866666666666667,
+          "samples": 5197,
+          "median_us": 8083.0,
+          "maximum_us": 9585,
+          "frames": 688,
+          "triangles": 804960,
+          "input_events": 1213,
+          "input_seconds": 30.07,
+          "changes_by_five_seconds": [
+            109,
+            118,
+            117,
+            115,
+            117,
+            110
+          ]
+        },
+        "stock": {
+          "changes": 19,
+          "seconds": 30,
+          "visible_fps": 0.6333333333333333,
+          "samples": 5197,
+          "median_us": 8083.0,
+          "maximum_us": 9505,
+          "frames": 0,
+          "triangles": 0,
+          "input_events": 1485,
+          "input_seconds": 32.46,
+          "changes_by_five_seconds": [
+            3,
+            4,
+            4,
+            2,
+            4,
+            2
+          ]
+        },
+        "catalog": {
+          "click": [
+            474,
+            523
+          ],
+          "origin": [
+            64,
+            64
+          ],
+          "initial_triangles": 0,
+          "drag_triangles": 24570,
+          "visible": true
+        },
+        "screenshot_sha256": "75b894878c0db5d430125a049608a8687a4841cce2174a184ead01ed62913085",
+        "accelerated_trace_sha256": "867176bf5a9286fd88c600affed320befb42ea3ded6ebec464a5725e31ddc157",
+        "stock_trace_sha256": "c2c2928cd49cbdaba7a253b1cf4dea0396b0b00fb5214b3ff8780c000770e45c"
+      },
+      "xdm": {
+        "display": "1280x1024",
+        "sessions": [
+          "4Dwm",
+          "ctwm"
+        ],
+        "menu_shutdown": "desktop",
+        "clean_boot_and_halt": [
+          "seed",
+          "online",
+          "offline"
+        ],
+        "framed_boot": true,
+        "redraw_median_ms": {
+          "file_manager": 173.51,
+          "winterm": 229.84
+        },
+        "seed_threads": [
+          "MGRAS-HQ3",
+          "MGRAS-RSS0",
+          "MGRAS-RSS1",
+          "MIPS-CPU"
+        ],
+        "comparison_single_raster": {
+          "passed": false,
+          "completed_boots": [
+            "seed",
+            "online"
+          ],
+          "offline": "TimeoutError: proof did not appear",
+          "catalog_drag_triangles": 25740
+        }
+      },
+      "xlib": {
+        "passed": true,
+        "size": [
+          1280,
+          1024
+        ],
+        "checked_pixels": 8944,
+        "mismatches": 0,
+        "examples": [],
+        "png_sha256": "3f7e287ffbceb0d88b4a04205ed5eb4c408d742475c20deb3bcd599db8b816e6"
+      },
+      "uploads": [
+        "odd",
+        "first",
+        "tiny",
+        "last",
+        "edge",
+        "solid",
+        "mixed",
+        "sparse"
+      ],
+      "return_to_console": true
+    },
+    "6.5.30": {
+      "board": "highimpact",
+      "parent_chd_sha256": "9caa6a3450de571bcb4c45e59d77f69a631b0667de6e0f08925bd11c66395301",
+      "chd_sha256": "fd381eb143a6e3940b79a9ca01a7ebd5123dc164f906c239f9143a2692765d7d",
+      "geometry": {
+        "size": [
+          1280,
+          1024
+        ],
+        "inside_errors": 0,
+        "outside_errors": 0,
+        "depth_wins": 9749,
+        "fresh": true
+      },
+      "present": {
+        "mapped_xrgb_sha256": [
+          "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+          "d068efc07f5c6e181ee2799ed5dbb46483babf3fdf34994ba78017ce700e7f75",
+          "979893a958444f53abbcea0b41d5a63bdf9ef475cab10df2487607d8b2605ae1",
+          "d818e384d776d30dd276d2d882ede089d1c67f3b52ddd5c0f0b8029a720e3d9c"
+        ],
+        "repeated_frames": 30,
+        "milliseconds": 530
+      },
+      "indirect_glx": {
+        "readbacks": {
+          "back.rgba": "9ef4fd8ced226346ce0b5382c25c28ee5856c0a926a7df516e178aa10a03c4c6",
+          "back.z": "ae24072a28027208abfdfb5c23698faffb7090391c642a3967d3dbfed1d37c92",
+          "screen.rgb": "299730784010124ad59881716d944588c60c18b1664a8fd74bcdf81b482780ca",
+          "z32-scenes.bin": "097a8b2b04af915c366bbcb6e25f427cbefa84dc183c40428f20fcd997445234",
+          "color-scenes.bin": "38a200e83bd745dbd52bfbd2150b51d87a89932f7418078926bfb0226991c88e",
+          "rows.bin": "f084bd95c04b9f48b6c6c833c8b8728620dcb131bfee3579bd5a9cc6a722e744"
+        },
+        "stages": [
+          "second flip",
+          "third flip",
+          "patch flip",
+          "after read",
+          "covered",
+          "moved before redraw",
+          "moved flip",
+          "closed"
+        ],
+        "gears_swaps": 318,
+        "gears_triangles": 123814,
+        "window_swaps": 9,
+        "software_swaps": 2,
+        "visible_gears": {
+          "changes": 217,
+          "seconds": 8,
+          "samples": 1969,
+          "visible_fps": 27.125
+        }
+      },
+      "maze": {
+        "impact": {
+          "changes": 676,
+          "seconds": 30,
+          "visible_fps": 22.533333333333335,
+          "samples": 5205,
+          "median_us": 8067.0,
+          "maximum_us": 9553,
+          "frames": 679,
+          "triangles": 794430,
+          "input_events": 1221,
+          "input_seconds": 30.02,
+          "changes_by_five_seconds": [
+            104,
+            116,
+            115,
+            116,
+            115,
+            110
+          ]
+        },
+        "stock": {
+          "changes": 21,
+          "seconds": 30,
+          "visible_fps": 0.7,
+          "samples": 5195,
+          "median_us": 8085.0,
+          "maximum_us": 9608,
+          "frames": 0,
+          "triangles": 0,
+          "input_events": 1488,
+          "input_seconds": 32.08,
+          "changes_by_five_seconds": [
+            3,
+            2,
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "catalog": {
+          "click": [
+            474,
+            523
+          ],
+          "origin": [
+            64,
+            64
+          ],
+          "initial_triangles": 0,
+          "drag_triangles": 22230,
+          "visible": true
+        },
+        "screenshot_sha256": "4cdb970fd87e4d466ba382df683e9d658f70caf2204b2bfb9d8678351495c0a7",
+        "accelerated_trace_sha256": "e448ddf6f5a86034be279a2cbb46c55c280ff14e13f1cfd9b6ba0dc6e649e51b",
+        "stock_trace_sha256": "5f816bb1fff1766ec387046038e0d4af5f235a083739ac327c3d98fd2616ae1d"
+      },
+      "xdm": {
+        "display": "1280x1024",
+        "sessions": [
+          "4Dwm",
+          "ctwm"
+        ],
+        "menu_shutdown": "toolchest",
+        "clean_boot_and_halt": [
+          "seed",
+          "online",
+          "offline"
+        ],
+        "framed_boot": true,
+        "redraw_median_ms": {
+          "file_manager": 246.98,
+          "winterm": 258.99
+        },
+        "seed_threads": [
+          "MGRAS-HQ3",
+          "MGRAS-RSS",
+          "MIPS-CPU"
+        ],
+        "comparison_single_raster": {
+          "passed": true,
+          "cold_boots": 3,
+          "catalog_drag_triangles": 22230
+        },
+        "two_raster_threads": {
+          "seed": "passed",
+          "online_first_attempt": "TimeoutError: greeter did not appear",
+          "catalog_drag_triangles": 23400,
+          "reboot_source": "separate copies of the fully halted single-raster-thread control",
+          "online": "passed",
+          "offline": "passed",
+          "origin_overlay_sha256": "e0323aaadda3fa7dc139420c61531505d11b3761b145f3c3d9702b23854c2721"
+        }
+      },
+      "xlib": {
+        "passed": true,
+        "size": [
+          1280,
+          1024
+        ],
+        "checked_pixels": 8944,
+        "mismatches": 0,
+        "examples": [],
+        "png_sha256": "3f7e287ffbceb0d88b4a04205ed5eb4c408d742475c20deb3bcd599db8b816e6"
+      },
+      "uploads": [
+        "odd",
+        "first",
+        "tiny",
+        "last",
+        "edge",
+        "solid",
+        "mixed",
+        "sparse"
+      ],
+      "return_to_console": true
+    }
+  },
+  "native_sha256": {
+    "kernel": "92f36725a27e1b49b95bcec81316ac67ca949ac5b6df143c7f52d22bcaae6111",
+    "module": "77a5e0ce2f304c22821e6de8f73999e9e331af59baa092327ea79688bf5f07d9",
+    "loader": "ffe580b679c18fe1da12ba22f64af2dd9f46e64b2f97e1e5b3a8ad121ebc370a",
+    "iris": "e768a45c86468e23abbb8c6296b20d0b7646c5ba4e86ffbbba92669dc7b67da5",
+    "iris-ci": "6045cd75b3bd4d64c1c027ff1a1e408aea70a961f664ab1b447587e865532e3d",
+    "Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+    "libglx.so.0": "8f7b74aa4e364e2dfc9e6bfd51dd7e653029d992d46ff098ce94cebd2665f617",
+    "impact/swrast_dri.so": "6b4bca88f8940fa7eb8b9f314b1dd9b3894fc7b6f1072fc0b4e53ca04897821f",
+    "impact/wsfb_drv.so": "0f4e2321fc8d36a9f42afa394ccd87858c3c80d54cc9274a2fd479935a85748a",
+    "impact/libglx.so": "802c81f4ec9bfe03aade96a9b56191a00bf77adebd8460af58b14242f0e29d1c"
+  }
+}

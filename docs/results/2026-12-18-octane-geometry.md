@@ -26,6 +26,8 @@ were byte-identical. The test used the IRIS tree documented in
 [the HQ4 upload run](2026-12-18-octane-uploads.md). The IRIX payloads were
 idle. Only native NetBSD code ran.
 
+The next test runs [indirect GLX in a 4Dwm window](2026-12-18-octane-glx.md).
+
 Build `sys/arch/sgimips/conf/XIRI_IP30_HQ4_GL` with the Octane kernel
 toolchain. Use a fresh output directory for each board.
 
