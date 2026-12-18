@@ -35,6 +35,9 @@ def main():
     parser.add_argument('--desktop-tools', type=Path,
                         help='directory with the sgimips Xorg pair, cdromd and host instigator')
     parser.add_argument('--overlay1', type=Path, help='matching original IRIX Overlay 1 for SGI Clock')
+    parser.add_argument('--xiritest-session', type=Path, dest='savers', metavar='SAVERS_ISO',
+                        help='install the matching savers-v2 CD and shutdown menus, '
+                             'and add xiritest to the operator group')
     parser.add_argument('--measure-redraw', action='store_true',
                         help='time visible 4Dwm window raises on a qualification boot')
     parser.add_argument('--frame-netbsd', type=Path, metavar='NETBSD_SRC',
@@ -42,6 +45,8 @@ def main():
     args = parser.parse_args()
     if bool(args.desktop_tools) != bool(args.overlay1) or (args.desktop_tools and args.mode != 'install'):
         parser.error('--desktop-tools and --overlay1 are used together for install')
+    if args.savers and not args.desktop_tools:
+        parser.error('--xiritest-session requires --desktop-tools with session-guard and --overlay1')
     if args.measure_redraw and args.mode != 'qualify':
         parser.error('--measure-redraw requires qualify')
     if args.frame_netbsd and args.mode != 'qualify':
@@ -53,8 +58,10 @@ def main():
     desktop = {}
     if args.desktop_tools:
         from desktop_media import prepare_desktop
-        desktop = prepare_desktop(out, args.disk.resolve(), args.desktop_tools, args.overlay1)
+        desktop = prepare_desktop(out, args.disk.resolve(), args.desktop_tools, args.overlay1, args.savers)
         paths.extend([*desktop.values(), args.overlay1, args.desktop_tools/'instigator'])
+        if args.savers:
+            paths.append(args.savers)
     for name in ('flash.bin', 'nvram.bin'):
         src = args.firmware / name
         paths.append(src)
@@ -98,6 +105,8 @@ overlay = true
         if desktop:
             result['components'].update({name: inputs[str(path.resolve())] for name, path in desktop.items()})
             result['components']['overlay1'] = inputs[str(args.overlay1.resolve())]
+            if args.savers:
+                result['components']['savers_iso'] = inputs[str(args.savers.resolve())]
 
     def prompt(command):
         lab.send(command)

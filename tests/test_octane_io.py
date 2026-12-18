@@ -1,4 +1,5 @@
 """Octane I/O qualification must distinguish a link, a lease and traffic."""
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -70,6 +71,22 @@ class OctaneIOTests(unittest.TestCase):
                     {'name': 'optical', 'type': 'cdrom', 'at': 'scsi1/t6'}])
                 self.assertEqual(config['scsi']['1'], {'path': 'netbsd-xiri.chd', 'overlay': True})
 
+    def test_session_is_opt_in_and_keeps_the_same_iris_configuration(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            package.write_configuration(root, '6.5.22', 'solidimpact')
+            config = (root/'iris.toml').read_bytes()
+            self.assertNotIn('operator', (root/'README.txt').read_text())
+            package.write_configuration(root, '6.5.22', 'solidimpact', session=True)
+            self.assertEqual(config, (root/'iris.toml').read_bytes())
+            controls = (root/'README.txt').read_text()
+            for item in ('Screen Saver', 'Shut Down System', 'operator', 'raw disks'):
+                self.assertIn(item, controls)
+            files = media.optical_files(root, legacy_session=False)
+            self.assertNotIn('cd-icon.sh', files)
+            self.assertIn('cdrom.ftr', files)
+            self.assertIn('xiri_cdrom', files)
+
     def test_ip30_rules_only_add_the_optical_drive(self):
         with TemporaryDirectory() as work:
             files = media.optical_files(Path(work))
@@ -119,6 +136,66 @@ class OctaneIOTests(unittest.TestCase):
                     overlay = root/(version + '.iso')
                     media.prepare_desktop(root, disk, tools, overlay)
                     fonts.assert_called_once_with(version + 'f', overlay, tools/'instigator', root)
+
+    def test_ip30_rejects_mismatched_saver_cd_and_supervisor(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            (root/'session-guard').write_bytes(b'old guard')
+            with patch.object(media.subprocess, 'check_output', return_value=b'6.5.30f\n'):
+                with self.assertRaisesRegex(ValueError, 'savers-v2 CD for IRIX 6.5.22f'):
+                    media.session_files(root, '6.5.22f', root, root/'cd.iso')
+                with self.assertRaisesRegex(ValueError, 'session supervisor'):
+                    media.session_files(root, '6.5.30f', root, root/'cd.iso')
+            self.assertFalse((root/'libextmod.so.0').exists())
+
+    def test_ip30_session_uses_only_verified_files_and_fixed_modes(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            profiles = root/'profiles'
+            profiles.mkdir()
+            guard = root/'session-guard'
+            guard.write_bytes(b'guard')
+            # Stand in for the owner's media. The file names come from the
+            # checked-in profiles. Neither the inventory nor scripts on the CD
+            # should ever reach the guest.
+            module = 'netbsd-sgimips-indy-11.99.11-saver-v1.json'
+            native = json.loads((media.ROOT/'profiles'/module).read_text())
+            def digest(name):
+                return hashlib.sha256(name.encode()).hexdigest()
+            native['artifacts']['extmod']['sha256'] = digest('/libextmod.so.0')
+            (profiles/module).write_text(json.dumps(native))
+            for release in ('6.5.22f', '6.5.30f'):
+                name = f'irix-{release}-xlock-savers-v1.json'
+                profile = json.loads((media.ROOT/'profiles'/name).read_text())
+                for path, spec in profile['paths'].items():
+                    spec['sha256'] = digest('/files' + path)
+                (profiles/name).write_text(json.dumps(profile))
+                for bad in (None, '/libextmod.so.0', '/files/usr/bin/X11/xlock'):
+                    out = root/(release + ('-good' if not bad else Path(bad).name))
+                    out.mkdir()
+                    def extract(argv, *, stdout, check):
+                        self.assertTrue(check)
+                        stdout.write(b'bad' if argv[-1] == bad else argv[-1].encode())
+                    with (self.subTest(release=release, bad=bad),
+                          patch.object(media, 'ROOT', root),
+                          patch.object(media, 'GUARD_SHA256', io.sha256(guard)),
+                          patch.object(media.subprocess, 'check_output', return_value=release.encode()),
+                          patch.object(media.subprocess, 'run', side_effect=extract)):
+                        if bad:
+                            with self.assertRaisesRegex(ValueError, 'Unexpected saver component'):
+                                media.session_files(out, release, root, root/'cd.iso')
+                            continue
+                        files = media.session_files(out, release, root, root/'cd.iso')
+                        self.assertNotIn('install.sh', files)
+                        self.assertEqual(files['xiri-poweroff'], root/'runtime/bin/xiri-poweroff')
+                        self.assertEqual(files['desktop-clients.sh'], root/'runtime/libexec/desktop-clients.sh')
+                        rows = files['savers.list'].read_text().splitlines()
+                        self.assertEqual(len(rows), 16)
+                        self.assertEqual(sum(r.startswith('444 usr/lib/X11/savers/defaults/') for r in rows), 11)
+                        self.assertIn('555 usr/bin/X11/xlock', rows)
+                        self.assertIn('555 usr/lib32/savers/modules/xlock.so', rows)
+                        self.assertEqual({r.split()[1] for r in rows},
+                                         {path[1:] for path in profile['paths']})
 
     def test_require_the_gateway_on_the_onboard_port(self):
         self.assertEqual(io.link_status(LINK, True)['gateway'], '192.168.0.1')

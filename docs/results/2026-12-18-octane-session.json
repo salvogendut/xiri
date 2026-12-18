@@ -1,0 +1,628 @@
+{
+  "date": "2026-12-18",
+  "platform": "Emulated Octane IP30",
+  "cpu": "R10000",
+  "memory_mib": 512,
+  "netbsd": "11.99.11",
+  "kernel_config": "XIRI_IP30_DESKTOP",
+  "build_features": [
+    "jitv2",
+    "rex-jit"
+  ],
+  "netbsd_revision": "057fccf23ac0b9c8a77ac6e03a52006af634f1fd",
+  "iris_revision": "4d7666d9fe89ac0dcd955368b814309cfc8e563c",
+  "iris_upstream": "cd6fbc9be254e2b73fee14346568de28564deec2",
+  "firmware": {
+    "flash.bin": "fbc0aa85365f560ba4d11b01a7d5aaba06b3d5be5bb1674da74ae1093e8dcc85",
+    "nvram.bin": "a9862b810a338b7de1319300da858d3e079b080acea969d1f03422f8fae1bd09"
+  },
+  "instigator_sha256": "ac1eac1c6fa57b63af1611fb179c729a24537ba7834e6347fe11b2103f04049e",
+  "runtime_source_iso": "xiribsd-11.99.11-08-2026-12-17.iso",
+  "runtime_source_iso_sha256": "d02c5657c84939937da06c35ae74f3e6e57933bedd30f4b17efe88a7d230fd42",
+  "xiri_lab_revision": "ea3fc197aa803f3634aa37bdab510a299121944b",
+  "installed_parents": "xiri-ip30-io",
+  "earlier_manual_bundles": "xiri-ip30-cd-clock",
+  "original_irix": {
+    "release": "IRIX64 6.5.30f 07202013 IP30",
+    "donor_sha256": "9e0c6346c43eb65d077309d9878f2528c50e5a907ae507f52cc2bfacfafbbef0",
+    "locking": false,
+    "saved_qix": "/usr/bin/X11/xlock -mode qix -besaver -nolock &",
+    "qix_demo": {
+      "near_black_pixels": [
+        1292455,
+        1297622,
+        1296175
+      ],
+      "changed_pixels": [
+        24213,
+        23442
+      ]
+    },
+    "blank_demo": "desktop remained visible",
+    "qix_idle": {
+      "near_black_pixels": [
+        1259654,
+        1280851,
+        1258352
+      ],
+      "changed_pixels": [
+        65108,
+        59640
+      ]
+    },
+    "blank_idle": "desktop remained visible"
+  },
+  "mode_check": "Three 1280x1024 frames per Demo. Count luma < 14 for canvas coverage and nonzero luma in absolute RGB differences for motion. Exclude clock motion on the desktop for Blank.",
+  "qix_check": "The standard test measures changes in the 1120x860 center region for Demo, idle, restored preference and cold idle.",
+  "earlier_runs": "Exploratory menu power-off required a test adjustment because early userland messages went to the desktop. Two earlier offline checks were interrupted by the host. The receipts below cover fresh tests.",
+  "releases": {
+    "6.5.22": {
+      "board": "solidimpact",
+      "chd_sha256": "304a9a81eefc07e30afc307ddef0875e50cbd8f3595b27085b5405576115f5e7",
+      "parent_chd_sha256": "aa3e525e6de96d86ff14912871e4b6924b20fe6f451c8b61cf07f68998f9dc1b",
+      "before_panel_sha256": "5a4efec6e1bec047e37553fc9fca83bd2e1a2233e5203227a8be0274a772e76b",
+      "install_passed": true,
+      "chd_verified": true,
+      "component_sha256": {
+        "kernel": "5390ad59dc131b9ffd55a2b425311953e48e8313f7e2651d744f22944d83760e",
+        "module": "57ca28f0db814736572df1501b6389b4e282c2025e53c6a572450a157b1d3f73",
+        "loader": "ffe580b679c18fe1da12ba22f64af2dd9f46e64b2f97e1e5b3a8ad121ebc370a",
+        "iris": "5cedd0bc29809371817128222169e603a61b92fd89678d95a0894d005c79fae5",
+        "iris-ci": "d638cee78011c57bb314adb417e26a28f7c6cd8abc4df2af20a36a041a49d226",
+        "desktop.sh": "dcd6f61ac3f45915b07e8cff3cb3b80e8f215d67f92b1884e6e16a1cd4efacbd",
+        "Xorg": "860032d8f89f1301f189280091493d529a9f794c636c96d15cf0806a58ad76bc",
+        "libglx.so.0": "c276e620c2555f4d2094ac61518dfb8aac28200d111fd4dbeb528aa7c45e5370",
+        "cdromd": "1b101071a186e6dd9dd0ed3a6da2eac78e8ef2c326ecbf604279ac77e7b352aa",
+        "session-guard": "a6296be308b199344a08a38daa0cc7118e4adfbc01d875de9e423a5b1dcd79a6",
+        "desktop-clients.sh": "42b470de61c47379922d893d724ca8670496972c2066f8ae61012a6a391f0573",
+        "toolchest.chestrc": "eae09aac6ff4ea5f0379201fedb0a1ad490040f29793b7135e1d2f3249294161",
+        "xiri-poweroff": "2b46d7895274e3fe8445f38dc33cd4be0716a0a12b2e909974c3dc9ae72125af",
+        "install-xorg.sh": "8a294b38928c9f5cd050d2dc8a7252a98354acb5100fa24220e2687682799863",
+        "session.sh": "e0db90da150625118a20650925e06359fe03a8c7027258a773b1c5780210d681",
+        "libextmod.so.0": "9f4cee1908587648df434e05fce4840ef0efc07cf7f914a9f4218bda7cb19485",
+        "module.sha256": "5e8bef3676c0b52a93a67f903ab1ce11029908d857458ba4493614587ee832e1",
+        "savers.list": "f7f3e3767202278125f175b4541b65fed21bc194ea1c34fe3bd7f48fe2131883",
+        "ps2xlfd_map": "ad312e4fe00a89c1f642c131e510250e27b01f83d327afb1c92680ae175154a2",
+        "fonts.dir": "5aff3ddd1a3b26812f72b7ddd295c2319afc05a7a5238386494afc2c325bd334",
+        "cdrom.ftr": "a46d9f952d5b431a934493e4787bb3ba37707196d006063588f527c40cf807b7",
+        "xiri_cdrom": "00c2af6146b16e3b22e7ad558b1c14ee80bb8e95a11a49ffd7caa3df864f34ef",
+        "overlay1": "c36d43431569902a9bdf868cb9f98ea44519a9a99e2bb68dbf1be76be0eec299",
+        "savers_iso": "b9007a1989c18545fb93457eb18097c43cde9733e6c6ec169c72935d5c11bd09"
+      },
+      "saver_profile": "irix-6.5.22f-xlock-savers-v1.json",
+      "saver_profile_sha256": "848c49d091aae4d39b6e1a76db651d956e56a2b041a2566ed85a44669924361f",
+      "qix_and_shutdown": {
+        "demo_changed_pixels": [
+          21073,
+          35964
+        ],
+        "idle_changed_pixels": [
+          39355,
+          42726
+        ],
+        "idle_timeout_seconds": 8,
+        "key_wake": "Space (Demo and idle)",
+        "original_timeout_seconds": 600,
+        "disabled_timeout_seconds": 0,
+        "logout_to_xdm": true,
+        "next_login_idle_changed_pixels": [
+          68069,
+          54893
+        ],
+        "groups": [
+          "xiritest",
+          "operator",
+          "xiritest-extra"
+        ],
+        "confirmed": "desktop",
+        "cancelled": "toolchest",
+        "soft_poweroff": true,
+        "netbsdtest_shutdown_executable": false
+      },
+      "additional_guard_check": {
+        "acknowledged": true,
+        "exit": 0,
+        "uid": 1234,
+        "tracked": 44,
+        "remaining": 0
+      },
+      "presets": {
+        "Blank": {
+          "near_black_pixels": [
+            93684,
+            93683,
+            93684
+          ],
+          "unlocked_demo": "desktop remained visible",
+          "idle": "desktop remained visible",
+          "saved_command": "/usr/bin/X11/xset s 600 600"
+        },
+        "Fractal Flames": {
+          "near_black_pixels": [
+            1272880,
+            1297512,
+            1266697
+          ],
+          "changed_pixels": [
+            50674,
+            31128
+          ],
+          "space_wake": true
+        },
+        "Life": {
+          "near_black_pixels": [
+            1293680,
+            1293680,
+            1299360
+          ],
+          "changed_pixels": [
+            5680,
+            22720
+          ],
+          "space_wake": true
+        },
+        "Pop": {
+          "near_black_pixels": [
+            1235176,
+            1235176,
+            1235176
+          ],
+          "changed_pixels": [
+            151088,
+            151088
+          ],
+          "space_wake": true
+        },
+        "Pyro": {
+          "near_black_pixels": [
+            1310708,
+            1310493,
+            1310469
+          ],
+          "changed_pixels": [
+            239,
+            478
+          ],
+          "space_wake": true
+        },
+        "Qix": {
+          "near_black_pixels": [
+            1292345,
+            1283311,
+            1270282
+          ],
+          "changed_pixels": [
+            20704,
+            50676
+          ],
+          "space_wake": true
+        },
+        "Random": {
+          "near_black_pixels": [
+            1294198,
+            1270849,
+            1264707
+          ],
+          "changed_pixels": [
+            35463,
+            56011
+          ],
+          "space_wake": true
+        },
+        "Rotor": {
+          "near_black_pixels": [
+            1235176,
+            1235176,
+            1235176
+          ],
+          "changed_pixels": [
+            132202,
+            141645
+          ],
+          "space_wake": true
+        },
+        "SGI Image": {
+          "near_black_pixels": [
+            1235176,
+            1235176,
+            1235176
+          ],
+          "changed_pixels": [
+            151088,
+            151088
+          ],
+          "space_wake": true
+        },
+        "Space Plants": {
+          "near_black_pixels": [
+            1266197,
+            1206650,
+            1200954
+          ],
+          "changed_pixels": [
+            61842,
+            6774
+          ],
+          "space_wake": true
+        },
+        "Swarm": {
+          "near_black_pixels": [
+            1309624,
+            1309612,
+            1309659
+          ],
+          "changed_pixels": [
+            2204,
+            2169
+          ],
+          "space_wake": true
+        }
+      },
+      "clock_and_cdrom": {
+        "drive": "scsi1/t6",
+        "icon_click": [
+          1213,
+          259
+        ],
+        "read_only": true,
+        "busy_refused": true,
+        "ejected": true,
+        "opened": true,
+        "clock_samples": [
+          "1744750373",
+          "3590264874"
+        ]
+      },
+      "qix_across_poweroff": {
+        "confirmed": "toolchest",
+        "guard": {
+          "acknowledged": true,
+          "exit": 0,
+          "uid": 1234,
+          "tracked": 50,
+          "remaining": 0
+        },
+        "preference_sha256": "302318ca1794d4854c5eb558a124e554ce0eb821a76f20beae5000f06a913f2b",
+        "preference_unchanged": true,
+        "restored_timeout_seconds": 600,
+        "cold_idle_changed_pixels": [
+          42728,
+          46718
+        ],
+        "wake": "Space"
+      },
+      "boots": {
+        "seed": {
+          "clean_root": true,
+          "clean_shutdown": true,
+          "rtc_offset": 1020,
+          "serial_test_bytes": 120,
+          "link": "active",
+          "ipv4": "192.168.0.2/24",
+          "gateway": "192.168.0.1",
+          "bytes_transferred_each_direction": 33554432
+        },
+        "online": {
+          "clean_root": true,
+          "clean_shutdown": true,
+          "rtc_offset": 23460,
+          "serial_test_bytes": 120,
+          "link": "active",
+          "ipv4": "192.168.0.2/24",
+          "gateway": "192.168.0.1",
+          "bytes_transferred_each_direction": 33554432,
+          "logins": {
+            "xiritest": "4Dwm",
+            "netbsdtest": "ctwm"
+          }
+        },
+        "offline": {
+          "clean_root": true,
+          "clean_shutdown": true,
+          "rtc_offset": 23460,
+          "serial_test_bytes": 120,
+          "link": "no carrier",
+          "ipv4": null,
+          "gateway": null,
+          "logins": {
+            "xiritest": "4Dwm",
+            "netbsdtest": "ctwm"
+          }
+        }
+      },
+      "launcher_sha256": "4c194685bf76e1d8c4f1341a08c6f41cae61269c51f5eb30ca494f4d9a0e6a03",
+      "configuration_sha256": "9066be45c84b227e4c62d3ca77089a10ef413f717e1d207b60e160fecaa500ba",
+      "sample_disc_sha256": "4b63784bc73c3da820f68793914592b3b01a73ab9526070a5b9c7a63e4632e43",
+      "qualification_sha256": "0026a6b23b9ca2ccf60916c4d8ca7fc678b7f3a4430fee7e9a9b1b65af9c577a"
+    },
+    "6.5.30": {
+      "board": "highimpact",
+      "chd_sha256": "86cc8218f5ed13cf41a1e1612bcc9fb24745767b262a95f4f64b3e594102d3ed",
+      "parent_chd_sha256": "d5ab742b9f10e334493059efd3f0ea24864abf84871904eedabdad784cc91611",
+      "before_panel_sha256": "c597b9bd3f59c9c55be46e92487222087c57bd8d4b21ab4db89293227e5ca12e",
+      "install_passed": true,
+      "chd_verified": true,
+      "component_sha256": {
+        "kernel": "5390ad59dc131b9ffd55a2b425311953e48e8313f7e2651d744f22944d83760e",
+        "module": "57ca28f0db814736572df1501b6389b4e282c2025e53c6a572450a157b1d3f73",
+        "loader": "ffe580b679c18fe1da12ba22f64af2dd9f46e64b2f97e1e5b3a8ad121ebc370a",
+        "iris": "5cedd0bc29809371817128222169e603a61b92fd89678d95a0894d005c79fae5",
+        "iris-ci": "d638cee78011c57bb314adb417e26a28f7c6cd8abc4df2af20a36a041a49d226",
+        "desktop.sh": "dcd6f61ac3f45915b07e8cff3cb3b80e8f215d67f92b1884e6e16a1cd4efacbd",
+        "Xorg": "860032d8f89f1301f189280091493d529a9f794c636c96d15cf0806a58ad76bc",
+        "libglx.so.0": "c276e620c2555f4d2094ac61518dfb8aac28200d111fd4dbeb528aa7c45e5370",
+        "cdromd": "1b101071a186e6dd9dd0ed3a6da2eac78e8ef2c326ecbf604279ac77e7b352aa",
+        "session-guard": "a6296be308b199344a08a38daa0cc7118e4adfbc01d875de9e423a5b1dcd79a6",
+        "desktop-clients.sh": "42b470de61c47379922d893d724ca8670496972c2066f8ae61012a6a391f0573",
+        "toolchest.chestrc": "eae09aac6ff4ea5f0379201fedb0a1ad490040f29793b7135e1d2f3249294161",
+        "xiri-poweroff": "2b46d7895274e3fe8445f38dc33cd4be0716a0a12b2e909974c3dc9ae72125af",
+        "install-xorg.sh": "8a294b38928c9f5cd050d2dc8a7252a98354acb5100fa24220e2687682799863",
+        "session.sh": "e0db90da150625118a20650925e06359fe03a8c7027258a773b1c5780210d681",
+        "libextmod.so.0": "9f4cee1908587648df434e05fce4840ef0efc07cf7f914a9f4218bda7cb19485",
+        "module.sha256": "5e8bef3676c0b52a93a67f903ab1ce11029908d857458ba4493614587ee832e1",
+        "savers.list": "f7f3e3767202278125f175b4541b65fed21bc194ea1c34fe3bd7f48fe2131883",
+        "ps2xlfd_map": "ad312e4fe00a89c1f642c131e510250e27b01f83d327afb1c92680ae175154a2",
+        "fonts.dir": "5aff3ddd1a3b26812f72b7ddd295c2319afc05a7a5238386494afc2c325bd334",
+        "cdrom.ftr": "a46d9f952d5b431a934493e4787bb3ba37707196d006063588f527c40cf807b7",
+        "xiri_cdrom": "00c2af6146b16e3b22e7ad558b1c14ee80bb8e95a11a49ffd7caa3df864f34ef",
+        "overlay1": "6450dbd77d4519fa40ac5fef5bf07a0be6b8b3c6717bb23cc50811c173154dbe",
+        "savers_iso": "57d32256a7ae06125fdcb10bb83606786094b1d6a1212b0e3d85e5c135576ebe"
+      },
+      "saver_profile": "irix-6.5.30f-xlock-savers-v1.json",
+      "saver_profile_sha256": "a71f60f93825a02b91183e1930db3a95ab26f13fb5dc98dcbbc847850052353b",
+      "qix_and_shutdown": {
+        "demo_changed_pixels": [
+          42349,
+          36369
+        ],
+        "idle_changed_pixels": [
+          53239,
+          49141
+        ],
+        "idle_timeout_seconds": 8,
+        "key_wake": "Space (Demo and idle)",
+        "original_timeout_seconds": 600,
+        "disabled_timeout_seconds": 0,
+        "logout_to_xdm": true,
+        "next_login_idle_changed_pixels": [
+          52108,
+          54115
+        ],
+        "groups": [
+          "xiritest",
+          "operator",
+          "xiritest-extra"
+        ],
+        "confirmed": "toolchest",
+        "cancelled": "desktop",
+        "soft_poweroff": true,
+        "netbsdtest_shutdown_executable": false
+      },
+      "additional_guard_check": {
+        "acknowledged": true,
+        "exit": 0,
+        "uid": 1234,
+        "tracked": 44,
+        "remaining": 0
+      },
+      "presets": {
+        "Blank": {
+          "near_black_pixels": [
+            93684,
+            93690,
+            93684
+          ],
+          "unlocked_demo": "desktop remained visible",
+          "idle": "desktop remained visible",
+          "saved_command": "/usr/bin/X11/xset s 600 600"
+        },
+        "Fractal Flames": {
+          "near_black_pixels": [
+            1272827,
+            1309068,
+            1271842
+          ],
+          "changed_pixels": [
+            39487,
+            37307
+          ],
+          "space_wake": true
+        },
+        "Life": {
+          "near_black_pixels": [
+            1250571,
+            1282320,
+            1288000
+          ],
+          "changed_pixels": [
+            82869,
+            45440
+          ],
+          "space_wake": true
+        },
+        "Pop": {
+          "near_black_pixels": [
+            1235176,
+            1235176,
+            1235176
+          ],
+          "changed_pixels": [
+            151088,
+            141645
+          ],
+          "space_wake": true
+        },
+        "Pyro": {
+          "near_black_pixels": [
+            1310710,
+            1310570,
+            1310146
+          ],
+          "changed_pixels": [
+            160,
+            724
+          ],
+          "space_wake": true
+        },
+        "Qix": {
+          "near_black_pixels": [
+            1294964,
+            1288288,
+            1280295
+          ],
+          "changed_pixels": [
+            20924,
+            41715
+          ],
+          "space_wake": true
+        },
+        "Random": {
+          "near_black_pixels": [
+            1261419,
+            1283751,
+            1254230
+          ],
+          "changed_pixels": [
+            75110,
+            30112
+          ],
+          "space_wake": true
+        },
+        "Rotor": {
+          "near_black_pixels": [
+            1235176,
+            1235176,
+            1244619
+          ],
+          "changed_pixels": [
+            122759,
+            132202
+          ],
+          "space_wake": true
+        },
+        "SGI Image": {
+          "near_black_pixels": [
+            1235176,
+            1235176,
+            1235176
+          ],
+          "changed_pixels": [
+            122759,
+            151088
+          ],
+          "space_wake": true
+        },
+        "Space Plants": {
+          "near_black_pixels": [
+            1196503,
+            1196125,
+            1196025
+          ],
+          "changed_pixels": [
+            384,
+            101
+          ],
+          "space_wake": true
+        },
+        "Swarm": {
+          "near_black_pixels": [
+            1309323,
+            1310413,
+            1309891
+          ],
+          "changed_pixels": [
+            1704,
+            1136
+          ],
+          "space_wake": true
+        }
+      },
+      "clock_and_cdrom": {
+        "drive": "scsi1/t6",
+        "icon_click": [
+          1213,
+          259
+        ],
+        "read_only": true,
+        "busy_refused": true,
+        "ejected": true,
+        "opened": true,
+        "clock_samples": [
+          "1965759643",
+          "2904363645"
+        ]
+      },
+      "qix_across_poweroff": {
+        "confirmed": "desktop",
+        "guard": {
+          "acknowledged": true,
+          "exit": 0,
+          "uid": 1234,
+          "tracked": 49,
+          "remaining": 0
+        },
+        "preference_sha256": "302318ca1794d4854c5eb558a124e554ce0eb821a76f20beae5000f06a913f2b",
+        "preference_unchanged": true,
+        "restored_timeout_seconds": 600,
+        "cold_idle_changed_pixels": [
+          59224,
+          60719
+        ],
+        "wake": "Space"
+      },
+      "boots": {
+        "seed": {
+          "clean_root": true,
+          "clean_shutdown": true,
+          "rtc_offset": 1020,
+          "serial_test_bytes": 120,
+          "link": "active",
+          "ipv4": "192.168.0.2/24",
+          "gateway": "192.168.0.1",
+          "bytes_transferred_each_direction": 33554432
+        },
+        "online": {
+          "clean_root": true,
+          "clean_shutdown": true,
+          "rtc_offset": 23460,
+          "serial_test_bytes": 120,
+          "link": "active",
+          "ipv4": "192.168.0.2/24",
+          "gateway": "192.168.0.1",
+          "bytes_transferred_each_direction": 33554432,
+          "logins": {
+            "xiritest": "4Dwm",
+            "netbsdtest": "ctwm"
+          }
+        },
+        "offline": {
+          "clean_root": true,
+          "clean_shutdown": true,
+          "rtc_offset": 23460,
+          "serial_test_bytes": 120,
+          "link": "no carrier",
+          "ipv4": null,
+          "gateway": null,
+          "logins": {
+            "xiritest": "4Dwm",
+            "netbsdtest": "ctwm"
+          }
+        }
+      },
+      "launcher_sha256": "4c194685bf76e1d8c4f1341a08c6f41cae61269c51f5eb30ca494f4d9a0e6a03",
+      "configuration_sha256": "6726c44cdcfd7eb543a151e8dcd2a1d7dc715d7be2a89346276e9bb5abc0b3e9",
+      "sample_disc_sha256": "1ab91141187666dc9cdee716aa0154eb2544c2aec5550f1a1478ef708b11c4c6",
+      "qualification_sha256": "c816c88cc40d9d3cf45cf0a88e5bee068eb4d8aa97527d892ddacf47213cd79c"
+    }
+  },
+  "screenshots": {
+    "2026-12-18-octane-session-before.png": "5a4efec6e1bec047e37553fc9fca83bd2e1a2233e5203227a8be0274a772e76b",
+    "2026-12-18-octane-session-irix.png": "e6d9558b473e10334d103f1fdbf0346a2f574bc13075969ff5b7c94f8bdd1850",
+    "2026-12-18-octane-session-6.5.22-panel.png": "17c35aaed019194049dd1dedbd66a69aeda5ed5ab93b8d34081ba3ce76f82ed1",
+    "2026-12-18-octane-session-6.5.22-qix.png": "6f67c112de4dfde5f97a927467fc2bab54735695eb19141cbc5e4c610949249e",
+    "2026-12-18-octane-session-6.5.22-shutdown.png": "d8bbfb85bca66e98d1f6301ebf9e00f3882b825ebd0827a427c96e08fdb777a8",
+    "2026-12-18-octane-session-6.5.30-panel.png": "fb223deb8d03206ae2db867fc3c42e5f17ae768e0de644bce2c089937d6f2778",
+    "2026-12-18-octane-session-6.5.30-qix.png": "cc10522d6a7049bcbb952d264805cb32035ce3d1f765a897980f73bbddce1ac7",
+    "2026-12-18-octane-session-6.5.30-shutdown.png": "ced9850076a96f417a77577ac59f0ca955371275f22d46252b1ca22d3ac3197b"
+  }
+}
