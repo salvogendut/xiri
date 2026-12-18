@@ -46,9 +46,9 @@ ctwm with the 6.5.22 and 6.5.30 disk images. Physical testing is still ahead.
 | Indy | R4400 (6.5.22f) or R5000 (6.5.30f), Newport | [Installer revision 08](docs/results/2026-12-17-indy-installer-08.md) supports donor images and original CDs. Accelerated 2D and experimental [3D](docs/results/2026-12-15-indy-maze-rows.md) are enabled by default on 24-bit Newport. [Audio playback](docs/XIRI-IMAGE.md#clean-indy-audio-images) and [microphone recording](docs/results/2026-11-27-indy-microphone.md) work on both releases. |
 | Indigo2 | R10000, High IMPACT | Graphical boot console and Xorg desktop with accelerated rectangle fills. [Graphics checks](docs/results/2026-11-22-ip28-2d.md) |
 | O2 | R10000, CRIME graphics | Accelerated Xorg desktop, graphical boot console, persistent SCSI storage and MEC Ethernet. [Display](docs/results/2026-11-23-o2-frame.md) · [Disk and networking](docs/results/2026-11-23-o2-io.md) |
-| Octane | R10000, Solid IMPACT (6.5.22) or High IMPACT (6.5.30) | SCSI boot, serial login, battery clock and onboard IOC3 Ethernet. [Desktop launchers and I/O checks](docs/results/2026-12-18-octane-io.md) |
+| Octane | R10000, Solid IMPACT (6.5.22) or High IMPACT (6.5.30) | [SCSI boot, serial, RTC and Ethernet](docs/results/2026-12-18-octane-io.md). [Launch 4Dwm with CD-ROM and SGI Clock](docs/results/2026-12-18-octane-desktop.md) |
 
-[Indigo2, O2 and Octane launchers and screenshots](docs/results/2026-11-26-platform-v6.md)
+[Indigo2, O2 and earlier Octane launchers and screenshots](docs/results/2026-11-26-platform-v6.md)
 
 ## Roadmap
 

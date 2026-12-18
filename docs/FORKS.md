@@ -83,15 +83,19 @@ Only the opt-in `XIRI_IP30_HQ4_DMA` configuration uses the test code.
 
 ## IRIS upstream updates
 
-For the December 18 Octane work, a second fetch of
-[upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2)
-found no new commits beyond the merge in `09c9bf32`.
+The December 18 checks for Octane I/O and the
+[CD-ROM and SGI Clock follow-up](results/2026-12-18-octane-desktop.md)
+both found [upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2)
+already in `origin/xiri` at `09c9bf32`. No further merge was needed.
+
 [IRIS PR 17](https://github.com/salvogendut/iris/pull/17) (`4d7666d9`)
 makes the IOC3 PHY report link down when Ethernet is disabled on IP30.
 The release build with `jitv2,rex-jit` passed 6,032 library tests with
 64 ignored, including the new carrier test before and after reset.
 Original IRIX 6.5.30f and both XiriBSD Octane disks were checked with
-and without the port. The accelerated binaries are in
+and without the port. The same build exposed an external SCSI drive on
+both desktops and original IRIX, with an empty tray and a data disc.
+The accelerated binaries are in
 `.work/emulators/iris-xiri-4d7666d9/accelerated`.
 
 The December 18 check covered four commits through

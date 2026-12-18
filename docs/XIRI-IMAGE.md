@@ -1,5 +1,8 @@
 # Reusable Xiri development image
 
+For an emulated Octane, use the [IP30 launchers with CD-ROM and SGI Clock](results/2026-12-18-octane-desktop.md).
+The external drive at SCSI ID 6 starts empty and appears below Dumpster.
+
 ## Indy images created with xiriprep
 
 For CD-ROM desktop testing in Prismatic, both release lines have bootable

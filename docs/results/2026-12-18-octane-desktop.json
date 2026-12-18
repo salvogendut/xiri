@@ -1,0 +1,301 @@
+{
+  "date": "2026-12-18",
+  "platform": "Emulated Octane IP30",
+  "cpu": "R10000",
+  "memory_mib": 512,
+  "netbsd": "11.99.11",
+  "kernel_config": "XIRI_IP30_DESKTOP",
+  "build_features": [
+    "jitv2",
+    "rex-jit"
+  ],
+  "netbsd_revision": "057fccf23ac0b9c8a77ac6e03a52006af634f1fd",
+  "iris_revision": "4d7666d9fe89ac0dcd955368b814309cfc8e563c",
+  "iris_upstream": "cd6fbc9be254e2b73fee14346568de28564deec2",
+  "xiri_lab_revision": "2ab99a3b9c05cb25a7374be745882132480858ae",
+  "firmware": {
+    "flash.bin": "fbc0aa85365f560ba4d11b01a7d5aaba06b3d5be5bb1674da74ae1093e8dcc85",
+    "nvram.bin": "a9862b810a338b7de1319300da858d3e079b080acea969d1f03422f8fae1bd09"
+  },
+  "instigator_sha256": "ac1eac1c6fa57b63af1611fb179c729a24537ba7834e6347fe11b2103f04049e",
+  "runtime_source_iso": "xiribsd-11.99.11-08-2026-12-17.iso",
+  "runtime_source_iso_sha256": "d02c5657c84939937da06c35ae74f3e6e57933bedd30f4b17efe88a7d230fd42",
+  "original_irix": {
+    "version": "IRIX64 6.5.30f 07202013 IP30",
+    "donor_sha256": "9e0c6346c43eb65d077309d9878f2528c50e5a907ae507f52cc2bfacfafbbef0",
+    "device": "/dev/scsi/sc1d6l0",
+    "service": "/usr/etc/mediad -n",
+    "empty": "cdrom.unloaded",
+    "mounted": "/dev/rdsk/dks1d6vol on /CDROM type iso9660 (ro,nosuid)",
+    "device_change_bbox": [
+      52,
+      314,
+      96,
+      356
+    ],
+    "empty_screenshot_sha256": "2725b0c916b52a0ee294c3f201d2ff060ab7a7a6ca40d0570d7bf2abd6d5febd",
+    "empty_icon_restored": true,
+    "clock": "100x100 Clock",
+    "screenshot_sha256": "1a0eeb20001679baf1eb548b3acba6e66608fb0bb86fdaef4a4d84402b83a7a8"
+  },
+  "stock_before": {
+    "drive_attached": false,
+    "optical_service": false,
+    "clock_window": false,
+    "fonts_only": "Xorg caught signal 11 at 0x484 on both releases"
+  },
+  "releases": {
+    "22": {
+      "model": "ip30",
+      "irix": "6.5.22",
+      "board": "solidimpact",
+      "parent_chd_sha256": "aa3e525e6de96d86ff14912871e4b6924b20fe6f451c8b61cf07f68998f9dc1b",
+      "chd_sha256": "02297b3ac56aaee5fe2d28788cc2b7efa3719cf05744fee806a43616349a89f2",
+      "components": {
+        "kernel": "5390ad59dc131b9ffd55a2b425311953e48e8313f7e2651d744f22944d83760e",
+        "module": "57ca28f0db814736572df1501b6389b4e282c2025e53c6a572450a157b1d3f73",
+        "loader": "ffe580b679c18fe1da12ba22f64af2dd9f46e64b2f97e1e5b3a8ad121ebc370a",
+        "iris": "5cedd0bc29809371817128222169e603a61b92fd89678d95a0894d005c79fae5",
+        "iris-ci": "d638cee78011c57bb314adb417e26a28f7c6cd8abc4df2af20a36a041a49d226",
+        "desktop.sh": "b2a4d886b4c2de3c655ccc7c343c0e4528e38502d111b17bacca3a870eaac792",
+        "Xorg": "860032d8f89f1301f189280091493d529a9f794c636c96d15cf0806a58ad76bc",
+        "libglx.so.0": "c276e620c2555f4d2094ac61518dfb8aac28200d111fd4dbeb528aa7c45e5370",
+        "cdromd": "1b101071a186e6dd9dd0ed3a6da2eac78e8ef2c326ecbf604279ac77e7b352aa",
+        "ps2xlfd_map": "ad312e4fe00a89c1f642c131e510250e27b01f83d327afb1c92680ae175154a2",
+        "iris10.pcf.Z": "80511f387b1409779c52a1f7a6c10cc0addac88df6fa5735244aebe0bd6e0b11",
+        "iris12.pcf.Z": "d8e4d171f962cef09114c2d661e45abd42c4a2c221cba26449db36879fec78e5",
+        "iris13.pcf.Z": "575cf3cfecdf3034aa2f8672cb81b24fd9dbd4f5b9cc13b74da51f7ad48acbb2",
+        "fonts.dir": "5aff3ddd1a3b26812f72b7ddd295c2319afc05a7a5238386494afc2c325bd334",
+        "cd-icon.sh": "0c2784e03154ea2efc0c1fd67d0f3afffbdf5a23c33fcc263370736d0fa94090",
+        "cdrom.ftr": "a46d9f952d5b431a934493e4787bb3ba37707196d006063588f527c40cf807b7",
+        "xiri_cdrom": "00c2af6146b16e3b22e7ad558b1c14ee80bb8e95a11a49ffd7caa3df864f34ef",
+        "overlay1": "c36d43431569902a9bdf868cb9f98ea44519a9a99e2bb68dbf1be76be0eec299"
+      },
+      "boots": {
+        "seed": {
+          "boot_to_login_seconds": 80.4,
+          "clean_halt": true,
+          "rtc_offset_seconds": 1020,
+          "serial_payload_bytes": 120,
+          "link": "active",
+          "transfer_bytes_each_direction": 33554432
+        },
+        "online": {
+          "boot_to_login_seconds": 81.4,
+          "clean_halt": true,
+          "rtc_offset_seconds": 23460,
+          "serial_payload_bytes": 120,
+          "link": "active",
+          "transfer_bytes_each_direction": 33554432,
+          "desktops": [
+            "4Dwm",
+            "ctwm"
+          ]
+        },
+        "offline": {
+          "boot_to_login_seconds": 77.5,
+          "clean_halt": true,
+          "rtc_offset_seconds": 23460,
+          "serial_payload_bytes": 120,
+          "link": "no carrier",
+          "desktops": [
+            "4Dwm",
+            "ctwm"
+          ]
+        }
+      },
+      "desktop": {
+        "clock": {
+          "window": "WM_CLASS(STRING) = \"clock\", \"Clock\"",
+          "samples": [
+            "1063617083 43178 /tmp/clock-first.xwd",
+            "3587381170 43178 /tmp/clock-second.xwd"
+          ],
+          "png_sha256": "7dff8c80a5466f4e16903f4e7f2287f50f7bfb2757fa4e54a9159e43ab9c8102"
+        },
+        "drive": "scsi1/t6",
+        "icon_click": [
+          1213,
+          259
+        ],
+        "read_only": true,
+        "busy_refused": true,
+        "ejected": true,
+        "opened": true,
+        "screenshots": {
+          "ejected.png": "edf505e1a9000629ad7a5d787118eed12ad8a1429d0d6e064d1b6396d1e228d7",
+          "empty.png": "6f74651f36705bef67c03993888db66ade7603a8b462b9bef50cc84a48fbb904",
+          "loaded.png": "a886c277fb25b6d458bbec8602063aee3cc4272f27e536dbcd88448096ec1a6f",
+          "opened.png": "d58065b2b041c983725db193752d7becf06909a55264dd144ba8b49d57906926",
+          "reloaded.png": "24ad92dcd964ae296b1b4a629028d2219a64e3e6b293c94da53691887ca33bb6",
+          "sgi-clock.png": "7dff8c80a5466f4e16903f4e7f2287f50f7bfb2757fa4e54a9159e43ab9c8102"
+        }
+      },
+      "startup_with_disc": {
+        "disc_sha256": "00a3a55396d34fcad189c375ffdcc5b1319dee0ad357664202019dc293546d01",
+        "mount": "/dev/cd0a on /CDROM (cd9660, read-only)",
+        "menu_eject": true,
+        "empty_tray_message": true,
+        "device_change_bbox": [
+          51,
+          238,
+          96,
+          281
+        ],
+        "screenshots": {
+          "loaded-at-boot.png": "3a42acfd957a6c05464c4a4b795ed80b2a5a76c67d92966f2add6ba09c49c20d",
+          "eject-option.png": "de0191f698a8579516fe23a6ea6ebafd9bf1b0477b93cf3ff594006a90399bed",
+          "menuEjected.png": "4b2a849406ee2feb7760ec5d4a7b69b508756b1e1b46c70b0247567679c10513",
+          "empty-open.png": "020aafd7f477f0b88313a5022e05b2396c6de4a998b0ffb8bfc376400ae6ddbc"
+        }
+      },
+      "catalog_clock_sha256": "b91a88663ae7cd51317fa7805ab842289b5e1aa41a8e91e78b469031f90155ce",
+      "qualification_sha256": "9527348a0cb13c9f167a8297d61fc48c224b600f7b77f761fd5bfa6360bd0d9d",
+      "sample_disc_sha256": "f927e9c58ef8bf0763b4921e12cd722f0f3d5bf22ddf39e6d900f1e0b2afa172",
+      "configuration_sha256": "9066be45c84b227e4c62d3ca77089a10ef413f717e1d207b60e160fecaa500ba",
+      "launcher_sha256": "4c194685bf76e1d8c4f1341a08c6f41cae61269c51f5eb30ca494f4d9a0e6a03"
+    },
+    "30": {
+      "model": "ip30",
+      "irix": "6.5.30",
+      "board": "highimpact",
+      "parent_chd_sha256": "d5ab742b9f10e334493059efd3f0ea24864abf84871904eedabdad784cc91611",
+      "chd_sha256": "be81e55b7cc3cb980d72a897e62731243501acb4137fc4d5b8613377a0faa0bf",
+      "components": {
+        "kernel": "5390ad59dc131b9ffd55a2b425311953e48e8313f7e2651d744f22944d83760e",
+        "module": "57ca28f0db814736572df1501b6389b4e282c2025e53c6a572450a157b1d3f73",
+        "loader": "ffe580b679c18fe1da12ba22f64af2dd9f46e64b2f97e1e5b3a8ad121ebc370a",
+        "iris": "5cedd0bc29809371817128222169e603a61b92fd89678d95a0894d005c79fae5",
+        "iris-ci": "d638cee78011c57bb314adb417e26a28f7c6cd8abc4df2af20a36a041a49d226",
+        "desktop.sh": "b2a4d886b4c2de3c655ccc7c343c0e4528e38502d111b17bacca3a870eaac792",
+        "Xorg": "860032d8f89f1301f189280091493d529a9f794c636c96d15cf0806a58ad76bc",
+        "libglx.so.0": "c276e620c2555f4d2094ac61518dfb8aac28200d111fd4dbeb528aa7c45e5370",
+        "cdromd": "1b101071a186e6dd9dd0ed3a6da2eac78e8ef2c326ecbf604279ac77e7b352aa",
+        "ps2xlfd_map": "ad312e4fe00a89c1f642c131e510250e27b01f83d327afb1c92680ae175154a2",
+        "iris10.pcf.Z": "80511f387b1409779c52a1f7a6c10cc0addac88df6fa5735244aebe0bd6e0b11",
+        "iris12.pcf.Z": "d8e4d171f962cef09114c2d661e45abd42c4a2c221cba26449db36879fec78e5",
+        "iris13.pcf.Z": "575cf3cfecdf3034aa2f8672cb81b24fd9dbd4f5b9cc13b74da51f7ad48acbb2",
+        "fonts.dir": "5aff3ddd1a3b26812f72b7ddd295c2319afc05a7a5238386494afc2c325bd334",
+        "cd-icon.sh": "0c2784e03154ea2efc0c1fd67d0f3afffbdf5a23c33fcc263370736d0fa94090",
+        "cdrom.ftr": "a46d9f952d5b431a934493e4787bb3ba37707196d006063588f527c40cf807b7",
+        "xiri_cdrom": "00c2af6146b16e3b22e7ad558b1c14ee80bb8e95a11a49ffd7caa3df864f34ef",
+        "overlay1": "6450dbd77d4519fa40ac5fef5bf07a0be6b8b3c6717bb23cc50811c173154dbe"
+      },
+      "boots": {
+        "seed": {
+          "boot_to_login_seconds": 82.2,
+          "clean_halt": true,
+          "rtc_offset_seconds": 1020,
+          "serial_payload_bytes": 120,
+          "link": "active",
+          "transfer_bytes_each_direction": 33554432
+        },
+        "online": {
+          "boot_to_login_seconds": 83.9,
+          "clean_halt": true,
+          "rtc_offset_seconds": 23460,
+          "serial_payload_bytes": 120,
+          "link": "active",
+          "transfer_bytes_each_direction": 33554432,
+          "desktops": [
+            "4Dwm",
+            "ctwm"
+          ]
+        },
+        "offline": {
+          "boot_to_login_seconds": 81.0,
+          "clean_halt": true,
+          "rtc_offset_seconds": 23460,
+          "serial_payload_bytes": 120,
+          "link": "no carrier",
+          "desktops": [
+            "4Dwm",
+            "ctwm"
+          ]
+        }
+      },
+      "desktop": {
+        "clock": {
+          "window": "WM_CLASS(STRING) = \"clock\", \"Clock\"",
+          "samples": [
+            "2932409779 43178 /tmp/clock-first.xwd",
+            "1414317490 43178 /tmp/clock-second.xwd"
+          ],
+          "png_sha256": "3a852ae10466d126361b7493bfb9d50ae4d82844f55649ab81c3188ac51924ec"
+        },
+        "drive": "scsi1/t6",
+        "icon_click": [
+          1213,
+          259
+        ],
+        "read_only": true,
+        "busy_refused": true,
+        "ejected": true,
+        "opened": true,
+        "screenshots": {
+          "ejected.png": "e12c1ecb54263fc8c700643bc633194c00c2bd72174be1dabfe199c327d1cd17",
+          "empty.png": "2acf131a6657961c353f46d9cc9cdc859b227eac7f93168e6200526b6220bc3b",
+          "loaded.png": "c9fd6f1e6f913bff3d25feba84229087b093a51df18ac06a67f3077127648b7b",
+          "opened.png": "b690dc4e9155e6df0e42c4708c2a0a6c5ba8e04d2596b363440cfd9c8b2c1a82",
+          "reloaded.png": "e9ada96ace101c7c76d80e41a6dcf2f9e700fad2fdbfeb3b9e973663fd2cd4a8",
+          "sgi-clock.png": "3a852ae10466d126361b7493bfb9d50ae4d82844f55649ab81c3188ac51924ec"
+        }
+      },
+      "startup_with_disc": {
+        "disc_sha256": "00a3a55396d34fcad189c375ffdcc5b1319dee0ad357664202019dc293546d01",
+        "mount": "/dev/cd0a on /CDROM (cd9660, read-only)",
+        "menu_eject": true,
+        "empty_tray_message": true,
+        "device_change_bbox": [
+          51,
+          238,
+          96,
+          281
+        ],
+        "screenshots": {
+          "loaded-at-boot.png": "b1ba8dd4c8c10bf0db1e8050246a6096a13707ed3f96d61b15f841dc66505eca",
+          "eject-option.png": "5d642e62fc39e80635537823489cae9b4e0856cfdfe312e73df8c3e8c1d2507b",
+          "menuEjected.png": "69265805184c02ea5c78bb9b485874af3ede815b0335c78ac70b2b01df3ca224",
+          "empty-open.png": "a1ee1d777663115bf0925300c38df75d7f44af6b836308fc60f34d82e931db20"
+        }
+      },
+      "catalog_clock_sha256": "c4e04c2dab168f7db6e6b1acd4c88de87c33e0dd7fe4f6401acb65f78a55b3ea",
+      "qualification_sha256": "1fe9e6d9cc9871636f84fee1bd756d5e2c8dc525205fef185d21de2d5c94f6c8",
+      "sample_disc_sha256": "ac127f2cac8b27bf9fc157510a95cf5c01b4060de685d27a64b36a1bdcaca865",
+      "configuration_sha256": "6726c44cdcfd7eb543a151e8dcd2a1d7dc715d7be2a89346276e9bb5abc0b3e9",
+      "launcher_sha256": "4c194685bf76e1d8c4f1341a08c6f41cae61269c51f5eb30ca494f4d9a0e6a03"
+    }
+  },
+  "earlier_runs": {
+    "interrupted": {
+      "irix": [
+        "6.5.22",
+        "6.5.30"
+      ],
+      "phase": "offline",
+      "cause": "host interruption",
+      "counted_as_pass": false
+    },
+    "offline_timeout": {
+      "irix": "6.5.22",
+      "phase": "offline",
+      "action": "4Dwm winterm keyboard input for xterm proof",
+      "error": "TimeoutError: proof did not appear",
+      "ps2_rx_queue_len": 1434,
+      "pc": "0xa80000002001db18",
+      "symbol": "cpu_idle+0x48",
+      "cause": "undetermined",
+      "counted_as_pass": false,
+      "cd_and_clock_checks_passed": true,
+      "cold_boot_from_saved_disk": {
+        "link": "no carrier",
+        "desktops": [
+          "4Dwm",
+          "ctwm"
+        ],
+        "clean_halt": true,
+        "result_sha256": "5231b673877a937a13af05f77cb172a37c36dcdd270dab3cc18f59c9887fa6f1"
+      }
+    }
+  }
+}
