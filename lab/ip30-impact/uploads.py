@@ -16,6 +16,11 @@ COUNTERS = ('changed spans', 'PIO spans', 'fills', 'DMA uploads', 'DMA bytes',
 def pixels(pattern, size):
     if pattern < 2:
         return Image.new('RGB', size, ('#21354b', '#f4a139')[pattern])
+    if pattern == 4:
+        line = pixels(0, size)
+        for x in (0, 426, 853, 1279):
+            line.putpixel((x, 0), (244, 161, 57))
+        return line
     image = Image.new('RGB', size)
     image.putdata([((17 + x + 3*y) & 255, (43 + 5*x + y) & 255, (155 ^ x ^ y) & 255)
                    for y in range(size[1]) for x in range(size[0])])
@@ -43,8 +48,12 @@ def validate(mode, cases):
             raise ValueError(f'unexpected DMA during {name}')
     for name in ('first', 'tiny', 'last'):
         stats = cases[name]['events']
-        if not stats['PIO spans'] or stats['DMA uploads']:
+        if not stats['PIO spans'] or stats['DMA uploads'] or stats['DMA bytes']:
             raise ValueError(f'{name} did not use only PIO for mixed pixels')
+    sparse = cases['sparse']['events']
+    if (sparse['changed spans'] != 4 or sparse['PIO spans'] != 4 or
+            sparse['fills'] or sparse['DMA uploads'] or sparse['DMA bytes']):
+        raise ValueError(f'expected four separate sparse PIO spans: {sparse}')
     if not cases['solid']['events']['fills']:
         raise ValueError('missing solid fill')
     for name in ('odd', 'edge', 'mixed'):
@@ -148,6 +157,9 @@ def check_uploads(lab, ci, out, mode):
     for i in range(8):
         elapsed.append(draw(2 + i % 2, 320, 288, images[i % 2], timed=True))
     record('mixed')
+    # Four changes meet the count threshold but leave a wide clean gap.
+    draw(4, 0, 128, pixels(4, (DISPLAY[0], 1)))
+    record('sparse')
     lab.send('done')
     validate(mode, cases)
     return dict(mode=mode, cases=cases, warmup_ms=elapsed[0], samples_ms=elapsed[1:],

@@ -58,13 +58,16 @@ class OctaneScanoutTests(unittest.TestCase):
                                'DMA uploads': uploads, 'DMA bytes': (spans-pio-fills)*128}}
 
         cases = dict(first=events(1, pio=1), last=events(1, pio=1), tiny=events(1, pio=1),
-                     solid=events(1, fills=1), edge=events(198, uploads=3),
+                     solid=events(1, fills=1), sparse=events(4, pio=4),
+                     edge=events(198, uploads=3),
                      odd=events(3346, uploads=16), mixed=events(61440, uploads=192))
         validate('dma', cases)
         with self.assertRaises(ValueError):
             validate('pio', cases)
         with self.assertRaises(ValueError):
             validate('dma', dict(cases, tiny=events(1, uploads=1)))
+        with self.assertRaises(ValueError):
+            validate('dma', dict(cases, sparse=events(4, uploads=1)))
         with self.assertRaises(ValueError):
             validate('dma', dict(cases, mixed=events(61439, uploads=192)))
         pio = dict(cases, edge=events(198, pio=198), odd=events(3346, pio=3346),

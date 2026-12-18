@@ -23,6 +23,9 @@ pixel(unsigned pattern, unsigned x, unsigned y)
 		return 0x21354b;
 	if (pattern == 1)
 		return 0xf4a139;
+	if (pattern == 4)
+		return x == 0 || x == WIDTH/3 || x == 2*WIDTH/3 || x == WIDTH-1 ?
+		    0xf4a139 : 0x21354b;
 	uint32_t rgb = ((17 + x + 3*y) & 255) << 16 |
 	    ((43 + 5*x + y) & 255) << 8 | ((155 ^ x ^ y) & 255);
 	return pattern == 2 ? rgb : rgb ^ 0xffffff;
@@ -64,7 +67,7 @@ main(void)
 			continue;
 		}
 		if (sscanf(line, "%u %u %u %u %u", &pattern, &x, &y, &w, &h) != 5 ||
-		    pattern > 3 || x >= WIDTH || y >= HEIGHT || w == 0 || h == 0 ||
+		    pattern > 4 || x >= WIDTH || y >= HEIGHT || w == 0 || h == 0 ||
 		    w > WIDTH - x || h > HEIGHT - y)
 			errx(1, "invalid test rectangle");
 		for (unsigned r = 0; r < h; r++)
