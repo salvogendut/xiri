@@ -105,6 +105,25 @@ class OctaneIOTests(unittest.TestCase):
             self.assertNotEqual(refusal.returncode, 0)
             self.assertIn('Matching IMPACT build missing', refusal.stderr)
 
+    def test_two_raster_threads_are_specific_to_impact_and_overridable(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            emulator = root/'iris'
+            emulator.write_text('#!/bin/sh\nprintf "%s" "${IRIS_MGRAS_ENGINES-unset}"\n')
+            emulator.chmod(0o755)
+            env = {'XIRI_IRIS': str(emulator)}
+
+            def engines(**settings):
+                return subprocess.check_output([root/'run-iris.sh'], env={**env, **settings},
+                                               text=True)
+
+            package.write_configuration(root, '6.5.22', 'solidimpact')
+            self.assertEqual(engines(), 'unset')
+            package.write_configuration(root, '6.5.22', 'solidimpact',
+                                        impact_iris=io.sha256(emulator))
+            self.assertEqual(engines(), '2')
+            self.assertEqual(engines(IRIS_MGRAS_ENGINES='1'), '1')
+
     def test_session_is_opt_in_and_keeps_the_same_iris_configuration(self):
         with TemporaryDirectory() as work:
             root = Path(work)

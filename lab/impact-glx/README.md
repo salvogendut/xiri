@@ -48,7 +48,11 @@ Use the IRIS revision linked in the results. Build both binaries from that
 checkout with `cargo +nightly build --locked --release --features
 jitv2,rex-jit,gr4-jit --bin iris --bin iris-ci`. Set `IRIS_BIN` to the
 directory containing both. The GR4 raster JIT speeds up the emulated
-board. It does not expose host graphics objects or a host GL API to guests.
+board. The launcher selects two host raster threads, one for even and
+one for odd scanlines. The guest still has one R10000. Use
+`IRIS_MGRAS_ENGINES=1 ./run-iris.sh` to compare with the default
+single-thread renderer on these boards. IRIS emulates the board without
+exposing the host GL API to guest programs.
 
 ## Check a disposable overlay
 
@@ -60,7 +64,7 @@ Use a new work directory or unique output names for each run. The harness
 copies the disk and firmware and uses an ephemeral write overlay.
 
 ```sh
-export IRIS_NO_IDLE=1
+export IRIS_NO_IDLE=1 IRIS_MGRAS_ENGINES=2
 python3 "$lab/check.py" --xorg --present --check-frame --impact-glx "$work/glx" \
     --netbsd "$NETBSD" --board "$BOARD" --kernel "$work/tftp/netbsd" \
     --firmware "$SERIAL_FW" --emulator "$IRIS_BIN" \
@@ -111,7 +115,9 @@ python3 lab/newport-glx/check-scanout.py --observer "$work/login/observed"
 ```
 
 The xdm check uses a private, unscaled X display without a host window
-manager. Choose X11 for IRIS if the workstation also sets `WAYLAND_DISPLAY`.
+manager. For the published timings we used `LIBGL_ALWAYS_SOFTWARE=1`
+and `LP_NUM_THREADS=2` on the host. Unset `WAYLAND_DISPLAY` and
+`WAYLAND_SOCKET` for X11 when running under Wayland.
 The observer checks the colour and continuity of a strip away from the
 pointer. It counts only changes seen on consecutive polls during 30 seconds
 of movement. Report the visible rate independently of the GE counters.

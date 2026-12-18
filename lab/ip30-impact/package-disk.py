@@ -70,8 +70,9 @@ NetBSD operator group. This group can also read raw disks.
     if impact_iris:
         (dest/'iris.sha256').write_text(impact_iris + '\n')
         controls += '''
-This private image uses the IRIS IMPACT raster JIT. Set XIRI_IRIS to
-override the matching emulator. To restore software rendering, create
+The launcher uses the tested IRIS IMPACT build with two raster threads.
+Use IRIS_MGRAS_ENGINES=1 ./run-iris.sh for the single-thread comparison.
+Set XIRI_IRIS to choose another emulator. To restore software rendering, create
 /etc/xiri/disable-impact-glx as root and restart xdm.
 '''
     if maze:

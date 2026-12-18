@@ -3,6 +3,10 @@
 set -eu
 ulimit -c 0
 cd "$(dirname "$0")"
+if [ -f iris.sha256 ]; then
+    # The qualified IMPACT build can draw even and odd scanlines in parallel.
+    export IRIS_MGRAS_ENGINES=${IRIS_MGRAS_ENGINES:-2}
+fi
 if [ -z "${XIRI_IRIS:-}" ] && [ -f iris.sha256 ]; then
     # IMPACT test images are timed with the matching GR4 JIT build.
     read -r expected < iris.sha256
