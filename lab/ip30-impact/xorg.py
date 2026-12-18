@@ -10,19 +10,25 @@ ROOT = Path(__file__).resolve().parents[2]
 IP28 = ROOT/'lab/ip28-kernel'
 
 
-def prepare(out):
+def prepare(out, netbsd=None, graphics=None):
     media = out/'xorg.iso'
     files = [('xorg.sh', Path(__file__).with_name('xorg.sh')),
              ('uploads.c', Path(__file__).with_name('uploads.c')),
              ('frame.sh', Path(__file__).with_name('frame.sh')),
              ('xorg.conf', IP28/'xorg.conf'), ('framebuffer.c', IP28/'framebuffer.c'),
              ('probe.c', ROOT/'lab/indy-netbsd/x11/probe.c')]
+    if graphics:
+        files.extend(graphics.items())
+    if netbsd:
+        files += [('present.c', Path(__file__).with_name('present.c')),
+                  ('fp-delay.c', Path(__file__).with_name('fp-delay.c')),
+                  ('hq4io.h', netbsd/'sys/arch/sgimips/dev/hq4io.h')]
     subprocess.run(['genisoimage', '-quiet', '-R', '-o', media, '-graft-points',
                     *(f'{name}={path}' for name, path in files)], check=True)
     return media
 
 
-def run(lab, ci, out, *, uploads=None):
+def run(lab, ci, out, *, uploads=None, present=False, glx=False, observer=None):
     serial = lab.serial_text()
     for pattern in (r'pckbd0 at iockbc0', r'pms0 at iockbc0',
                     r'wskbd0 at pckbd0: console keyboard', r'wsmouse0 at pms0'):
@@ -39,6 +45,12 @@ def run(lab, ci, out, *, uploads=None):
     if uploads:
         from uploads import check_uploads
         results['uploads'] = check_uploads(lab, ci, out, uploads)
+    if present:
+        from present import check_present
+        results['present'] = check_present(lab, ci, out)
+    if glx:
+        import glx_check
+        results['impact_glx'] = glx_check.check(lab, ci, out, observer)
     phase = lab.wait(r'XIRI_START_XORG|\nOCTANE_X_RC=\d+|panic:', 240)[0]
     if phase != 'XIRI_START_XORG':
         raise ValueError(f'guest framebuffer preflight failed: {phase}')

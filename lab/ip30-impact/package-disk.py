@@ -21,7 +21,16 @@ def check_parent(baseline, release, recorded_hash, disk):
         raise ValueError('release or parent disk does not match the installation')
 
 
-def write_configuration(dest, release, board, *, session=False):
+def installed_components(baseline, run):
+    added = run.get('components', {})
+    # The 3D overlay upgrades an already qualified desktop. Carry over
+    # its components so check_io still checks the CD, Clock and sessions.
+    if 'impact/xorg-impact' in added:
+        return {**baseline.get('components', {}), **added}
+    return added
+
+
+def write_configuration(dest, release, board, *, session=False, impact_iris=None, maze=False):
     port = 20722 if release == '6.5.22' else 20730
     (dest/'iris.toml').write_text(f'''nvram = "nvram.bin"
 banks = [512, 0, 0, 0]
@@ -58,6 +67,19 @@ To power off, choose Shut Down System from Toolchest -> System or from
 the desktop right-click menu and confirm. Only xiritest was added to the
 NetBSD operator group. This group can also read raw disks.
 ''' if session else ''
+    if impact_iris:
+        (dest/'iris.sha256').write_text(impact_iris + '\n')
+        controls += '''
+The launcher uses the tested IRIS IMPACT build with two raster threads.
+Use IRIS_MGRAS_ENGINES=1 ./run-iris.sh for the single-thread comparison.
+Set XIRI_IRIS to choose another emulator. To restore software rendering, create
+/etc/xiri/disable-impact-glx as root and restart xdm.
+'''
+    if maze:
+        controls += '''
+Open Icon Catalog -> Demos -> maze or type /emul/irix/usr/demos/Inventor/maze
+in winterm. Keep the board uncovered and drag it with the left button.
+'''
     (dest/'README.txt').write_text(f'''Xiri for Octane R10000, IRIX {release}, {board}.
 
 Run ./run-iris.sh to boot from SCSI disk 1. If IRIS is paused, press Ctrl-P.
@@ -96,11 +118,15 @@ def main():
     subprocess.run([args.chdman, 'verify', '-i', image], check=True)
     for name in ('nvram.bin', 'flash.bin'):
         shutil.copyfile(src/name, dest/name)
+    components = installed_components(baseline, run)
+    accelerated = 'impact/xorg-impact' in components
     write_configuration(dest, args.release, run["board"],
-                        session='session-guard' in run.get('components', {}))
+                        session='session-guard' in components,
+                        impact_iris=components['iris'] if accelerated else None,
+                        maze='inventor/usr/demos/Inventor/maze' in components)
     record = dict(model='ip30', irix=args.release, board=run['board'],
                   parent_chd_sha256=parent_hash, chd_sha256=sha256(image),
-                  components=run.get('components', {}))
+                  components=components)
     (dest/'installation.json').write_text(json.dumps(record, indent=2) + '\n')
     print(f'{args.release} {record["chd_sha256"]}  {image}')
 

@@ -34,6 +34,9 @@ printf '%s\n' dhcpcd=YES 'dhcpcd_flags="-q -4 -b iec0"' >/etc/rc.conf.d/dhcpcd
 if test -f desktop.sh; then
     sh ./desktop.sh
 fi
+if test -f impact/install.sh; then
+    sh ./impact/install.sh
+fi
 cd /
 sync
 echo OCTANE_DISK_INSTALLED

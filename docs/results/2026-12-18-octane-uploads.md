@@ -6,6 +6,9 @@ about half the time on both emulated Octanes. Raising winterm in 4Dwm
 took about 23% less time. File Manager took about the same time as before.
 The driver keeps the existing polling interval.
 
+For the latest Octane launchers including 3D, see [IMPACT and Inventor Maze](2026-12-18-octane-glx.md).
+The disks below remain the 2D comparison point.
+
 ## Try the private disks
 
 Run one of these commands from the Xiri checkout on the test workstation.

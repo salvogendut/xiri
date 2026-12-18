@@ -38,6 +38,61 @@ def login(guest, user):
     type_line(guest.lab, user)
 
 
+def check_catalog_maze(guest, out, capture, x, y):
+    """Double-click the first Demos icon and verify actual hardware work."""
+    from PIL import Image
+    from maze_check import board_position
+
+    def triangles():
+        return int(guest.read_text("vmstat -ev | awk '/^hq4fb0 GE triangles / {print $4}'"))
+
+    click(guest, x+420, y+461)
+    guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: Demos"', 60)
+    time.sleep(3)
+    capture(out/'demos.png')
+    before = triangles()
+    click(guest, x+102, y+73, 2)
+    window = """xwininfo -root -tree | awk '/"Inventor Maze"/ && / 900x700/ {print $1; exit}'"""
+    guest.wait_for('test -n "$(' + window + ')"', 90)
+    guest.command('maze_id=$(' + window + '); test -n "$maze_id"')
+    deadline = time.monotonic() + 40
+    while time.monotonic() < deadline:
+        capture(out/'catalog-maze.png')
+        with Image.open(out/'catalog-maze.png') as image:
+            if board_position(image.convert('RGB')) is not None:
+                break
+        time.sleep(1)
+    else:
+        raise ValueError('Inventor window opened without a gold Maze board')
+    # The first exposure can go through ordinary Xorg while the window
+    # maps. Exercise interactive redraws through the emulated mouse too.
+    left, top = saver.position(guest, '"Inventor Maze".*900x700')
+    move(guest, left+450, top+350)
+    still = triangles()
+    guest.monitor('ps2 mouse 0 0 1')
+    try:
+        time.sleep(.2)
+        for _ in range(10):
+            guest.monitor('ps2 mouse 5 2 1')
+            time.sleep(.1)
+        time.sleep(.5)
+        capture(out/'catalog-drag.png')
+    finally:
+        guest.monitor('ps2 mouse 0 0 0')
+    dragged = triangles() - still
+    if dragged <= 0:
+        raise ValueError('dragging Maze from Demos did not present GE triangles')
+    # Ignore the cursor, animated clock and decorations.
+    strip = (left+160, top+80, left+340, top+620)
+    with Image.open(out/'catalog-maze.png') as a, Image.open(out/'catalog-drag.png') as b:
+        diff = ImageChops.difference(a.convert('RGB').crop(strip), b.convert('RGB').crop(strip))
+        if not diff.getbbox() or board_position(b.convert('RGB')) is None:
+            raise ValueError('Maze did not visibly respond to the mouse drag')
+    guest.command('xkill -id "$maze_id" && xdpyinfo >/dev/null')
+    return dict(click=[x+102, y+73], origin=[left, top], initial_triangles=still-before,
+                drag_triangles=dragged, visible=True)
+
+
 def check_desktop(guest, out, components):
     lab = guest.lab
     if 'cd0 at scsibus1 target 6 lun 0' not in lab.serial_text():
@@ -63,11 +118,13 @@ def check_desktop(guest, out, components):
     # Exercise the third icon in DesktopTools. xclock already runs at login.
     x, y = saver.position(guest, 'Icon Catalog:')
     click(guest, x+760, y-14)
-    click(guest, x+435, y+461)
+    inventor = 'inventor/usr/demos/Inventor/maze' in components
+    click(guest, x+(530 if inventor else 435), y+461)
     guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: DesktopTools"', 60)
     time.sleep(3)
     click(guest, x+370, y+73, 2)
     clock = saver.desktop.check_clock_window(guest, out, capture)
+    maze = check_catalog_maze(guest, out, capture, x, y) if inventor else None
     click(guest, x+65, y+461)
     guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: Applications"', 60)
 
@@ -98,5 +155,5 @@ def check_desktop(guest, out, components):
     saver.desktop.greeter(guest)
     guest.command(eject)
     cd['tray'](guest, 'empty')
-    return dict(clock=clock, drive='scsi1/t6', icon_click=[x, y], read_only=True, busy_refused=True,
+    return dict(clock=clock, maze=maze, drive='scsi1/t6', icon_click=[x, y], read_only=True, busy_refused=True,
                 ejected=True, opened=True, screenshots={p.name: sha256(p) for p in sorted(out.glob('*.png'))})

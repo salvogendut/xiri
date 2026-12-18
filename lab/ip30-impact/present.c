@@ -1,0 +1,133 @@
+/* Native o32 regression for the IP30 wsdisplay frame ioctl. */
+#include <sys/types.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <sys/time.h>
+#include <dev/wscons/wsconsio.h>
+#include <sys/wait.h>
+#include <err.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <sha2.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include "hq4io.h"
+
+#define ONE 0x3f800000U
+#define HALF 0x3f000000U
+#define NEG 0x80000000U
+#define WIDTH 1280
+#define HEIGHT 1024
+#define SIZE (WIDTH * HEIGHT * 4)
+#define REJECT(code) do { \
+	if (ioctl(fd, HQ4IO_PRESENT, &f) != -1 || errno != (code)) \
+		errx(1, "unexpected result at line %d, errno %d", __LINE__, errno); \
+} while (0)
+
+static struct hq4_vertex scene[] = {
+	{{NEG|HALF, NEG|HALF, NEG|HALF}, {0, 0, ONE}},
+	{{HALF, NEG|HALF, NEG|HALF}, {0, 0, ONE}},
+	{{0, HALF, NEG|HALF}, {0, 0, ONE}},
+	{{NEG|ONE, NEG|ONE, HALF}, {ONE, 0, 0}},
+	{{ONE, NEG|ONE, HALF}, {ONE, 0, 0}},
+	{{0, ONE, HALF}, {ONE, 0, 0}},
+};
+
+static void
+capture(const uint32_t *fb, const struct hq4_frame *f, int n)
+{
+	char digest[SHA256_DIGEST_STRING_LENGTH], input[24];
+	printf("FRAME %d %08x %08x %08x %s\n", n, fb[f->y * WIDTH + f->x],
+	    fb[(f->y + f->height / 2) * WIDTH + f->x + f->width / 2],
+	    fb[(f->y + f->height - 1) * WIDTH + f->x + f->width / 2],
+	    SHA256_Data((const uint8_t *)fb, SIZE, digest));
+	if (!fgets(input, sizeof(input), stdin))
+		errx(1, "no acknowledgement");
+}
+
+int
+main(void)
+{
+	struct hq4_frame f = {
+		.vertices = (uintptr_t)scene, .version = HQ4_FRAME_VERSION,
+		.triangles = 2, .x = 117, .y = 203, .width = 413, .height = 239,
+		.clear = { 0, ONE, 0 }, .depth = HQ4_DEPTH_LEQUAL,
+	};
+	const uint64_t address = f.vertices;
+	int fd = open("/dev/ttyE0", O_RDWR | O_NOCTTY);
+	int mode = WSDISPLAYIO_MODE_DUMBFB;
+	if (fd < 0)
+		err(1, "open");
+	setbuf(stdout, NULL);
+	REJECT(EBUSY);
+	if (ioctl(fd, WSDISPLAYIO_SMODE, &mode))
+		err(1, "DUMBFB");
+	/* A client inheriting a writable fd from the server cannot present. */
+	pid_t child = fork();
+	if (child == -1)
+		err(1, "fork");
+	if (child == 0) {
+		if (setuid(1234))
+			err(1, "setuid");
+		REJECT(EPERM);
+		_exit(0);
+	}
+	int status;
+	if (waitpid(child, &status, 0) != child || !WIFEXITED(status) ||
+	    WEXITSTATUS(status) != 0)
+		errx(1, "unprivileged ioctl rejection failed");
+	uint32_t *fb = mmap(NULL, SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	if (fb == MAP_FAILED)
+		err(1, "mmap");
+	f.version++; REJECT(EINVAL); f.version--;
+	f.width = UINT32_MAX; REJECT(EINVAL); f.width = 413;
+	f.y = HEIGHT; REJECT(EINVAL); f.y = 203;
+	f.triangles = HQ4_MAX_TRIANGLES + 1; REJECT(EINVAL); f.triangles = 2;
+	f.vertices = 0; REJECT(EFAULT); f.vertices = address;
+	scene[5].xyz[0] = 0x7fc00000; REJECT(EINVAL); scene[5].xyz[0] = 0;
+	scene[5].rgb[1] = ONE+1; REJECT(EINVAL); scene[5].rgb[1] = 0;
+	for (unsigned i = 0; i < SIZE/4; i++)
+		fb[i] = 0x21354b;
+	usleep(500000);
+	puts("HQ4_REJECT_PASS");
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "first swap");
+	capture(fb, &f, 0);
+	fb[0] = 0xf1ad48;
+	usleep(350000);
+	scene[0].rgb[1] = scene[1].rgb[1] = scene[2].rgb[1] = ONE;
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "second swap");
+	capture(fb, &f, 1);
+	f.x = WIDTH - f.width;
+	f.y = HEIGHT - f.height;
+	f.depth = HQ4_DEPTH_LESS;
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "move");
+	capture(fb, &f, 2);
+	f.x = f.y = 0;
+	f.width = 896;
+	f.height = 696;
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "resize");
+	struct timeval t0, t1;
+	gettimeofday(&t0, NULL);
+	for (int i = 0; i < 30; i++) {
+		scene[0].rgb[1] = scene[1].rgb[1] = scene[2].rgb[1] = i & 1 ? 0 : ONE;
+		if (ioctl(fd, HQ4IO_PRESENT, &f))
+			err(1, "repeat");
+	}
+	gettimeofday(&t1, NULL);
+	printf("PRESENT_MS %ld\n", (long)((t1.tv_sec - t0.tv_sec) * 1000 +
+	    (t1.tv_usec - t0.tv_usec) / 1000));
+	capture(fb, &f, 3);
+	mode = WSDISPLAYIO_MODE_EMUL;
+	if (munmap(fb, SIZE) || ioctl(fd, WSDISPLAYIO_SMODE, &mode))
+		err(1, "restore");
+	REJECT(EBUSY);
+	close(fd);
+	puts("HQ4_PRESENT_PASS");
+	return 0;
+}

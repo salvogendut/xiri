@@ -2,6 +2,7 @@
 from importlib.util import find_spec
 from pathlib import Path
 import runpy
+from tempfile import TemporaryDirectory
 import unittest
 
 
@@ -11,6 +12,25 @@ RESULTS = ROOT/'docs/results'
 
 @unittest.skipUnless(find_spec('PIL'), 'The monitor capture checker uses Pillow')
 class OctaneScanoutTests(unittest.TestCase):
+    def test_ge11_depth_and_clipping(self):
+        from PIL import Image
+        api = runpy.run_path(str(ROOT/'lab/ip30-impact/geometry.py'))
+        screen = RESULTS/'2026-12-18-octane-geometry.png'
+        observed = api['check'](screen)
+        self.assertEqual(observed['inside_errors'], 0)
+        self.assertEqual(observed['outside_errors'], 0)
+        self.assertEqual(observed['depth_wins'], 9749)
+        with TemporaryDirectory() as work, Image.open(screen) as src:
+            no_z = Path(work)/'no-z.png'
+            frame = src.convert('RGB')
+            frame.paste(frame.crop((200, 362, 600, 662)), (680, 362))
+            frame.putpixel((1080, 362), (0, 255, 0))
+            frame.save(no_z)
+            wrong = api['check'](no_z)
+            self.assertEqual(wrong['depth_wins'], 0)
+            self.assertEqual(wrong['inside_errors'], 9749)
+            self.assertEqual(wrong['outside_errors'], 1)
+
     def test_fill_and_dma_frames_are_distinguishable(self):
         check = runpy.run_path(str(ROOT/'lab/ip30-impact/scanout.py'))['check']
         for name, dma in (('2026-11-23-octane-rectangle.png', False),

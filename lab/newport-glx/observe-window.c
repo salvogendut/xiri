@@ -1,5 +1,6 @@
-/* Host-side Xvfb observer for a 1:1 IRIS Indy, no window manager.
- * Read one strip of the gold Maze away from the simulated pointer.
+/* Host-side Xvfb observer for a 1:1 IRIS display, no window manager.
+ * Read one strip of the gold Maze away from the simulated pointer
+ * or a complete 300x300 glxgears window.
  * Keep hashes and color counts only. No GLX requests go to the guest. */
 #define _POSIX_C_SOURCE 200809L
 #include <X11/Xlib.h>
@@ -9,6 +10,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 static int64_t
@@ -73,12 +75,13 @@ find_window(Display *d, unsigned long pid, int *offset)
 int
 main(int argc, char **argv)
 {
-    if (argc != 5) {
-        fprintf(stderr, "usage: %s IRIS_PID MAZE_X MAZE_Y SECONDS\n", argv[0]);
+    int gears = argc == 6 && !strcmp(argv[5], "--gears");
+    if (argc != 5 && !gears) {
+        fprintf(stderr, "usage: %s IRIS_PID X Y SECONDS [--gears]\n", argv[0]);
         return 2;
     }
-    int pid = number(argv[1], INT32_MAX), left = number(argv[2], 380);
-    int top = number(argv[3], 324), seconds = number(argv[4], 300);
+    int pid = number(argv[1], INT32_MAX), left = number(argv[2], gears ? 980 : 380);
+    int top = number(argv[3], gears ? 724 : 324), seconds = number(argv[4], 300);
     if (!pid || !seconds)
         return 2;
     Display *d = XOpenDisplay(NULL);
@@ -92,36 +95,49 @@ main(int argc, char **argv)
         fprintf(stderr, "No matching IRIS window on this display\n");
         return 1;
     }
-    enum { W = 144, H = 544, PERIOD = 8000 };
+    const int width = gears ? 300 : 144, height = gears ? 300 : 544;
+    const int period = gears ? 4000 : 8000;
+    left += offset + (gears ? 0 : 240);
+    top += gears ? 0 : 88;
     int64_t start = now_us(), deadline = start + 1000000LL * seconds;
-    puts("us hash gold0 gold1 gold2 gold3 gold4 gold5 blue");
+    puts(gears ? "us hash red green blue" :
+         "us hash gold0 gold1 gold2 gold3 gold4 gold5 blue");
     fflush(stdout);
     while (now_us() < deadline) {
         int64_t before = now_us();
-        XImage *im = XGetImage(d, win, left + offset + 240, top + 88, W, H, AllPlanes, ZPixmap);
+        XImage *im = XGetImage(d, win, left, top, width, height, AllPlanes, ZPixmap);
         if (!im || im->red_mask != 0xff0000 || im->green_mask != 0xff00 ||
                 im->blue_mask != 0xff) {
             fprintf(stderr, "Expected RGB24 Xvfb image\n");
             return 1;
         }
         int64_t sample = now_us();
-        unsigned gold[6] = {0}, blue = 0;
+        unsigned gold[6] = {0}, red = 0, green = 0, blue = 0;
         uint64_t hash = UINT64_C(14695981039346656037);
-        for (int y = 0; y < H; y += 2) {
-            for (int x = 0; x < W; x += 2) {
+        for (int y = 0; y < height; y += 2) {
+            for (int x = 0; x < width; x += 2) {
                 unsigned pixel = XGetPixel(im, x, y) & 0xffffffu;
                 unsigned r = pixel >> 16, g = (pixel >> 8) & 255, b = pixel & 255;
                 hash = (hash ^ pixel) * UINT64_C(1099511628211);
-                gold[y / 100] += r > 100 && 10*r > 13*b && g > b;
-                blue += b > 100 && 10*b > 13*r && g > r;
+                if (gears) {
+                    red += r > 80 && r > g && r > b;
+                    green += g > 80 && g > r && g > b;
+                    blue += b > 80 && b > r && b > g;
+                } else {
+                    gold[y / 100] += r > 100 && 10*r > 13*b && g > b;
+                    blue += b > 100 && 10*b > 13*r && g > r;
+                }
             }
         }
         XDestroyImage(im);
         printf("%lld %016llx", (long long)(sample-start), (unsigned long long)hash);
-        for (int i = 0; i < 6; ++i)
-            printf(" %u", gold[i]);
+        if (gears)
+            printf(" %u %u", red, green);
+        else
+            for (int i = 0; i < 6; ++i)
+                printf(" %u", gold[i]);
         printf(" %u\n", blue);
-        int64_t wait = PERIOD - (now_us() - before);
+        int64_t wait = period - (now_us() - before);
         if (wait > 0) {
             struct timespec t = {0, wait * 1000};
             nanosleep(&t, NULL);
