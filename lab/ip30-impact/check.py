@@ -50,6 +50,8 @@ def main():
     parser.add_argument('--vendor-asa', type=Path, help='local IRIX asa fixture for --desktop')
     mode.add_argument('--rectangle', action='store_true',
                       help='capture the PIO test kernel scanout before shutdown')
+    mode.add_argument('--geometry', action='store_true',
+                      help='check two overlapping triangles with depth disabled and enabled')
     mode.add_argument('--dma', action='store_true',
                       help='check a patterned 32-bit HQ4 DMA upload and its border')
     args = parser.parse_args()
@@ -57,7 +59,10 @@ def main():
         parser.error('--uploads requires --xorg')
     if args.check_frame and not args.xorg:
         parser.error('--check-frame requires --xorg')
-    capture = (args.rectangle or args.dma) and args.board != 'none'
+    draw, config = ('GL', 'XIRI_IP30_HQ4_GL') if args.geometry else (
+        ('DMA', 'XIRI_IP30_HQ4_DMA') if args.dma else ('rectangle', 'XIRI_IP30_HQ4_FILL'))
+    drawing = args.rectangle or args.dma or args.geometry
+    capture = drawing and args.board != 'none'
     if capture:
         from scanout import check as check_scanout
     nvram = args.firmware / 'nvram.bin'
@@ -117,9 +122,7 @@ def main():
     if widgets != expected or counts != [str(len(expected))]:
         result.update(status='inventory-failed',
                       error=f'unexpected inventory: widgets={widgets}, counts={counts}')
-    if args.rectangle or args.dma:
-        draw = 'DMA' if args.dma else 'rectangle'
-        config = 'XIRI_IP30_HQ4_DMA' if args.dma else 'XIRI_IP30_HQ4_FILL'
+    if drawing:
         submitted = serial.count(f'ip30gfxprobe0: HQ4 {draw} submitted')
         if f'({config})' not in serial:
             result.update(status='draw-failed', error=f'expected the {config} kernel')
@@ -129,7 +132,11 @@ def main():
             try:
                 if capture_error:
                     raise ValueError(capture_error)
-                metrics = check_scanout(out / 'rectangle.png', dma=args.dma)
+                if args.geometry:
+                    import geometry
+                    metrics = geometry.check(out / 'rectangle.png')
+                else:
+                    metrics = check_scanout(out / 'rectangle.png', dma=args.dma)
                 metrics['fresh'] = True
                 result['scanout'] = metrics
                 if metrics['inside_errors'] or metrics['outside_errors']:
