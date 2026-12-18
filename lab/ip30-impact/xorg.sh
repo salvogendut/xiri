@@ -17,6 +17,10 @@ cc -O2 -Wall -o framebuffer /cdrom/framebuffer.c
 cc -O2 -Wall -I/usr/X11R7/include -L/usr/X11R7/lib -Wl,-rpath,/usr/X11R7/lib \
     /cdrom/probe.c -lX11 -o probe
 ./framebuffer
+if [ "${1-}" = uploads ]; then
+    cc -O2 -Wall -Wextra -Werror -o uploads /cdrom/uploads.c
+    ./uploads </dev/ttyC0 >/dev/ttyC0
+fi
 echo XIRI_START_XORG
 Xorg :0 -config /cdrom/xorg.conf -logfile "$work/Xorg.log" -nolisten tcp -noreset >server.log 2>&1 &
 server=$!

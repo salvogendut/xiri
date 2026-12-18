@@ -41,6 +41,8 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--wsdisplay', action='store_true', help='verify kernel and shell text on wsdisplay')
     mode.add_argument('--xorg', action='store_true', help='check IOC3 input and full-screen wsfb')
+    parser.add_argument('--uploads', choices=('legacy', 'pio', 'dma'),
+                        help='check and time mapped pixel uploads before --xorg')
     parser.add_argument('--check-frame', action='store_true',
                         help='check restored console artwork and scrolling after --xorg')
     mode.add_argument('--desktop', type=Path, metavar='MODULE',
@@ -51,6 +53,8 @@ def main():
     mode.add_argument('--dma', action='store_true',
                       help='check a patterned 32-bit HQ4 DMA upload and its border')
     args = parser.parse_args()
+    if args.uploads and not args.xorg:
+        parser.error('--uploads requires --xorg')
     if args.check_frame and not args.xorg:
         parser.error('--check-frame requires --xorg')
     capture = (args.rectangle or args.dma) and args.board != 'none'

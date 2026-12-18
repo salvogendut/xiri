@@ -83,13 +83,23 @@ Only the opt-in `XIRI_IP30_HQ4_DMA` configuration uses the test code.
 
 ## IRIS upstream updates
 
+For the December 18 [Octane HQ4 desktop tests](results/2026-12-18-octane-uploads.md),
+we fetched [upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2)
+and verified that IRIS `xiri` at `4f4f3697` already contains it.
+Both that tip and the tested `4d7666d9` build have tree `3f1a69f0`.
+No IRIS integration was needed. The same JIT build ran the PIO, DMA,
+diagnostic, fault and desktop checks on Solid and High IMPACT.
+The NetBSD driver at [`79c72e67511`](https://github.com/salvogendut/NetBSD-xiri/commit/79c72e675119a92e197e3c31a2fcdc72d0dd6585)
+builds on `xiri` at `a0fe08de`. The two earlier session disks below
+retain the original PIO driver for comparison.
+
 For the December 18 [Octane session tests](results/2026-12-18-octane-session.md),
 we fetched [upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2)
 again. IRIS `xiri` at `4f4f3697` includes it after merging
 [PR 17](https://github.com/salvogendut/iris/pull/17). Its tree matches
 the qualified `4d7666d9` build used for the desktop, power-off and cold
 boot checks. No new upstream changes were pending. NetBSD `xiri` includes
-PRs 20 and 21 at `a0fe08de`. Both desktops still use the tested PR 21
+PRs 20 and 21 at `a0fe08de`. Those session tests used the PR 21
 kernel without the optional DMA diagnostic. The Xiri changes build on
 [PR 31](https://github.com/salvogendut/xiri/pull/31) and
 [PR 32](https://github.com/salvogendut/xiri/pull/32) at `aea5065`.

@@ -148,7 +148,7 @@ def check_network(guest, online):
     return result
 
 
-def exercise(lab, out, record, phase, size, previous):
+def exercise(lab, out, record, phase, size, previous, require_dma):
     """Keep the saved RTC sidecar and writable disk across process restarts."""
     from xdm_login import qualify
 
@@ -173,6 +173,14 @@ def exercise(lab, out, record, phase, size, previous):
     if hashes != [record['components'][key] for key in ('kernel', 'loader', 'module')]:
         raise ValueError(f'wrong installed system components: {hashes}')
     result['components_verified'] = True
+    if require_dma:
+        from uploads import counters
+        if 'hq4fb0: HQ4 DMA uploads enabled' not in lab.serial_text():
+            raise ValueError('the Octane booted without HQ4 DMA')
+        events = counters(guest.read_text("vmstat -ev | grep '^hq4fb0 '"))
+        if not (events['DMA uploads'] and events['DMA bytes']):
+            raise ValueError('no completed DMA uploads at xdm')
+        result['hq4'] = events
     result['greeter_logo'] = (guest.read_text('sha256 -q /usr/local/share/xiri/xdm-logo.xpm')
                               .strip() == sha256(ROOT/'runtime/etc/xiri-logo.xpm'))
     result['clock'] = check_clock(guest, SEED_OFFSET if first else SAVED_OFFSET)
@@ -208,7 +216,7 @@ def exercise(lab, out, record, phase, size, previous):
     return result
 
 
-def run(probe, bundle, work, record, result, size):
+def run(probe, bundle, work, record, result, size, require_dma):
     config = (bundle/'iris.toml').read_text()
     config = re.sub(r'^(?:monitor_port|serial_port_[ab]|serial_log).*?\n', '', config, flags=re.M)
     # CI runs offscreen. The separate headless option unplugs the PS/2 keyboard.
@@ -231,7 +239,9 @@ def run(probe, bundle, work, record, result, size):
         lab = probe.Lab(SimpleNamespace(mode='ci', debugger=False), work, config_text=cfg,
                         extra_iris_args=extra, working_directory=work, scsi1_from_config=True)
         try:
-            checks = exercise(lab, out, record, phase, size, previous)
+            checks = exercise(lab, out, record, phase, size, previous, require_dma)
+            if re.search(r'HQ4 (?:FIFO|upload) timeout', lab.serial_text()):
+                raise ValueError('framebuffer updates stopped during ' + phase)
         finally:
             lab.close()
             for name in ('serial.log', 'emulator.log', 'emulator-command.json', 'iris.toml'):
@@ -251,6 +261,8 @@ def main():
     for name in ('emulator', 'bundle', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--size-mib', type=int, default=32)
+    parser.add_argument('--require-dma', action='store_true',
+                        help='require completed hq4fb DMA uploads at xdm on every boot')
     args = parser.parse_args()
     if not 1 <= args.size_mib <= 128:
         parser.error('choose a transfer size between 1 and 128 MiB')
@@ -271,7 +283,7 @@ def main():
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     result = dict(**record, passed=False)
     try:
-        run(probe, bundle, work, record, result, args.size_mib*MIB)
+        run(probe, bundle, work, record, result, args.size_mib*MIB, args.require_dma)
     except BaseException as exc:
         result['error'] = f'{type(exc).__name__}: {exc}'
         raise

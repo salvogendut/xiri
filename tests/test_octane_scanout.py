@@ -29,3 +29,49 @@ class OctaneScanoutTests(unittest.TestCase):
         observed = check(screen, dma=True)
         self.assertGreater(observed['inside_errors'], 0)
         self.assertGreater(observed['outside_errors'], 0)
+
+    def test_mapped_upload_matches_the_independent_dma_probe(self):
+        from PIL import Image, ImageChops
+        api = runpy.run_path(str(ROOT/'lab/ip30-impact/uploads.py'))
+        screen = api['pixels'](0, api['DISPLAY'])
+        screen.paste(api['pixels'](2, (413, 239)), (117, 203))
+        with Image.open(RESULTS/'2026-12-18-octane-hq4-dma.png') as reference:
+            self.assertIsNone(ImageChops.difference(screen, reference.convert('RGB')).getbbox())
+
+    def test_vmstat_requires_one_total_per_counter_including_zeros(self):
+        api = runpy.run_path(str(ROOT/'lab/ip30-impact/uploads.py'))
+        read = api['counters']
+        text = ''.join(f'hq4fb0 {name}   {i}  0 misc\n'
+                       for i, name in enumerate(api['COUNTERS']))
+        self.assertEqual(read('hq4fb1 fills 4 0 misc\n' + text)['DMA bytes'], 4)
+        with self.assertRaises(ValueError):
+            read(text.replace('hq4fb0 changed spans', 'hq4fb1 changed spans'))
+        with self.assertRaises(ValueError):
+            read(text * 2)
+
+    def test_upload_path_must_match_damage_and_account_for_every_frame(self):
+        api = runpy.run_path(str(ROOT/'lab/ip30-impact/uploads.py'))
+        validate = api['validate']
+
+        def events(spans, pio=0, fills=0, uploads=0):
+            return {'events': {'changed spans': spans, 'PIO spans': pio, 'fills': fills,
+                               'DMA uploads': uploads, 'DMA bytes': (spans-pio-fills)*128}}
+
+        cases = dict(first=events(1, pio=1), last=events(1, pio=1), tiny=events(1, pio=1),
+                     solid=events(1, fills=1), sparse=events(4, pio=4),
+                     edge=events(198, uploads=3),
+                     odd=events(3346, uploads=16), mixed=events(61440, uploads=192))
+        validate('dma', cases)
+        with self.assertRaises(ValueError):
+            validate('pio', cases)
+        with self.assertRaises(ValueError):
+            validate('dma', dict(cases, tiny=events(1, uploads=1)))
+        with self.assertRaises(ValueError):
+            validate('dma', dict(cases, sparse=events(4, uploads=1)))
+        with self.assertRaises(ValueError):
+            validate('dma', dict(cases, mixed=events(61439, uploads=192)))
+        pio = dict(cases, edge=events(198, pio=198), odd=events(3346, pio=3346),
+                   mixed=events(61440, pio=61440))
+        validate('pio', pio)
+        with self.assertRaises(ValueError):
+            validate('dma', pio)

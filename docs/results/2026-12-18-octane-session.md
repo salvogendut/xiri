@@ -1,6 +1,7 @@
 # Screen Saver and shutdown on the Octane
 
-Use either launcher from the Xiri checkout on the test workstation. These
+For the latest disks, use the [HQ4 DMA launchers](2026-12-18-octane-uploads.md).
+The commands below retain the original programmed I/O baseline. These
 are private Octane R10000 images with 512 MiB of RAM and 1280×1024 graphics.
 The [CD-ROM and SGI Clock disks](2026-12-18-octane-desktop.md) and their
 manual overlays are still available. Keep each overlay with its own disk.
@@ -108,14 +109,16 @@ each release. The [original build prerequisites](2026-12-18-octane-desktop.md#re
 apply. The revision 08 Indy installer supplies only the native binaries
 below. No vendor files are added to the installer. This workstation keeps
 `chdman` in the running `my-distrobox` container. A local `chdman` in
-the search path takes precedence.
+the search path takes precedence. Leave `IP30_BUILD` unset for this
+original test, or set it to the directory containing the replacement
+`netbsd`, `compat_irix_o32.kmod` and `ip30boot` for the HQ4 comparison.
 
 ```sh
 set -eu
 work=$(mktemp -d "$PWD/.work/ip30-session.XXXXXX")
 emu="$PWD/.work/emulators/iris-xiri-4d7666d9/accelerated"
 firmware="$PWD/.work/octane-m4a-phys-readonly-20261116"
-base="$PWD/.work/octane-io-20261218"
+base="${IP30_BUILD:-$PWD/.work/octane-io-20261218}"
 glx="$PWD/.work/native/netbsd-sgimips-glx-20261124"
 iso="$PWD/.work/images/xiribsd-11.99.11-08-2026-12-17.iso"
 savers="$PWD/.work/installers/indy-11.99.11/savers-v2"

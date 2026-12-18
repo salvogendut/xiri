@@ -1,0 +1,1200 @@
+{
+  "date_utc": "2026-12-18",
+  "issue": "salvogendut/NetBSD-xiri#22",
+  "machine": "IP30",
+  "cpu": "R10000",
+  "cpus": 1,
+  "ram_mib": 512,
+  "resolution": [
+    1280,
+    1024
+  ],
+  "refresh_pause": "max(1, hz / 10) ticks after each pass",
+  "netbsd_driver": "79c72e675119a92e197e3c31a2fcdc72d0dd6585",
+  "netbsd_driver_parent": "a0fe08defa02a803691313d3ed08c960d2b328ad",
+  "old_kernel_source": "057fccf23ac0b9c8a77ac6e03a52006af634f1fd",
+  "iris": "4d7666d9fe89ac0dcd955368b814309cfc8e563c",
+  "iris_upstream": "cd6fbc9be254e2b73fee14346568de28564deec2",
+  "iris_fork": "4f4f3697281b0cccf35bcf32c645edc291f74433",
+  "features": [
+    "jitv2",
+    "rex-jit"
+  ],
+  "mixed": {
+    "xywh": [
+      320,
+      288,
+      640,
+      384
+    ],
+    "trigger": "serial go to all pixels visible",
+    "warmups": 1,
+    "samples": 7,
+    "events_include_warmup": true
+  },
+  "raises": {
+    "xywh": [
+      248,
+      282,
+      304,
+      40
+    ],
+    "coverage": 0.99,
+    "warmups_per_window": 1,
+    "samples_per_window": 7
+  },
+  "kernel_sha256": {
+    "legacy": "5390ad59dc131b9ffd55a2b425311953e48e8313f7e2651d744f22944d83760e",
+    "pio": "0b50403e5a1466bbb1034989e03ca14faeb8c3341d3c1bde8e8c5a767a26bf4f",
+    "dma": "b86b7e46aa566833f0ae1b51c00479b34cd6c8359456f075c83f38912b203843",
+    "probe": "b956d3ba96f143447b5c8423c235f0dcebb990e33633503a2e86d46d7154d476",
+    "forced_pool_failure": "fa1a62f6a5dd50faf79e6f61f82536de9799be1912d5d135b51ec2da73ed4c10",
+    "forced_busy": "f3ca7d88b612f86aba99ca5d2299f97769e1a640551eab086d4c49e8bde0f3a5",
+    "fill": "eaca274f5a59434f86a5e6f47ff489093723db6ad56e2dc28b360e15032efde8"
+  },
+  "common_sha256": {
+    "iris": "5cedd0bc29809371817128222169e603a61b92fd89678d95a0894d005c79fae5",
+    "iris-ci": "d638cee78011c57bb314adb417e26a28f7c6cd8abc4df2af20a36a041a49d226",
+    "flash.bin": "fbc0aa85365f560ba4d11b01a7d5aaba06b3d5be5bb1674da74ae1093e8dcc85",
+    "nvram.bin": "a9862b810a338b7de1319300da858d3e079b080acea969d1f03422f8fae1bd09"
+  },
+  "releases": {
+    "6.5.22": {
+      "board": "solidimpact",
+      "reference_disk": "304a9a81eefc07e30afc307ddef0875e50cbd8f3595b27085b5405576115f5e7",
+      "dma_disk": "2188afe35db629d910f319b8b9022189f528fe1f7ca7faef113115dadee01175",
+      "parent_disk": "aa3e525e6de96d86ff14912871e4b6924b20fe6f451c8b61cf07f68998f9dc1b",
+      "dma_module": "cc6cbf5d403d9c1a92d13c50e3d24c51ad71b6f1740fbd33e7c46ee7b61f7b52",
+      "reference_module": "57ca28f0db814736572df1501b6389b4e282c2025e53c6a572450a157b1d3f73",
+      "diagnostic": {
+        "size": [
+          1280,
+          1024
+        ],
+        "xywh": [
+          117,
+          203,
+          413,
+          239
+        ],
+        "foreground": "HQ4 DMA pattern",
+        "background": [
+          33,
+          53,
+          75
+        ],
+        "inside_errors": 0,
+        "outside_errors": 0,
+        "fresh": true
+      },
+      "tests": {
+        "legacy": {
+          "warmup_ms": 179.74,
+          "samples_ms": [
+            212.92,
+            195.95,
+            231.21,
+            211.39,
+            198.7,
+            227.55,
+            196.66
+          ],
+          "median_ms": 211.39,
+          "xorg_pixels": 8944,
+          "xorg_mismatches": 0,
+          "console_scroll": true,
+          "input": true,
+          "clean_shutdown": true
+        },
+        "pio": {
+          "warmup_ms": 186.61,
+          "samples_ms": [
+            194.6,
+            215.08,
+            200.29,
+            208.87,
+            198.0,
+            214.63,
+            213.9
+          ],
+          "median_ms": 208.87,
+          "xorg_pixels": 8944,
+          "xorg_mismatches": 0,
+          "console_scroll": true,
+          "input": true,
+          "clean_shutdown": true,
+          "events": {
+            "odd": {
+              "changed spans": 3346,
+              "PIO spans": 3346,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "first": {
+              "changed spans": 1,
+              "PIO spans": 1,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "tiny": {
+              "changed spans": 1,
+              "PIO spans": 1,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "last": {
+              "changed spans": 1,
+              "PIO spans": 1,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "edge": {
+              "changed spans": 198,
+              "PIO spans": 198,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "solid": {
+              "changed spans": 1280,
+              "PIO spans": 0,
+              "fills": 1280,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "mixed": {
+              "changed spans": 61440,
+              "PIO spans": 61440,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            }
+          }
+        },
+        "dma": {
+          "warmup_ms": 115.37,
+          "samples_ms": [
+            93.77,
+            116.31,
+            93.8,
+            104.47,
+            174.9,
+            94.25,
+            119.92
+          ],
+          "median_ms": 104.47,
+          "xorg_pixels": 8944,
+          "xorg_mismatches": 0,
+          "console_scroll": true,
+          "input": true,
+          "clean_shutdown": true,
+          "events": {
+            "odd": {
+              "changed spans": 3346,
+              "PIO spans": 0,
+              "fills": 0,
+              "DMA uploads": 16,
+              "DMA bytes": 428288,
+              "FIFO stalls": 0,
+              "DMA stalls": 16
+            },
+            "first": {
+              "changed spans": 1,
+              "PIO spans": 1,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "tiny": {
+              "changed spans": 1,
+              "PIO spans": 1,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "last": {
+              "changed spans": 1,
+              "PIO spans": 1,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "edge": {
+              "changed spans": 198,
+              "PIO spans": 0,
+              "fills": 0,
+              "DMA uploads": 3,
+              "DMA bytes": 25344,
+              "FIFO stalls": 0,
+              "DMA stalls": 2
+            },
+            "solid": {
+              "changed spans": 1280,
+              "PIO spans": 0,
+              "fills": 4,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "mixed": {
+              "changed spans": 61440,
+              "PIO spans": 0,
+              "fills": 0,
+              "DMA uploads": 192,
+              "DMA bytes": 7864320,
+              "FIFO stalls": 0,
+              "DMA stalls": 363
+            }
+          }
+        }
+      },
+      "window_raises": {
+        "legacy": {
+          "samples_ms": {
+            "file_manager": [
+              207.14,
+              145.28,
+              143.43,
+              212.59,
+              211.68,
+              206.36,
+              207.5
+            ],
+            "winterm": [
+              212.37,
+              277.07,
+              272.95,
+              273.69,
+              273.53,
+              274.25,
+              275.95
+            ]
+          },
+          "median_ms": {
+            "file_manager": 207.14,
+            "winterm": 273.69
+          },
+          "boot_frame_mismatches": 0,
+          "greeter_and_both_sessions": true,
+          "clean_halt": true
+        },
+        "dma": {
+          "samples_ms": {
+            "file_manager": [
+              210.14,
+              145.64,
+              143.84,
+              205.45,
+              229.62,
+              140.82,
+              207.62
+            ],
+            "winterm": [
+              210.04,
+              228.99,
+              290.87,
+              210.27,
+              212.29,
+              290.45,
+              207.4
+            ]
+          },
+          "median_ms": {
+            "file_manager": 205.45,
+            "winterm": 212.29
+          },
+          "boot_frame_mismatches": 0,
+          "greeter_and_both_sessions": true,
+          "clean_halt": true
+        }
+      },
+      "diagnostic_fill": {
+        "size": [
+          1280,
+          1024
+        ],
+        "xywh": [
+          117,
+          203,
+          413,
+          239
+        ],
+        "foreground": [
+          244,
+          161,
+          57
+        ],
+        "background": [
+          33,
+          53,
+          75
+        ],
+        "inside_errors": 0,
+        "outside_errors": 0,
+        "fresh": true
+      },
+      "installed_disk_test": {
+        "warmup_ms": 153.49,
+        "samples_ms": [
+          94.65,
+          115.93,
+          91.83,
+          117.7,
+          161.99,
+          147.73,
+          163.24
+        ],
+        "median_ms": 117.7,
+        "xorg_pixels": 8944,
+        "xorg_mismatches": 0,
+        "console_scroll": true,
+        "input": true,
+        "clean_shutdown": true,
+        "events": {
+          "odd": {
+            "changed spans": 3346,
+            "PIO spans": 0,
+            "fills": 0,
+            "DMA uploads": 16,
+            "DMA bytes": 428288,
+            "FIFO stalls": 0,
+            "DMA stalls": 29
+          },
+          "first": {
+            "changed spans": 1,
+            "PIO spans": 1,
+            "fills": 0,
+            "DMA uploads": 0,
+            "DMA bytes": 0,
+            "FIFO stalls": 0,
+            "DMA stalls": 0
+          },
+          "tiny": {
+            "changed spans": 1,
+            "PIO spans": 1,
+            "fills": 0,
+            "DMA uploads": 0,
+            "DMA bytes": 0,
+            "FIFO stalls": 0,
+            "DMA stalls": 0
+          },
+          "last": {
+            "changed spans": 1,
+            "PIO spans": 1,
+            "fills": 0,
+            "DMA uploads": 0,
+            "DMA bytes": 0,
+            "FIFO stalls": 0,
+            "DMA stalls": 0
+          },
+          "edge": {
+            "changed spans": 198,
+            "PIO spans": 0,
+            "fills": 0,
+            "DMA uploads": 3,
+            "DMA bytes": 25344,
+            "FIFO stalls": 0,
+            "DMA stalls": 2
+          },
+          "solid": {
+            "changed spans": 1280,
+            "PIO spans": 0,
+            "fills": 4,
+            "DMA uploads": 0,
+            "DMA bytes": 0,
+            "FIFO stalls": 0,
+            "DMA stalls": 0
+          },
+          "mixed": {
+            "changed spans": 61440,
+            "PIO spans": 0,
+            "fills": 0,
+            "DMA uploads": 192,
+            "DMA bytes": 7864320,
+            "FIFO stalls": 0,
+            "DMA stalls": 545
+          }
+        }
+      },
+      "cold_boots": {
+        "seed": {
+          "hq4_at_xdm": {
+            "changed spans": 252742,
+            "PIO spans": 2698,
+            "fills": 238,
+            "DMA uploads": 1334,
+            "DMA bytes": 32326784,
+            "FIFO stalls": 0,
+            "DMA stalls": 1708
+          },
+          "link": "active",
+          "rtc_offset_seconds": 1020,
+          "serial_baud": [
+            9600,
+            1200,
+            38400,
+            9600
+          ],
+          "clean_root": true,
+          "clean_shutdown": true,
+          "components_verified": true,
+          "greeter_logo": true,
+          "bytes_each_way": 33554432,
+          "retained_file_checked": false,
+          "clock_changed": true,
+          "cdrom_read_busy_and_eject": true,
+          "demo_changed_pixels": [
+            7087,
+            7428
+          ],
+          "idle_changed_pixels": [
+            28716,
+            46672
+          ],
+          "next_login_idle_changed_pixels": [
+            44026,
+            29120
+          ],
+          "key_wake": "Space (Demo and idle)",
+          "confirmed": "desktop",
+          "cancelled": "toolchest"
+        },
+        "online": {
+          "hq4_at_xdm": {
+            "changed spans": 257842,
+            "PIO spans": 2698,
+            "fills": 238,
+            "DMA uploads": 1377,
+            "DMA bytes": 33149056,
+            "FIFO stalls": 0,
+            "DMA stalls": 1799
+          },
+          "link": "active",
+          "rtc_offset_seconds": 23460,
+          "serial_baud": [
+            9600,
+            1200,
+            38400,
+            9600
+          ],
+          "clean_root": true,
+          "clean_shutdown": true,
+          "components_verified": true,
+          "greeter_logo": true,
+          "bytes_each_way": 33554432,
+          "retained_file_checked": true,
+          "sessions_logged_out": [
+            "4Dwm",
+            "ctwm"
+          ]
+        },
+        "offline": {
+          "hq4_at_xdm": {
+            "changed spans": 242683,
+            "PIO spans": 2034,
+            "fills": 230,
+            "DMA uploads": 1213,
+            "DMA bytes": 30717568,
+            "FIFO stalls": 0,
+            "DMA stalls": 1328
+          },
+          "link": "no carrier",
+          "rtc_offset_seconds": 23460,
+          "serial_baud": [
+            9600,
+            1200,
+            38400,
+            9600
+          ],
+          "clean_root": true,
+          "clean_shutdown": true,
+          "components_verified": true,
+          "greeter_logo": true,
+          "sessions_logged_out": [
+            "4Dwm",
+            "ctwm"
+          ]
+        }
+      },
+      "qualification_sha256": "a759cf63f8a1021a34319b0b53a76f570455b91fe4f098b00dcf139c908082a0",
+      "configuration_sha256": "9066be45c84b227e4c62d3ca77089a10ef413f717e1d207b60e160fecaa500ba",
+      "launcher_sha256": "4c194685bf76e1d8c4f1341a08c6f41cae61269c51f5eb30ca494f4d9a0e6a03",
+      "sample_disc_sha256": "536d737216bfa53c9fae8a4971523bf377e9a7bb811df4a569cc83ae5c1b7c46",
+      "sparse": {
+        "dma": {
+          "changed spans": 4,
+          "PIO spans": 4,
+          "fills": 0,
+          "DMA uploads": 0,
+          "DMA bytes": 0,
+          "FIFO stalls": 0,
+          "DMA stalls": 0
+        },
+        "pio": {
+          "changed spans": 4,
+          "PIO spans": 4,
+          "fills": 0,
+          "DMA uploads": 0,
+          "DMA bytes": 0,
+          "FIFO stalls": 0,
+          "DMA stalls": 0
+        }
+      },
+      "legacy_sparse_frame_match": true
+    },
+    "6.5.30": {
+      "board": "highimpact",
+      "reference_disk": "86cc8218f5ed13cf41a1e1612bcc9fb24745767b262a95f4f64b3e594102d3ed",
+      "dma_disk": "9caa6a3450de571bcb4c45e59d77f69a631b0667de6e0f08925bd11c66395301",
+      "parent_disk": "d5ab742b9f10e334493059efd3f0ea24864abf84871904eedabdad784cc91611",
+      "dma_module": "cc6cbf5d403d9c1a92d13c50e3d24c51ad71b6f1740fbd33e7c46ee7b61f7b52",
+      "reference_module": "57ca28f0db814736572df1501b6389b4e282c2025e53c6a572450a157b1d3f73",
+      "diagnostic": {
+        "size": [
+          1280,
+          1024
+        ],
+        "xywh": [
+          117,
+          203,
+          413,
+          239
+        ],
+        "foreground": "HQ4 DMA pattern",
+        "background": [
+          33,
+          53,
+          75
+        ],
+        "inside_errors": 0,
+        "outside_errors": 0,
+        "fresh": true
+      },
+      "tests": {
+        "legacy": {
+          "warmup_ms": 194.93,
+          "samples_ms": [
+            240.75,
+            214.31,
+            212.72,
+            197.55,
+            213.24,
+            229.57,
+            196.5
+          ],
+          "median_ms": 213.24,
+          "xorg_pixels": 8944,
+          "xorg_mismatches": 0,
+          "console_scroll": true,
+          "input": true,
+          "clean_shutdown": true
+        },
+        "pio": {
+          "warmup_ms": 238.73,
+          "samples_ms": [
+            230.44,
+            213.8,
+            211.58,
+            215.5,
+            211.49,
+            199.65,
+            211.12
+          ],
+          "median_ms": 211.58,
+          "xorg_pixels": 8944,
+          "xorg_mismatches": 0,
+          "console_scroll": true,
+          "input": true,
+          "clean_shutdown": true,
+          "events": {
+            "odd": {
+              "changed spans": 3346,
+              "PIO spans": 3346,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "first": {
+              "changed spans": 1,
+              "PIO spans": 1,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "tiny": {
+              "changed spans": 1,
+              "PIO spans": 1,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "last": {
+              "changed spans": 1,
+              "PIO spans": 1,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "edge": {
+              "changed spans": 198,
+              "PIO spans": 198,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "solid": {
+              "changed spans": 1280,
+              "PIO spans": 0,
+              "fills": 1280,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "mixed": {
+              "changed spans": 61440,
+              "PIO spans": 61440,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            }
+          }
+        },
+        "dma": {
+          "warmup_ms": 42.91,
+          "samples_ms": [
+            112.35,
+            93.04,
+            103.18,
+            178.41,
+            92.65,
+            117.38,
+            91.65
+          ],
+          "median_ms": 103.18,
+          "xorg_pixels": 8944,
+          "xorg_mismatches": 0,
+          "console_scroll": true,
+          "input": true,
+          "clean_shutdown": true,
+          "events": {
+            "odd": {
+              "changed spans": 3346,
+              "PIO spans": 0,
+              "fills": 0,
+              "DMA uploads": 16,
+              "DMA bytes": 428288,
+              "FIFO stalls": 0,
+              "DMA stalls": 19
+            },
+            "first": {
+              "changed spans": 1,
+              "PIO spans": 1,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "tiny": {
+              "changed spans": 1,
+              "PIO spans": 1,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "last": {
+              "changed spans": 1,
+              "PIO spans": 1,
+              "fills": 0,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "edge": {
+              "changed spans": 198,
+              "PIO spans": 0,
+              "fills": 0,
+              "DMA uploads": 3,
+              "DMA bytes": 25344,
+              "FIFO stalls": 0,
+              "DMA stalls": 2
+            },
+            "solid": {
+              "changed spans": 1280,
+              "PIO spans": 0,
+              "fills": 4,
+              "DMA uploads": 0,
+              "DMA bytes": 0,
+              "FIFO stalls": 0,
+              "DMA stalls": 0
+            },
+            "mixed": {
+              "changed spans": 61440,
+              "PIO spans": 0,
+              "fills": 0,
+              "DMA uploads": 192,
+              "DMA bytes": 7864320,
+              "FIFO stalls": 0,
+              "DMA stalls": 358
+            }
+          }
+        }
+      },
+      "window_raises": {
+        "legacy": {
+          "samples_ms": {
+            "file_manager": [
+              207.0,
+              209.56,
+              145.61,
+              208.33,
+              208.32,
+              205.68,
+              211.71
+            ],
+            "winterm": [
+              272.89,
+              209.56,
+              272.46,
+              274.52,
+              274.36,
+              273.2,
+              275.02
+            ]
+          },
+          "median_ms": {
+            "file_manager": 208.32,
+            "winterm": 273.2
+          },
+          "boot_frame_mismatches": 0,
+          "greeter_and_both_sessions": true,
+          "clean_halt": true
+        },
+        "dma": {
+          "samples_ms": {
+            "file_manager": [
+              145.3,
+              208.75,
+              212.24,
+              207.74,
+              211.37,
+              144.61,
+              206.45
+            ],
+            "winterm": [
+              273.62,
+              207.44,
+              275.6,
+              206.28,
+              210.71,
+              272.7,
+              207.26
+            ]
+          },
+          "median_ms": {
+            "file_manager": 207.74,
+            "winterm": 210.71
+          },
+          "boot_frame_mismatches": 0,
+          "greeter_and_both_sessions": true,
+          "clean_halt": true
+        }
+      },
+      "diagnostic_fill": {
+        "size": [
+          1280,
+          1024
+        ],
+        "xywh": [
+          117,
+          203,
+          413,
+          239
+        ],
+        "foreground": [
+          244,
+          161,
+          57
+        ],
+        "background": [
+          33,
+          53,
+          75
+        ],
+        "inside_errors": 0,
+        "outside_errors": 0,
+        "fresh": true
+      },
+      "installed_disk_test": {
+        "warmup_ms": 177.23,
+        "samples_ms": [
+          90.33,
+          117.11,
+          95.43,
+          101.55,
+          175.54,
+          145.54,
+          165.23
+        ],
+        "median_ms": 117.11,
+        "xorg_pixels": 8944,
+        "xorg_mismatches": 0,
+        "console_scroll": true,
+        "input": true,
+        "clean_shutdown": true,
+        "events": {
+          "odd": {
+            "changed spans": 3346,
+            "PIO spans": 0,
+            "fills": 0,
+            "DMA uploads": 16,
+            "DMA bytes": 428288,
+            "FIFO stalls": 0,
+            "DMA stalls": 28
+          },
+          "first": {
+            "changed spans": 1,
+            "PIO spans": 1,
+            "fills": 0,
+            "DMA uploads": 0,
+            "DMA bytes": 0,
+            "FIFO stalls": 0,
+            "DMA stalls": 0
+          },
+          "tiny": {
+            "changed spans": 1,
+            "PIO spans": 1,
+            "fills": 0,
+            "DMA uploads": 0,
+            "DMA bytes": 0,
+            "FIFO stalls": 0,
+            "DMA stalls": 0
+          },
+          "last": {
+            "changed spans": 1,
+            "PIO spans": 1,
+            "fills": 0,
+            "DMA uploads": 0,
+            "DMA bytes": 0,
+            "FIFO stalls": 0,
+            "DMA stalls": 0
+          },
+          "edge": {
+            "changed spans": 198,
+            "PIO spans": 0,
+            "fills": 0,
+            "DMA uploads": 3,
+            "DMA bytes": 25344,
+            "FIFO stalls": 0,
+            "DMA stalls": 2
+          },
+          "solid": {
+            "changed spans": 1280,
+            "PIO spans": 0,
+            "fills": 4,
+            "DMA uploads": 0,
+            "DMA bytes": 0,
+            "FIFO stalls": 0,
+            "DMA stalls": 0
+          },
+          "mixed": {
+            "changed spans": 61440,
+            "PIO spans": 0,
+            "fills": 0,
+            "DMA uploads": 192,
+            "DMA bytes": 7864320,
+            "FIFO stalls": 0,
+            "DMA stalls": 553
+          }
+        }
+      },
+      "cold_boots": {
+        "seed": {
+          "hq4_at_xdm": {
+            "changed spans": 246810,
+            "PIO spans": 2178,
+            "fills": 230,
+            "DMA uploads": 1263,
+            "DMA bytes": 31380224,
+            "FIFO stalls": 0,
+            "DMA stalls": 1747
+          },
+          "link": "active",
+          "rtc_offset_seconds": 1020,
+          "serial_baud": [
+            9600,
+            1200,
+            38400,
+            9600
+          ],
+          "clean_root": true,
+          "clean_shutdown": true,
+          "components_verified": true,
+          "greeter_logo": true,
+          "bytes_each_way": 33554432,
+          "retained_file_checked": false,
+          "clock_changed": true,
+          "cdrom_read_busy_and_eject": true,
+          "demo_changed_pixels": [
+            12949,
+            18892
+          ],
+          "idle_changed_pixels": [
+            43675,
+            44521
+          ],
+          "next_login_idle_changed_pixels": [
+            39797,
+            54994
+          ],
+          "key_wake": "Space (Demo and idle)",
+          "confirmed": "toolchest",
+          "cancelled": "desktop"
+        },
+        "online": {
+          "hq4_at_xdm": {
+            "changed spans": 259963,
+            "PIO spans": 2554,
+            "fills": 238,
+            "DMA uploads": 1370,
+            "DMA bytes": 33420928,
+            "FIFO stalls": 0,
+            "DMA stalls": 2041
+          },
+          "link": "active",
+          "rtc_offset_seconds": 23460,
+          "serial_baud": [
+            9600,
+            1200,
+            38400,
+            9600
+          ],
+          "clean_root": true,
+          "clean_shutdown": true,
+          "components_verified": true,
+          "greeter_logo": true,
+          "bytes_each_way": 33554432,
+          "retained_file_checked": true,
+          "sessions_logged_out": [
+            "4Dwm",
+            "ctwm"
+          ]
+        },
+        "offline": {
+          "hq4_at_xdm": {
+            "changed spans": 249005,
+            "PIO spans": 1800,
+            "fills": 100,
+            "DMA uploads": 1295,
+            "DMA bytes": 31771904,
+            "FIFO stalls": 0,
+            "DMA stalls": 1520
+          },
+          "link": "no carrier",
+          "rtc_offset_seconds": 23460,
+          "serial_baud": [
+            9600,
+            1200,
+            38400,
+            9600
+          ],
+          "clean_root": true,
+          "clean_shutdown": true,
+          "components_verified": true,
+          "greeter_logo": true,
+          "sessions_logged_out": [
+            "4Dwm",
+            "ctwm"
+          ]
+        }
+      },
+      "qualification_sha256": "a499a77e166ecb2c756a63ef86347426600bcb7b43c9a763fde17375086bb0e2",
+      "configuration_sha256": "6726c44cdcfd7eb543a151e8dcd2a1d7dc715d7be2a89346276e9bb5abc0b3e9",
+      "launcher_sha256": "4c194685bf76e1d8c4f1341a08c6f41cae61269c51f5eb30ca494f4d9a0e6a03",
+      "sample_disc_sha256": "20309959dd6c1eaa694ba9890a179544d410bc3400e9a85f62547e146c05e170",
+      "sparse": {
+        "dma": {
+          "changed spans": 4,
+          "PIO spans": 4,
+          "fills": 0,
+          "DMA uploads": 0,
+          "DMA bytes": 0,
+          "FIFO stalls": 0,
+          "DMA stalls": 0
+        },
+        "pio": {
+          "changed spans": 4,
+          "PIO spans": 4,
+          "fills": 0,
+          "DMA uploads": 0,
+          "DMA bytes": 0,
+          "FIFO stalls": 0,
+          "DMA stalls": 0
+        }
+      },
+      "legacy_sparse_frame_match": true
+    }
+  },
+  "fault_checks": {
+    "solidimpact_forced_pool_setup_failure": {
+      "warmup_ms": 233.63,
+      "samples_ms": [
+        241.32,
+        213.91,
+        194.38,
+        197.64,
+        214.23,
+        214.24,
+        198.49
+      ],
+      "median_ms": 213.91,
+      "xorg_pixels": 8944,
+      "xorg_mismatches": 0,
+      "console_scroll": true,
+      "input": true,
+      "clean_shutdown": true,
+      "events": {
+        "odd": {
+          "changed spans": 3346,
+          "PIO spans": 3346,
+          "fills": 0,
+          "DMA uploads": 0,
+          "DMA bytes": 0,
+          "FIFO stalls": 0,
+          "DMA stalls": 0
+        },
+        "first": {
+          "changed spans": 1,
+          "PIO spans": 1,
+          "fills": 0,
+          "DMA uploads": 0,
+          "DMA bytes": 0,
+          "FIFO stalls": 0,
+          "DMA stalls": 0
+        },
+        "tiny": {
+          "changed spans": 1,
+          "PIO spans": 1,
+          "fills": 0,
+          "DMA uploads": 0,
+          "DMA bytes": 0,
+          "FIFO stalls": 0,
+          "DMA stalls": 0
+        },
+        "last": {
+          "changed spans": 1,
+          "PIO spans": 1,
+          "fills": 0,
+          "DMA uploads": 0,
+          "DMA bytes": 0,
+          "FIFO stalls": 0,
+          "DMA stalls": 0
+        },
+        "edge": {
+          "changed spans": 198,
+          "PIO spans": 198,
+          "fills": 0,
+          "DMA uploads": 0,
+          "DMA bytes": 0,
+          "FIFO stalls": 0,
+          "DMA stalls": 0
+        },
+        "solid": {
+          "changed spans": 1280,
+          "PIO spans": 0,
+          "fills": 1280,
+          "DMA uploads": 0,
+          "DMA bytes": 0,
+          "FIFO stalls": 0,
+          "DMA stalls": 0
+        },
+        "mixed": {
+          "changed spans": 61440,
+          "PIO spans": 61440,
+          "fills": 0,
+          "DMA uploads": 0,
+          "DMA bytes": 0,
+          "FIFO stalls": 0,
+          "DMA stalls": 0
+        }
+      }
+    },
+    "highimpact_forced_busy": {
+      "submissions": 1,
+      "stalls": 10000,
+      "completed": 0,
+      "worker_stopped": true,
+      "ttyC0_rx": 7,
+      "ttyC0_tx": 291,
+      "clean_shutdown": true
+    }
+  },
+  "matched_frame_rgb_sha256": {
+    "clear": "04f3565799674b298b43ee2f23dd01129b7da6b23ec2688a664cd13cb77db2bd",
+    "odd": "08ba66206f8b51cab82015f4333ac4f8c3f1a4bb6ea0721e69a07ed6f0673e59",
+    "first": "5be4cbf551f959dafd4df394ed0cd860a88371641e991e91ce9d83e42f980669",
+    "tiny": "c2068e0bba8a6dd0d6cd935509b891813875eeb30f3dd90e8ff29b8e360a05d2",
+    "last": "fc1f8950759524853fb52aa03d1c2efdf770287d7fdd0cd9f88be37d61525861",
+    "edge": "f3095af1b5f8539a317b083f7635bd65d1eab8566aaca2b6df45dad4514d4575",
+    "solid": "350b9685c095a9785c4cb01e9405c3384030a23377070dc0b67d64205cfbaa5a",
+    "mixed": "fd1a8b4439be530c26616e528ef8a55ff4dac87f9c58fa5b2bfbb4886ecb18c4",
+    "sparse": "795c3841fa92ec9ac7f0be6dbbbbcc8c7e03397adaab34176b514bf3e9439c18"
+  },
+  "netbsd_revision": "9d4b5a778a3d4921386c4ed67ff99eef6e0f203c",
+  "xiri_lab_revision": "f72306cdddd52e7ed3a38707d0c19dae7b73fc74",
+  "diagnostic_no_widget": {
+    "shell": true,
+    "clean_shutdown": true
+  },
+  "screenshots": {
+    "2026-12-18-octane-uploads.png": "fa3073579a785f85f173d13bf75c2e165bd46efa04fdf5aca43297c0cf6be0d4",
+    "2026-12-18-octane-uploads-6.5.22.png": "c59ff49a69a42b5871c3af3195653e821629fa1727722a7e2ad0eb8ceb6e8d44",
+    "2026-12-18-octane-uploads-6.5.30.png": "01934a81b3d1ba4b66aa04caed43829280ebf3eeca23eb34f071c61839c0e76c"
+  },
+  "sparse_check_revision": "fde0c218a19a835004595841f301c37ff3f00561",
+  "host_tests": {
+    "xiri": 165,
+    "netbsd_platforms": 18
+  }
+}

@@ -1,6 +1,6 @@
 # Octane CD-ROM and SGI Clock
 
-For manual testing, use the [newer Octane launchers](2026-12-18-octane-session.md).
+For manual testing, use the [newer Octane launchers](2026-12-18-octane-uploads.md).
 They keep these fixes and add Screen Saver and **Shut Down System**.
 The launchers below reproduce the earlier CD-ROM and Clock test.
 
