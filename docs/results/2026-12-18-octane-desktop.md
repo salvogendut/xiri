@@ -1,5 +1,9 @@
 # Octane CD-ROM and SGI Clock
 
+For manual testing, use the [newer Octane launchers](2026-12-18-octane-session.md).
+They keep these fixes and add Screen Saver and **Shut Down System**.
+The launchers below reproduce the earlier CD-ROM and Clock test.
+
 The CD-ROM icon stays visible when the tray is empty. Insert an ISO 9660
 data disc and the icon gains a disc and an ISO badge. Double-click to open
 `/CDROM` in SGI File Manager. Select the icon, hold the right mouse button

@@ -83,6 +83,17 @@ Only the opt-in `XIRI_IP30_HQ4_DMA` configuration uses the test code.
 
 ## IRIS upstream updates
 
+For the December 18 [Octane session tests](results/2026-12-18-octane-session.md),
+we fetched [upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2)
+again. IRIS `xiri` at `4f4f3697` includes it after merging
+[PR 17](https://github.com/salvogendut/iris/pull/17). Its tree matches
+the qualified `4d7666d9` build used for the desktop, power-off and cold
+boot checks. No new upstream changes were pending. NetBSD `xiri` includes
+PRs 20 and 21 at `a0fe08de`. Both desktops still use the tested PR 21
+kernel without the optional DMA diagnostic. The Xiri changes build on
+[PR 31](https://github.com/salvogendut/xiri/pull/31) and
+[PR 32](https://github.com/salvogendut/xiri/pull/32) at `aea5065`.
+
 The December 18 checks for Octane I/O and the
 [CD-ROM and SGI Clock follow-up](results/2026-12-18-octane-desktop.md)
 both found [upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2)

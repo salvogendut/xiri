@@ -19,6 +19,11 @@ restored the CD-ROM icon on both releases, including an empty tray.
 The original SGI Clock now opens from DesktopTools with the matching
 Overlay 1 fonts and a compatible Xorg and GLX pair.
 
+The [Octane session update](results/2026-12-18-octane-session.md)
+added the SGI Screen Saver presets and restored **Shut Down System** in
+both Toolchest and the desktop menu. Both releases passed the Qix idle
+and second-login tests and powered off from 4Dwm as `xiritest`.
+
 ## November 27, 2026
 
 The Indy installer gained plans for the project’s Indigo2 and Octane donors

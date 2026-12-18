@@ -846,6 +846,7 @@ exposed lost serial input during graphical login. The [follow-up checks](results
 cover the fixes on both desktop images.
 
 - [x] [Octane CD-ROM and SGI Clock](results/2026-12-18-octane-desktop.md). Check the empty drive, insert and open a data disc, eject it and launch the original animated Clock from DesktopTools on both releases.
+- [x] [Octane screen savers and shutdown](results/2026-12-18-octane-session.md). Verify Demo, idle activation and saved settings across logins. Cancel and confirm shutdown from 4Dwm as `xiritest` on both releases.
 - [x] Keep `ttyC0` input with the serial driver while getty owns the port. Verify paced input with xdm running and retain single-user console access.
 - [x] [Real-time clock, #17](https://github.com/salvogendut/NetBSD-xiri/issues/17). Read and set `iocrtc0` with network time off. Verify the changed time after a cold start.
 - [x] [IOC3 Ethernet, #18](https://github.com/salvogendut/NetBSD-xiri/issues/18). Verify DHCP, DMA transfers and interrupt counts across a cold boot. Check local xdm, 4Dwm and ctwm with the port disabled.
