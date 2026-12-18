@@ -1,0 +1,67 @@
+#!/bin/sh
+# Single-user qualification on a disposable disk, before the stock Xorg test.
+set -eu
+exec >/dev/ttyC0 2>&1
+export LIBGL_ALWAYS_INDIRECT=1
+cd /cdrom
+sh impact/install.sh
+cd - >/dev/null
+work=$(pwd)
+dir=/cdrom/impact
+server=
+app=
+stop() {
+    if [ -n "$app" ]; then kill "$app" 2>/dev/null || true; wait "$app" || true; app=; fi
+    if [ -n "$server" ]; then kill "$server" 2>/dev/null || true; wait "$server" || true; server=; fi
+}
+trap stop EXIT
+for mode in stock impact; do
+    mkdir "$mode"
+    cd "$work/$mode"
+    bin=/usr/X11R7/bin/Xorg
+    if [ "$mode" = impact ]; then
+        bin=/usr/local/libexec/xiri/xorg-impact
+        export XIRI_IMPACT_TIMING=1
+    fi
+    "$bin" :0 -config /usr/local/share/xiri/xorg.conf -nolisten tcp -noreset \
+        -nocursor -dumbSched -logfile "$work/$mode/Xorg.log" >server.out 2>&1 &
+    server=$!
+    n=0
+    until xdpyinfo >/dev/null 2>&1; do
+        kill -0 "$server" || { tail -30 server.out; exit 1; }
+        n=$((n+1)); test "$n" -lt 60 || exit 1; sleep 1
+    done
+    xset s off
+    for test in glx-mixed glx-color glx-depth32 glx-rows; do
+        "$dir/$test"
+    done
+    if [ "$mode" = impact ]; then
+        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin; do
+            test -s "$file"
+            cmp "../stock/$file" "$file"
+            sha256 "$file"
+        done
+        echo IMPACT_READBACK_PASS
+        XIRI_WINDOW_STREAM=1 "$dir/window-cycle"
+        echo IMPACT_GEARS_START
+        glxgears -geometry 300x300+80+64 >gears.log 2>&1 &
+        app=$!
+        sleep 12
+        kill -0 "$app"
+    fi
+    stop
+    if [ "$mode" = impact ]; then
+        # The zero-triangle path is the normal software swap, e.g. under
+        # another client's window. Count both from Xorg's own log.
+        awk '/IMPACT swap / {
+            sub(/^.*IMPACT swap /, "")
+            if (($2==300 && $3==300 && $4>0)) { gears++; triangles+=$4 }
+            if ($2==301 && $3==300 && $4==2) window++
+            if ($2==304 && $3==300 && $4==0) clipped++
+        } END {
+            if (gears<2 || !window || !clipped) exit 1
+            print "IMPACT_GLX_PASS",gears,triangles,window,clipped
+        }' server.out
+    fi
+    cd "$work"
+done

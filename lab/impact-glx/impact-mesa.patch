@@ -1,0 +1,260 @@
+--- a/gallium/drivers/softpipe/sp_clear.c
++++ b/gallium/drivers/softpipe/sp_clear.c
+@@ -70,6 +70,9 @@
+    softpipe_update_derived(softpipe, PIPE_PRIM_TRIANGLES); /* not needed?? */
+ #endif
+ 
++   if ((buffers & PIPE_CLEAR_COLOR0) && (buffers & PIPE_CLEAR_DEPTH))
++      sp_impact_discard(softpipe->cbuf_cache[0], softpipe->zsbuf_cache);
++
+    if (buffers & PIPE_CLEAR_COLOR) {
+       for (i = 0; i < softpipe->framebuffer.nr_cbufs; i++) {
+          if (buffers & (PIPE_CLEAR_COLOR0 << i)) {
+--- a/gallium/drivers/softpipe/sp_flush.c
++++ b/gallium/drivers/softpipe/sp_flush.c
+@@ -75,7 +75,7 @@
+       softpipe_resource(z->transfer[0]->resource)->private_rows;
+    for (i = 0; i < softpipe->framebuffer.nr_cbufs; i++) {
+       struct softpipe_tile_cache *c = softpipe->cbuf_cache[i];
+-      if (!c)
++      if (!c || c->impact)
+          continue;
+       if (retain && c->row_partner == z) {
+          struct softpipe_resource *spr = softpipe_resource(c->transfer[0]->resource);
+@@ -93,11 +93,11 @@
+       struct pipe_surface *cs = softpipe->framebuffer.cbufs[0];
+       if (cs && softpipe_resource(cs->texture)->newport)
+          ++softpipe_resource(cs->texture)->newport->kept;
+-   } else if (z) {
++   } else if (z && !z->impact) {
+       sp_flush_tile_cache(z);
+    }
+ 
+-   softpipe->dirty_render_cache = retain;
++   softpipe->dirty_render_cache = retain || (z && z->impact);
+ 
+    /* Enable to dump BMPs of the color/depth buffers each frame */
+ #if 0
+--- a/gallium/drivers/softpipe/sp_setup.c
++++ b/gallium/drivers/softpipe/sp_setup.c
+@@ -123,6 +123,7 @@
+ 
+ #include "row-visibility.h"
+ #include "row-raster.h"
++#include "impact-mesa.h"
+ 
+ 
+ 
+@@ -867,6 +868,8 @@
+ 
+    setup_tri_coefficients( setup );
+    setup_tri_edges( setup );
++   if (impact_tri(setup, v0, v1, v2))
++      return;
+    if (setup->rows) {
+       row_color_prepare(setup, det);
+       row_depth_prepare(setup);
+--- a/gallium/drivers/softpipe/sp_texture.c
++++ b/gallium/drivers/softpipe/sp_texture.c
+@@ -214,6 +214,7 @@
+       align_free(spr->data);
+    }
+ 
++   sp_impact_free(spr->impact);
+    if (spr->newport) {
+       free(spr->newport->commands);
+       free(spr->newport->spans);
+--- a/gallium/drivers/softpipe/sp_texture.h
++++ b/gallium/drivers/softpipe/sp_texture.h
+@@ -67,6 +67,8 @@
+ 
+    unsigned timestamp;
+    struct newport_frame *newport;
++   bool impact_back;
++   struct impact_batch *impact;
+    /* Exclusive DRI attachment, disabled on overlapping maps. */
+    bool private_rows, mapped_rows;
+    struct softpipe_tile_cache *held_rows;
+--- a/gallium/drivers/softpipe/sp_tile_cache.c
++++ b/gallium/drivers/softpipe/sp_tile_cache.c
+@@ -146,11 +146,13 @@
+    if (tc) {
+       uint pos;
+ 
++      if (tc->impact)
++         sp_impact_resolve(tc->impact);
+       for (pos = 0; pos < ARRAY_SIZE(tc->entries); pos++) {
+          /*assert(tc->entries[pos].x < 0);*/
+          FREE( tc->entries[pos] );
+       }
+-      if (tc->row_pending || tc->row_partner)
++      if (tc->impact || tc->row_pending || tc->row_partner)
+          sp_resolve_rows(tc);
+       FREE(tc->visibility);
+       FREE( tc->tile );
+@@ -184,7 +186,7 @@
+    if (tc->num_maps) {
+       if (ps == tc->surface)
+          return;
+-      if (tc->row_pending || tc->row_partner)
++      if (tc->impact || tc->row_pending || tc->row_partner)
+          sp_resolve_rows(tc);
+ 
+       for (i = 0; i < tc->num_maps; i++) {
+@@ -478,6 +480,10 @@
+ void
+ sp_resolve_rows(struct softpipe_tile_cache *tc)
+ {
++   if (tc->impact) {
++      sp_impact_resolve(tc->impact);
++      return;
++   }
+    if (tc->row_partner) {
+       struct softpipe_tile_cache *c = tc->row_pending ? tc->row_partner : tc;
+       struct softpipe_tile_cache *z = c->row_partner;
+@@ -498,7 +504,7 @@
+ sp_flush_tile_cache(struct softpipe_tile_cache *tc)
+ {
+    int inuse = 0, pos;
+-   if (tc->row_pending || tc->row_partner)
++   if (tc->impact || tc->row_pending || tc->row_partner)
+       sp_resolve_rows(tc);
+    tc->row_clear = false;
+    int i;
+@@ -694,6 +700,8 @@
+ {
+    uint pos;
+ 
++   if (tc->impact)
++      sp_impact_resolve(tc->impact);
+    if (tc->row_partner) {
+       if (tc->row_pending) {
+          /* A depth-only clear must preserve previous color. */
+--- a/gallium/drivers/softpipe/sp_tile_cache.h
++++ b/gallium/drivers/softpipe/sp_tile_cache.h
+@@ -34,6 +34,11 @@
+ 
+ 
+ struct softpipe_tile_cache;
++struct impact_batch;
++void sp_impact_free(struct impact_batch *);
++void sp_impact_resolve(struct impact_batch *);
++void sp_impact_discard(struct softpipe_tile_cache *, struct softpipe_tile_cache *);
++const struct hq4_frame *sp_impact_frame(struct softpipe_tile_cache *);
+ 
+ 
+ /**
+@@ -87,6 +92,7 @@
+    void **transfer_map;
+    int num_maps;
+    bool rows_current;  /* mapped rows include all outstanding tile writes */
++   struct impact_batch *impact;
+    bool row_clear, row_pending;
+    struct row_visibility *visibility;
+    struct softpipe_tile_cache *row_partner;
+@@ -158,7 +164,7 @@
+                    int x, int y, int layer )
+ {
+    union tile_address addr = tile_address( x, y, layer );
+-   if (tc->row_pending || tc->row_partner)
++   if (tc->impact || tc->row_pending || tc->row_partner)
+       sp_resolve_rows(tc);
+    tc->row_clear = tc->rows_current = false;
+ 
+--- a/gallium/include/row-raster.h
++++ b/gallium/include/row-raster.h
+@@ -25,7 +25,7 @@
+  * all side effects, partial writes, nonidentity swizzles and modifiers.
+  */
+ static unsigned
+-row_shader(struct softpipe_context *sp, const float **uniform)
++row_shader(struct softpipe_context *sp, const float **uniform, bool flat)
+ {
+    const struct tgsi_exec_machine *m = sp->fs_machine;
+    const struct tgsi_shader_info *info = &sp->fs_variant->info;
+@@ -62,7 +62,7 @@
+        !info->input_cylindrical_wrap[0] &&
+        (info->input_interpolate[0] == TGSI_INTERPOLATE_PERSPECTIVE ||
+         (info->input_interpolate[0] == TGSI_INTERPOLATE_COLOR &&
+-         !sp->rasterizer->flatshade)))
++         (!sp->rasterizer->flatshade || flat))))
+       return 2;
+    return 0;
+ }
+@@ -104,7 +104,7 @@
+        (cs->format != PIPE_FORMAT_RGBX8888_UNORM && cs->format != PIPE_FORMAT_RGBA8888_UNORM) ||
+        zs->format != PIPE_FORMAT_Z32_UNORM ||
+        !row_mapped(c, cs, fb) || !row_mapped(z, zs, fb) ||
+-       !row_shader(sp, &uniform))
++       !row_shader(sp, &uniform, false))
+       return;
+    setup->rows = f;
+    setup->row_alpha = cs->format == PIPE_FORMAT_RGBA8888_UNORM;
+--- a/gallium/state_trackers/dri/drisw.c
++++ b/gallium/state_trackers/dri/drisw.c
+@@ -37,6 +37,7 @@
+ 
+ #include "dri_screen.h"
+ #include "postdepth-dri.h"
++#include "impact-loader.h"
+ #include "softpipe/sp_texture.h"
+ #include "softpipe/sp_tile_cache.h"
+ #include "dri_context.h"
+@@ -251,6 +252,18 @@
+ 
+       ctx->st->flush(ctx->st, ST_FLUSH_FRONT, NULL);
+ 
++      const struct impact_loader *loader = dPriv->driScreenPriv->impact;
++      if (loader && !ctx->pp && !dri_screen(drawable->sPriv)->swrast_no_present &&
++          !strcmp(ptex->screen->get_name(ptex->screen), "softpipe")) {
++         struct softpipe_resource *spr = softpipe_resource(ptex);
++         const struct hq4_frame *f = sp_impact_frame(spr->held_rows);
++         if (f && spr->private_rows && spr->impact_back &&
++             f->width == ptex->width0 && f->height == ptex->height0 &&
++             loader->present(dPriv->loaderPrivate, f)) {
++            drisw_invalidate_drawable(dPriv);
++            return;
++         }
++      }
+       drisw_copy_to_front(dPriv, ptex);
+    }
+ }
+@@ -366,6 +379,17 @@
+             screen->base.screen->resource_create(screen->base.screen, &templ);
+ 
+       struct pipe_resource *res = drawable->textures[statts[i]];
++      if (drawable->sPriv->impact && loader->base.version == 1 && res &&
++          width <= 1280 && height <= 1024 &&
++          !strcmp(res->screen->get_name(res->screen), "softpipe")) {
++         struct softpipe_resource *spr = softpipe_resource(res);
++         if (statts[i] == ST_ATTACHMENT_BACK_LEFT)
++            spr->impact_back = spr->private_rows = true;
++         if (statts[i] == ST_ATTACHMENT_DEPTH_STENCIL &&
++             res->bind == PIPE_BIND_DEPTH_STENCIL && res->format == PIPE_FORMAT_Z32_UNORM)
++            spr->private_rows = true;
++         continue;
++      }
+       const char *enabled = getenv("XIRI_NEWPORT_POSTDEPTH");
+       if (statts[i] == ST_ATTACHMENT_DEPTH_STENCIL && res && enabled && !strcmp(enabled, "1") &&
+           res->bind == PIPE_BIND_DEPTH_STENCIL && res->format == PIPE_FORMAT_Z32_UNORM &&
+--- a/mesa/drivers/dri/common/dri_util.c
++++ b/mesa/drivers/dri/common/dri_util.c
+@@ -69,6 +69,8 @@
+     int i;
+ 
+     for (i = 0; extensions[i]; i++) {
++	if (!strcmp(extensions[i]->name, "XiriImpactLoader") && extensions[i]->version == 1)
++            psp->impact = (const struct impact_loader *)extensions[i];
+ 	if (!strcmp(extensions[i]->name, "XIRI_NewportRedLow") && extensions[i]->version == 1)
+             psp->newport_red_low = true;
+ 	if (strcmp(extensions[i]->name, __DRI_DRI2_LOADER) == 0)
+--- a/mesa/drivers/dri/common/dri_util.h
++++ b/mesa/drivers/dri/common/dri_util.h
+@@ -225,6 +225,7 @@
+ 
+     unsigned int api_mask;
+     bool newport_red_low;
++    const struct impact_loader *impact;
+ };
+ 
+ /**

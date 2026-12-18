@@ -1,0 +1,123 @@
+--- a/glx/glxdriswrast.c
++++ b/glx/glxdriswrast.c
+@@ -45,6 +45,7 @@
+ #include "os.h"
+ 
+ #include "glxserver.h"
++#include "impact-loader.h"
+ #include "glxutil.h"
+ #include "glxdricommon.h"
+ 
+@@ -351,7 +352,7 @@
+     DrawablePtr pDraw = drawable->base.pDraw;
+ 
+     *x = pDraw->x;
+-    *y = pDraw->x;
++    *y = pDraw->y;
+     *w = pDraw->width;
+     *h = pDraw->height;
+ }
+@@ -380,6 +381,9 @@
+ 
+     gc->ops->PutImage(pDraw, gc, pDraw->depth,
+ 		      x, y, w, h, 0, ZPixmap, data);
++    if (op == __DRI_SWRAST_IMAGE_OP_SWAP && getenv("XIRI_IMPACT_TIMING"))
++        ErrorF("IMPACT swap %lu %d %d 0 0\n",
++               (unsigned long)GetTimeInMillis(), w, h);
+ }
+ 
+ static void
+@@ -400,6 +404,43 @@
+     swrastGetDrawableInfo,
+     swrastPutImage,
+     swrastGetImage
++};
++
++/* Only private indirect GLX windows with the wsfb screen's visual qualify.
++ * A rejection returns to Mesa's normal image delivery and clip handling. */
++static int
++impactPresent(void *private, const struct hq4_frame *frame)
++{
++    __GLXDRIdrawable *drawable = private;
++    DrawablePtr d = drawable->base.pDraw;
++    GCPtr gc = drawable->swapgc;
++    typedef Bool (*Present)(DrawablePtr, RegionPtr, const struct hq4_frame *);
++    Present present = (Present)dlsym(RTLD_DEFAULT, "WsfbImpactSwap");
++
++    if (!present || drawable->base.type != GLX_DRAWABLE_WINDOW ||
++        drawable->base.config->redMask != 0xff0000 ||
++        drawable->base.config->greenMask != 0xff00 ||
++        drawable->base.config->blueMask != 0xff)
++        return FALSE;
++    ValidateGC(d, gc);
++    Bool timing = getenv("XIRI_IMPACT_TIMING") != NULL;
++    CARD32 start = timing ? GetTimeInMillis() : 0;
++    if (!present(d, gc->pCompositeClip, frame))
++        return FALSE;
++    if (timing) {
++        CARD32 end = GetTimeInMillis();
++        ErrorF("IMPACT swap %lu %u %u %u %lu\n", (unsigned long)end,
++               d->width, d->height, frame->triangles, (unsigned long)(CARD32)(end - start));
++    }
++    return TRUE;
++}
++
++static const struct impact_loader impactLoader = {
++    { XIRI_IMPACT_LOADER, 1 }, impactPresent
++};
++
++static const __DRIextension *impact_extensions[] = {
++    &systemTimeExtension.base, &swrastLoaderExtension.base, &impactLoader.base, NULL
+ };
+ 
+ static const __DRIextension *loader_extensions[] = {
+@@ -458,8 +499,14 @@
+     screen->base.swapInterval   = NULL;
+     screen->base.pScreen       = pScreen;
+ 
+-    snprintf(filename, sizeof filename,
+-	     "%s/%s_dri.so", dri_driver_path, driverName);
++    const char *enabled = getenv("XIRI_IMPACT");
++    Bool impact = enabled && !strcmp(enabled, "1") &&
++                  dlsym(RTLD_DEFAULT, "WsfbImpactSwap");
++    /* The private loader and Mesa driver travel together. Leave the
++     * stock DRI directory available to normal X servers and clients. */
++    const char *dir = impact ? "/usr/local/lib/xiri-impact-glx/modules/dri"
++                             : dri_driver_path;
++    snprintf(filename, sizeof filename, "%s/%s_dri.so", dir, driverName);
+ 
+     screen->driver = dlopen(filename, RTLD_LAZY | RTLD_LOCAL);
+     if (screen->driver == NULL) {
+@@ -494,7 +541,7 @@
+ 
+     screen->driScreen =
+ 	(*screen->swrast->createNewScreen)(pScreen->myNum,
+-					   loader_extensions,
++					   impact ? impact_extensions : loader_extensions,
+ 					   &driConfigs,
+ 					   screen);
+ 
+@@ -532,7 +579,7 @@
+     return NULL;
+ }
+ 
+-_X_EXPORT __GLXprovider __glXDRISWRastProvider = {
++_X_EXPORT __GLXprovider __glXImpactProvider = {
+     __glXDRIscreenProbe,
+     "DRISWRAST",
+     NULL
+--- a/hw/xfree86/dixmods/glxmodule.c
++++ b/hw/xfree86/dixmods/glxmodule.c
+@@ -85,7 +85,11 @@
+ 
+     setupDone = TRUE;
+ 
+-    provider = LoaderSymbol("__glXDRISWRastProvider");
++    /* Xorg also exports the standard provider. Select this module's
++     * implementation explicitly when testing the IMPACT loader. */
++    const char *impact = getenv("XIRI_IMPACT");
++    provider = LoaderSymbol(impact && !strcmp(impact, "1") ?
++                            "__glXImpactProvider" : "__glXDRISWRastProvider");
+     if (provider == NULL)
+ 	return NULL;
+     GlxPushProvider(provider);

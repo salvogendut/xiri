@@ -1,0 +1,58 @@
+"""Compare every displayed RGB byte with genfb after each GE11 swap."""
+import hashlib
+import json
+import re
+import subprocess
+import time
+
+from PIL import Image
+
+
+def check_present(lab, ci, out):
+    start = lab.offset
+
+    def wait(pattern):
+        match = lab.wait(r'(?m)^(?:' + pattern + r'|OCTANE_X_RC=\d+|panic:|.*HQ4 presentation timeout.*)\n', 150)
+        if not re.fullmatch(pattern, match[0].strip()):
+            raise ValueError(f'presentation failed: {match[0]}')
+        return match
+
+    wait('IP30_FP_DELAY_PASS')
+    wait('HQ4_REJECT_PASS')
+    cases = []
+    for i, (x, y, w, h) in enumerate(((117, 203, 413, 239), (117, 203, 413, 239),
+                                       (867, 785, 413, 239), (0, 0, 896, 696))):
+        match = wait(fr'FRAME {i} ([0-9a-f]{{8}}) ([0-9a-f]{{8}}) ([0-9a-f]{{8}}) ([0-9a-f]{{64}})')
+        path = out / f'present-{i}.png'
+        deadline = time.monotonic() + 5
+        observed = None
+        while time.monotonic() < deadline:
+            reply = subprocess.run([ci, '--json', '--socket', lab.socket_path,
+                                    'screenshot', path], check=True, timeout=10,
+                                   capture_output=True, text=True)
+            if json.loads(reply.stdout).get('fresh') is True:
+                with Image.open(path) as raw:
+                    rgb = raw.convert('RGB')
+                data = bytearray(rgb.tobytes('raw', 'XRGB'))
+                data[::4] = bytes(len(data)//4)
+                observed = hashlib.sha256(data).hexdigest()
+                if observed == match[4]:
+                    break
+            time.sleep(.10)
+        if observed != match[4]:
+            raise ValueError(f'frame {i} display {observed} != mapped pixels {match[4]}')
+        near = (0, 255 if i in (1, 2) else 0, 255)
+        samples = {(x, y): (0, 255, 0), (x+w//2, y+h//2): near,
+                   (x+w//2, y+h-1): (255, 0, 0), (925, 222): (33, 53, 75)}
+        if i in (1, 2):
+            samples[0, 0] = (241, 173, 72)
+        if i == 2:
+            samples[323, 322] = near
+        for position, expected in samples.items():
+            if rgb.getpixel(position) != expected:
+                raise ValueError(f'frame {i} at {position}: {rgb.getpixel(position)} != {expected}')
+        cases.append(observed)
+        lab.send('continue')
+    wait('HQ4_PRESENT_PASS')
+    elapsed = int(re.search(r'PRESENT_MS (\d+)', lab.serial_text()[start:])[1])
+    return dict(mapped_xrgb_sha256=cases, repeated_frames=30, milliseconds=elapsed)

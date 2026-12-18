@@ -295,6 +295,8 @@ def verify_observer(path):
     print(f'{len(changes)} confirmed changes in 30 s, {len(changes)/30:.2f} visible FPS, '
           f'{len(times)} samples, median gap {median(gaps)/1000:.2f} ms, '
           f'maximum gap {max(gaps)/1000:.2f} ms')
+    return dict(changes=len(changes), seconds=30, visible_fps=len(changes)/30,
+                samples=len(times), median_us=median(gaps), maximum_us=max(gaps))
 
 
 if __name__ == '__main__':

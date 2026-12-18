@@ -21,6 +21,16 @@ if [ "${1-}" = uploads ]; then
     cc -O2 -Wall -Wextra -Werror -o uploads /cdrom/uploads.c
     ./uploads </dev/ttyC0 >/dev/ttyC0
 fi
+if [ -f /cdrom/present.c ]; then
+    cc -O2 -Wall -Wextra -Werror -o fp-delay /cdrom/fp-delay.c -lm
+    ./fp-delay >/dev/ttyC0
+    cc -O2 -Wall -Wextra -Werror -o present /cdrom/present.c
+    ./present </dev/ttyC0 >/dev/ttyC0
+    vmstat -ev | grep '^hq4fb0 GE'
+fi
+if [ -f /cdrom/impact/check.sh ]; then
+    sh /cdrom/impact/check.sh
+fi
 echo XIRI_START_XORG
 Xorg :0 -config /cdrom/xorg.conf -logfile "$work/Xorg.log" -nolisten tcp -noreset >server.log 2>&1 &
 server=$!

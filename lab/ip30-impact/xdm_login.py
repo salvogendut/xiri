@@ -32,7 +32,8 @@ def focus_terminal(lab, wm):
         time.sleep(.4)
 
 
-def qualify(lab, out, *, measure_redraw=False, before_shutdown=None, xdm_started=False):
+def qualify(lab, out, *, measure_redraw=False, before_shutdown=None,
+            xdm_started=False, maze_observer=None, maze_software=False):
     screen = out / 'current.png'
     results = {'sessions': [], 'screenshots': {}}
     # Each cold boot must write its own evidence, including on the same disk.
@@ -91,6 +92,10 @@ def qualify(lab, out, *, measure_redraw=False, before_shutdown=None, xdm_started
     if not xdm_started:
         lab.wait('Starting xdm.', 480)
     wait_screen('greeter')
+    if maze_software:
+        from maze_check import use_stock_xdm
+        use_stock_xdm(lab)
+        wait_screen('greeter')
     if 'scanning_enabled=false' in lab.monitor_command('ps2 status'):
         raise RuntimeError('IRIS PS/2 keyboard unavailable, check the headless setting')
     save('xdm-greeter')
@@ -121,6 +126,11 @@ def qualify(lab, out, *, measure_redraw=False, before_shutdown=None, xdm_started
         key(f'clear; cat "$HOME/{proof_file}"; /sbin/sysctl hw.model')
         time.sleep(3)
         save(shot)
+        if maze_observer and wm == '4Dwm':
+            import maze_check
+            results['maze'] = maze_check.exercise(
+                lab, out, maze_observer, key, frame, save, proof_file + '.maze')
+            focus_terminal(lab, wm)
         if measure_redraw and wm == '4Dwm':
             from redraw import measure
             results['redraw'] = measure(lab, out)
@@ -151,6 +161,9 @@ def qualify(lab, out, *, measure_redraw=False, before_shutdown=None, xdm_started
     key('(id -u; sysctl -n hw.model; sysctl -n kern.securelevel; modstat | grep "^compat_irix_o32 "; echo OCTANE_ADMIN_OK) >/dev/ttyC0')
     admin = lab.wait(r'(?:^|\n)0\nIP30\n1\n(compat_irix_o32[^\n]+)\nOCTANE_ADMIN_OK\n', 45)
     results['module'] = admin[1]
+    if maze_observer:
+        results['maze'].update(maze_check.verify(lab, key, proof_file + '.maze',
+                                                  software=maze_software))
     if before_shutdown is not None:
         before_shutdown(key)
     key('shutdown -h now')

@@ -71,6 +71,40 @@ class OctaneIOTests(unittest.TestCase):
                     {'name': 'optical', 'type': 'cdrom', 'at': 'scsi1/t6'}])
                 self.assertEqual(config['scsi']['1'], {'path': 'netbsd-xiri.chd', 'overlay': True})
 
+    def test_graphics_upgrade_retains_desktop_checks_and_pins_emulator(self):
+        baseline = dict(components={'session-guard': 'guard', 'iris': 'old', 'cdromd': 'cd'})
+        graphics = {'iris': 'new', 'impact/xorg-impact': 'gl'}
+        self.assertEqual(package.installed_components(baseline, dict(components=graphics)),
+                         {'session-guard': 'guard', 'cdromd': 'cd', **graphics})
+        self.assertEqual(package.installed_components(baseline, dict(components={'iris': 'new'})),
+                         {'iris': 'new'})
+        self.assertEqual(package.installed_components(baseline, {}), {})
+        self.assertEqual(baseline['components']['iris'], 'old')
+        with TemporaryDirectory() as work:
+            root = Path(work)/'native/desktop'
+            root.mkdir(parents=True)
+            package.write_configuration(root, '6.5.30', 'highimpact')
+            self.assertFalse((root/'iris.sha256').exists())
+            config = (root/'iris.toml').read_bytes()
+            emulator = Path(work)/'emulators/iris-xiri-test/accelerated/iris'
+            emulator.parent.mkdir(parents=True)
+            emulator.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            emulator.chmod(0o755)
+            digest = io.sha256(emulator)
+            package.write_configuration(root, '6.5.30', 'highimpact', session=True,
+                                        impact_iris=digest, maze=True)
+            self.assertEqual(config, (root/'iris.toml').read_bytes())
+            self.assertEqual((root/'iris.sha256').read_text(), digest + '\n')
+            for item in ('disable-impact-glx', 'Demos -> maze', 'Shut Down System'):
+                self.assertIn(item, (root/'README.txt').read_text())
+            command = [root/'run-iris.sh', '--config-show']
+            launch = subprocess.run(command, cwd=work, env={}, capture_output=True, text=True, check=True)
+            self.assertEqual(launch.stdout.splitlines(), ['--config', 'iris.toml', '--config-show'])
+            emulator.write_text('#!/bin/sh\nexit 0\n')
+            refusal = subprocess.run(command, cwd=work, env={}, capture_output=True, text=True)
+            self.assertNotEqual(refusal.returncode, 0)
+            self.assertIn('Matching IMPACT build missing', refusal.stderr)
+
     def test_session_is_opt_in_and_keeps_the_same_iris_configuration(self):
         with TemporaryDirectory() as work:
             root = Path(work)

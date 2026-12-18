@@ -1,0 +1,11 @@
+#!/bin/sh
+# Native xdm invokes this with the normal screen and authorization arguments.
+set -eu
+modules=/usr/local/lib/xiri-impact-glx/modules
+if [ ! -e /etc/xiri/disable-impact-glx ] && [ -f "$modules/dri/swrast_dri.so" ] &&
+   [ -f "$modules/extensions/libglx.so" ] && [ -f "$modules/drivers/wsfb_drv.so" ]; then
+    export XIRI_IMPACT=1 SOFTPIPE_TRANSFORM=true SOFTPIPE_BATCH=true
+    export SOFTPIPE_CONSTANT_SPANS=true SOFTPIPE_Z32_LEQUAL=true
+    set -- "$@" -modulepath "$modules,/usr/X11R7/lib/modules"
+fi
+exec /usr/X11R7/bin/Xorg "$@"

@@ -133,13 +133,22 @@ overlay = true
 mode = "nat"
 tftp_dir = {json.dumps(str(args.kernel.resolve().parent))}
 '''
+    if args.gears_observer:
+        inputs[str(args.gears_observer.resolve())] = sha256(args.gears_observer)
+        config = config.replace('ci = true', 'ci = true\nci_display = true')
     if args.xorg or args.desktop:
         if args.desktop:
             import desktop
             media = desktop.prepare(out, args.desktop, args.vendor_asa)
         else:
             import xorg
-            media = xorg.prepare(out)
+            files = {}
+            if args.impact_glx:
+                from graphics_media import bundle_files
+                files = bundle_files(args.impact_glx, tests=True)
+                for item in files.values():
+                    inputs[str(item.resolve())] = sha256(item)
+            media = xorg.prepare(out, args.netbsd if args.present else None, files)
         config += '[scsi.4]\ncdrom = true\npath = ' + json.dumps(str(media)) + '\n'
     lab = probe.Lab(SimpleNamespace(mode='ci', debugger=False), out, config_text=config,
                     working_directory=out, scsi1_from_config=True)
@@ -158,7 +167,7 @@ tftp_dir = {json.dumps(str(args.kernel.resolve().parent))}
         lab.wait('Enter pathname of shell', 240)
         serial = lab.serial_text()
         if 'XIRI_IP30_M3D2_READY isp=2 scsibus=2' not in serial or re.search(
-                r'XIRI_IP30_\w+_FAILED|panic:|HQ4 (?:FIFO|upload) timeout', serial):
+                r'XIRI_IP30_\w+_FAILED|panic:|HQ4 (?:FIFO|upload|presentation) timeout', serial):
             raise ValueError('native platform check failed before the shell')
         result['scsi_ready'] = True
         kernels = ['XIRI_IP30_DESKTOP']
@@ -187,7 +196,9 @@ tftp_dir = {json.dumps(str(args.kernel.resolve().parent))}
             result['shell_scanout'] = capture(lab, probe.CI, out/'shell.png', font,
                                               ['Octane console ready', 'on / type ffs (read-only'])
         if args.xorg:
-            result['xorg'] = xorg.run(lab, probe.CI, out, uploads=args.uploads)
+            result['xorg'] = xorg.run(lab, probe.CI, out, uploads=args.uploads,
+                                      present=args.present, glx=bool(args.impact_glx),
+                                      observer=args.gears_observer)
             if args.check_frame:
                 result['restored_console'], result['scroll'] = check_restored_console(
                     lab, probe.CI, out, args.netbsd, font)
@@ -196,7 +207,7 @@ tftp_dir = {json.dumps(str(args.kernel.resolve().parent))}
         lab.send('shutdown -h now')
         lab.wait('unmounting done', 90)
         lab.wait(r'Option\?', 30)
-        if re.search(r'HQ4 (?:FIFO|upload) timeout|panic:', lab.serial_text()):
+        if re.search(r'HQ4 (?:FIFO|upload|presentation) timeout|panic:', lab.serial_text()):
             raise ValueError('framebuffer or kernel failure during the check')
         result.update(clean_shutdown=True, initial_root_read_only=True,
                       read_only_root=not (args.xorg or args.desktop), status='passed')

@@ -1,0 +1,117 @@
+"""Verify IMPACT swaps on scanout independently of Mesa and XGetImage."""
+import json
+import re
+import subprocess
+import time
+
+from PIL import Image, ImageChops
+
+STAGES = ('second flip', 'third flip', 'patch flip', 'after read', 'covered',
+          'moved before redraw', 'moved flip', 'closed')
+
+
+def expected(stage):
+    purple, orange, green = (98, 33, 178), (209, 82, 37), (49, 156, 98)
+    image = Image.new('RGB', (1280, 1024))
+    if stage == 'closed':
+        return image
+    box = (480, 364, 781, 664) if stage.startswith('moved') else (80, 64, 381, 364)
+    colour = (purple if stage in ('second flip', 'patch flip') else
+              green if stage in ('covered', 'moved flip') else orange)
+    image.paste(colour, box)
+    if stage == 'patch flip':
+        image.paste((19, 229, 52), (152, 276, 165, 283))
+    if stage == 'covered':
+        # The calibrated Xorg screen's white scanout value is 254.
+        image.paste((254, 254, 254), (120, 100, 180, 140))
+    return image
+
+
+def gears_visible(image):
+    bounds = image.getbbox()
+    if not bounds or bounds[0] < 80 or bounds[1] < 64 or bounds[2] > 380 or bounds[3] > 364:
+        return False
+    colours = image.crop(bounds).getcolors(300*300)
+    return all(sum(n for n, rgb in colours if rgb[i] > 80 and
+                   rgb[i] > max(rgb[(i+1) % 3], rgb[(i+2) % 3])) > 1500 for i in range(3))
+
+
+def visible_gears(path):
+    """Count only RGB gear images that survive at least two host polls."""
+    lines = path.read_text().splitlines()
+    if not lines or lines[0] != 'us hash red green blue':
+        raise ValueError('expected an observe-window --gears trace')
+    last_time, previous, stable = -1, None, None
+    samples = changes = 0
+    for line in lines[1:]:
+        stamp, digest, *channels = line.split()
+        t = int(stamp)
+        if t < 0 or t <= last_time or not re.fullmatch('[a-f0-9]{16}', digest):
+            raise ValueError('invalid gears sample')
+        last_time = t
+        if t >= 8_000_000:
+            break
+        # The observer samples every second pixel along each axis.
+        counts = list(map(int, channels))
+        if len(counts) != 3 or min(counts) < 250 or sum(counts) > 150**2:
+            raise ValueError(f'partial or missing RGB gears at {t} us')
+        if digest == previous and stable != digest:
+            changes += stable is not None
+            stable = digest
+        samples += 1
+        previous = digest
+    if not changes or last_time < 8_000_000:
+        raise ValueError('need eight seconds of moving gears')
+    return dict(changes=changes, seconds=8, samples=samples, visible_fps=changes/8)
+
+
+def check(lab, ci, out, observer=None):
+    start = lab.offset
+
+    def wait(pattern):
+        match = lab.wait(r'(?m)^(?:' + pattern + r'|OCTANE_X_RC=\d+|panic:.*)\n', 240)
+        if not re.fullmatch(pattern, match[0].strip()):
+            raise ValueError(f'IMPACT GLX check failed: {match[0]}')
+        return match
+
+    def capture(name, valid, timeout):
+        path = out / (name + '.png')
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            reply = subprocess.run([ci, '--json', '--socket', lab.socket_path,
+                                    'screenshot', path], check=True, timeout=10,
+                                   capture_output=True, text=True)
+            if json.loads(reply.stdout).get('fresh') is True:
+                with Image.open(path) as raw:
+                    image = raw.convert('RGB')
+                if image.size == (1280, 1024) and valid(image):
+                    return image
+            time.sleep(.10)
+        raise ValueError(f'unexpected IMPACT display at {name}')
+
+    wait('IMPACT_READBACK_PASS')
+    digests = dict(re.findall(r'SHA256 \(([^)]+)\) = ([a-f0-9]{64})',
+                              lab.serial_text()[start:lab.offset]))
+    if len(digests) != 6:
+        raise ValueError('missing GLX readback checksums')
+    for stage in STAGES:
+        wait('Newport window test: ' + stage)
+        reference = expected(stage)
+        capture(stage.replace(' ', '-'),
+                lambda image: not ImageChops.difference(image, reference).getbbox(), 1.8)
+    wait('IMPACT_GEARS_START')
+    first = capture('gears', gears_visible, 8)
+    capture('gears-moved', lambda im: gears_visible(im) and
+            ImageChops.difference(im, first).getbbox(), 3)
+    motion = {}
+    if observer:
+        pid = (out/'emulator.pid').read_text().strip()
+        trace = out/'gears-observed'
+        with trace.open('w') as stream:
+            subprocess.run([observer, pid, '80', '64', '9', '--gears'], stdout=stream,
+                           check=True, timeout=15)
+        motion['visible_gears'] = visible_gears(trace)
+    counts = wait(r'IMPACT_GLX_PASS (\d+) (\d+) (\d+) (\d+)')
+    return dict(readbacks=digests, stages=STAGES, gears_swaps=int(counts[1]),
+                gears_triangles=int(counts[2]), window_swaps=int(counts[3]),
+                software_swaps=int(counts[4]), **motion)

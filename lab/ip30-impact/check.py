@@ -41,6 +41,12 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--wsdisplay', action='store_true', help='verify kernel and shell text on wsdisplay')
     mode.add_argument('--xorg', action='store_true', help='check IOC3 input and full-screen wsfb')
+    parser.add_argument('--impact-glx', type=Path, metavar='BUNDLE',
+                        help='compare stock and IMPACT GLX, window clipping and glxgears')
+    parser.add_argument('--gears-observer', type=Path, metavar='PROGRAM',
+                        help='time visible glxgears updates on an unscaled, private X display')
+    parser.add_argument('--present', action='store_true',
+                        help='test bounded GE11 swaps and framebuffer coherence before --xorg')
     parser.add_argument('--uploads', choices=('legacy', 'pio', 'dma'),
                         help='check and time mapped pixel uploads before --xorg')
     parser.add_argument('--check-frame', action='store_true',
@@ -57,6 +63,12 @@ def main():
     args = parser.parse_args()
     if args.uploads and not args.xorg:
         parser.error('--uploads requires --xorg')
+    if args.impact_glx and not args.xorg:
+        parser.error('--impact-glx requires --xorg')
+    if args.gears_observer and not args.impact_glx:
+        parser.error('--gears-observer requires --impact-glx')
+    if args.present and not args.xorg:
+        parser.error('--present requires --xorg')
     if args.check_frame and not args.xorg:
         parser.error('--check-frame requires --xorg')
     draw, config = ('GL', 'XIRI_IP30_HQ4_GL') if args.geometry else (

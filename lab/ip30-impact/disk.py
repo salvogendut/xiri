@@ -34,15 +34,31 @@ def main():
     parser.add_argument('--board', choices=('solidimpact', 'highimpact'), required=True)
     parser.add_argument('--desktop-tools', type=Path,
                         help='directory with the sgimips Xorg pair, cdromd and host instigator')
+    parser.add_argument('--impact-glx', type=Path, metavar='BUNDLE',
+                        help='install the private IMPACT modules on a qualified Octane desktop')
+    parser.add_argument('--inventor', type=Path, metavar='IRIX_ROOT',
+                        help='add the matching owner-supplied Maze demo and libraries')
     parser.add_argument('--overlay1', type=Path, help='matching original IRIX Overlay 1 for SGI Clock')
     parser.add_argument('--xiritest-session', type=Path, dest='savers', metavar='SAVERS_ISO',
                         help='install the matching savers-v2 CD and shutdown menus, '
                              'and add xiritest to the operator group')
     parser.add_argument('--measure-redraw', action='store_true',
                         help='time visible 4Dwm window raises on a qualification boot')
+    parser.add_argument('--maze-observer', type=Path, metavar='PROGRAM',
+                        help='exercise Maze in 4Dwm using observe-window on a private X display')
+    parser.add_argument('--maze-software', action='store_true',
+                        help='restart xdm with stock modules on this test overlay and require zero GE frames')
     parser.add_argument('--frame-netbsd', type=Path, metavar='NETBSD_SRC',
                         help='verify live boot text against the original Indy artwork')
     args = parser.parse_args()
+    if args.maze_observer and args.mode != 'qualify':
+        parser.error('--maze-observer requires qualify')
+    if args.maze_software and not args.maze_observer:
+        parser.error('--maze-software requires --maze-observer')
+    if args.inventor and not args.impact_glx:
+        parser.error('--inventor requires --impact-glx')
+    if args.impact_glx and (args.mode != 'install' or args.desktop_tools):
+        parser.error('--impact-glx requires install on an existing desktop')
     if bool(args.desktop_tools) != bool(args.overlay1) or (args.desktop_tools and args.mode != 'install'):
         parser.error('--desktop-tools and --overlay1 are used together for install')
     if args.savers and not args.desktop_tools:
@@ -55,6 +71,8 @@ def main():
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     paths = [args.disk, args.kernel, args.module, args.loader]
+    if args.maze_observer:
+        paths.append(args.maze_observer)
     desktop = {}
     if args.desktop_tools:
         from desktop_media import prepare_desktop
@@ -62,6 +80,10 @@ def main():
         paths.extend([*desktop.values(), args.overlay1, args.desktop_tools/'instigator'])
         if args.savers:
             paths.append(args.savers)
+    if args.impact_glx:
+        from graphics_media import prepare_graphics
+        desktop = prepare_graphics(args.disk.resolve(), args.board, args.impact_glx, args.inventor)
+        paths.extend(desktop.values())
     for name in ('flash.bin', 'nvram.bin'):
         src = args.firmware / name
         paths.append(src)
@@ -89,6 +111,8 @@ board = "{args.board}"
 path = "disk.chd"
 overlay = true
 '''
+    if args.maze_observer:
+        config = config.replace('ci = true', 'ci = true\nci_display = true')
     if args.mode == 'install':
         prepare_media(out, args.kernel, args.module, args.loader, desktop)
         config += ('[scsi.2]\ncdrom = true\npath = "install.iso"\n[network]\nmode = "nat"\n'
@@ -104,7 +128,8 @@ overlay = true
         }
         if desktop:
             result['components'].update({name: inputs[str(path.resolve())] for name, path in desktop.items()})
-            result['components']['overlay1'] = inputs[str(args.overlay1.resolve())]
+            if args.overlay1:
+                result['components']['overlay1'] = inputs[str(args.overlay1.resolve())]
             if args.savers:
                 result['components']['savers_iso'] = inputs[str(args.savers.resolve())]
 
@@ -143,7 +168,8 @@ overlay = true
                 result['boot_frame'] = framed_capture(
                     lab, probe.CI, out, args.frame_netbsd, 'boot-frame',
                     ['root on sd0a', 'Starting root file system check'])
-            result['xdm'] = qualify(lab, out, measure_redraw=args.measure_redraw)
+            result['xdm'] = qualify(lab, out, measure_redraw=args.measure_redraw,
+                                    maze_observer=args.maze_observer, maze_software=args.maze_software)
         lab.wait('unmounting done', 150)
         lab.wait(r'Option\?', 90)
         result['clean_halt'] = True

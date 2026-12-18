@@ -1,0 +1,71 @@
+#!/bin/sh
+# Build all three modules against the same NetBSD/sgimips headers and DRI ABI.
+set -eu
+[ "$#" -eq 5 ] || {
+    echo "usage: $0 NETBSD_SRC XSRC DESTDIR TOOLDIR NEW_OUTPUT" >&2
+    exit 2
+}
+directory() { (cd "$1" && pwd -P); }
+lab=$(directory "$(dirname "$0")")
+netbsd=$(directory "$1")
+xsrc=$(directory "$2")
+sdk=$(directory "$3")
+tools=$(directory "$4")
+dev="$netbsd/sys/arch/sgimips/dev"
+ws="$xsrc/external/mit/xf86-video-wsfb"
+server="$xsrc/external/mit/xorg-server.old"
+test -s "$dev/hq4io.h"
+(cd "$ws" && sha256sum -c "$lab/wsfb-inputs.sha256")
+(cd "$server/dist" && sha256sum -c "$lab/../newport-glx/glx-inputs.sha256")
+mkdir "$5"
+out=$(directory "$5")
+tmp=$(mktemp -d "$out/build.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+stage="$tmp/xsrc/external/mit"
+mkdir -p "$stage" "$tmp/glx" "$tmp/ddx"
+cp -R --reflink=auto "$server" "$stage/"
+ln -s "$xsrc/external/mit/MesaLib.old" "$stage/MesaLib.old"
+cp "$lab/impact-loader.h" "$dev/hq4io.h" "$stage/xorg-server.old/dist/glx/"
+(
+    cd "$stage/xorg-server.old/dist"
+    export GIT_CEILING_DIRECTORIES="$stage/xorg-server.old"
+    git apply -p5 "$lab/../native-iso/swrast-loader.patch"
+    git apply "$lab/impact-xorg.patch"
+)
+sh "$lab/../newport-xaa/build-softpipe.sh" --impact \
+    "$netbsd" "$xsrc" "$sdk" "$tools" "$tmp/mesa"
+export NETBSDSRCDIR="$netbsd" TOOLDIR="$tools" MAKEOBJDIR="$tmp/glx"
+export MACHINE=sgimips MACHINE_ARCH=mipseb MAKEWRAPPERMACHINE=sgimips
+export MKUNPRIVED=yes MAKE_OBJDIR_CHECK_WRITABLE=no HOST_SH=/bin/sh
+"$TOOLDIR/bin/nbmake" -m "$NETBSDSRCDIR/share/mk" \
+    -C "$NETBSDSRCDIR/external/mit/xorg/server/xorg-server.old/hw/xfree86/dixmods/glx" \
+    -j "${JOBS:-6}" X11SRCDIR="$tmp/xsrc" DESTDIR="$sdk" MKX11=yes MKDEBUG=no \
+    MKPROFILE=no MKPICLIB=no MKLINT=no DPADD= libglx.so.0
+cc="$TOOLDIR/bin/mipseb--netbsd-gcc"
+inc="$sdk/usr/X11R7/include"
+ddx="$ws/dist/src"
+for name in wsfb_driver wsfb_cursor impact-present; do
+    src="$ddx/$name.c"
+    if [ "$name" = impact-present ]; then src="$lab/$name.c"; fi
+    "$cc" --sysroot="$sdk" -std=gnu99 -O2 -fPIC -D_NETBSD_SOURCE -DHAVE_CONFIG_H \
+        -include xorg-server.h -I"$ddx" -I"$dev" -I"$ws/include" -I"$inc/xorg" \
+        -I"$inc" -I"$inc/pixman-1" -c "$src" -o "$tmp/ddx/$name.o"
+done
+"$cc" --sysroot="$sdk" -shared -Wl,-soname,wsfb_drv.so \
+    -o "$tmp/wsfb_drv.so" "$tmp"/ddx/*.o
+mkdir -p "$out/modules/dri" "$out/modules/drivers" "$out/modules/extensions"
+cp "$tmp/wsfb_drv.so" "$out/modules/drivers/"
+cp "$tmp/mesa/gallium_dri.so.0" "$out/modules/dri/swrast_dri.so"
+cp "$tmp/glx/libglx.so.0" "$out/modules/extensions/libglx.so"
+# The native probes use the same release headers as the modules.
+mkdir "$out/checks"
+for name in glx-timing glx-color glx-depth32 glx-mixed glx-rows window-cycle; do
+    case "$name" in
+        glx-rows|window-cycle) src="$lab/../newport-glx/$name.c" ;;
+        *) src="$lab/../newport-xaa/$name.c" ;;
+    esac
+    "$cc" --sysroot="$sdk" -std=c99 -D_NETBSD_SOURCE -O2 -Wall -I"$inc" \
+        -L"$sdk/usr/X11R7/lib" -Wl,-rpath-link,"$sdk/usr/X11R7/lib" \
+        -Wl,-rpath,/usr/X11R7/lib "$src" -lGL -lX11 -lXtst -lm -o "$out/checks/$name"
+done
+(cd "$out" && sha256sum modules/*/*.so checks/* > SHA256 && sha256sum -c SHA256)

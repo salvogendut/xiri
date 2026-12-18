@@ -240,7 +240,7 @@ def run(probe, bundle, work, record, result, size, require_dma):
                         extra_iris_args=extra, working_directory=work, scsi1_from_config=True)
         try:
             checks = exercise(lab, out, record, phase, size, previous, require_dma)
-            if re.search(r'HQ4 (?:FIFO|upload) timeout', lab.serial_text()):
+            if re.search(r'HQ4 (?:FIFO|upload|presentation) timeout', lab.serial_text()):
                 raise ValueError('framebuffer updates stopped during ' + phase)
         finally:
             lab.close()

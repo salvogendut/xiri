@@ -22,7 +22,11 @@ if [ "${1:-}" = --newport-postdepth ]; then
     shift
 fi
 rows=false
-if [ "${1:-}" = --raster-spans ]; then
+impact=false
+if [ "${1:-}" = --impact ]; then
+    impact=true
+fi
+if [ "${1:-}" = --raster-spans ] || "$impact"; then
     direct=true
     transform=true
     postdepth=true
@@ -30,7 +34,7 @@ if [ "${1:-}" = --raster-spans ]; then
     shift
 fi
 if [ "$#" -ne 5 ]; then
-    echo "usage: $0 [--direct-tiles] [--vertex-fetch] [--transform] [--newport-postdepth] [--raster-spans] NETBSD_SRC XSRC DESTDIR TOOLDIR OUTPUT" >&2
+    echo "usage: $0 [--direct-tiles] [--vertex-fetch] [--transform] [--newport-postdepth] [--raster-spans|--impact] NETBSD_SRC XSRC DESTDIR TOOLDIR OUTPUT" >&2
     exit 2
 fi
 absolute_dir() { (cd "$1" && pwd -P); }
@@ -87,11 +91,17 @@ if "$rows"; then
     cp "$probe/row-depth.h" "$probe/row-raster.h" "$probe/row-queue.h" "$probe/row-constant.h" "$gallium/include/"
     cp "$probe/row-visibility.h" "$probe/row-compose.h" "$gallium/include/"
 fi
+if "$impact"; then
+    hq4="$script_dir/../impact-glx"
+    cp "$hq4/impact-loader.h" "$hq4/impact-mesa.h" \
+        "$NETBSDSRCDIR/sys/arch/sgimips/dev/hq4io.h" "$gallium/include/"
+    (cd "$gallium/.." && GIT_CEILING_DIRECTORIES="$stage" git apply "$hq4/impact-mesa.patch")
+fi
 export MACHINE=sgimips MACHINE_ARCH=mipseb MAKEWRAPPERMACHINE=sgimips
 export MKUNPRIVED=yes MAKE_OBJDIR_CHECK_WRITABLE=no HOST_SH=/bin/sh
 set --
 if "$rows"; then
-    # Both lab Indys support MIPS II. Use trunc.w.s for clipped scanline
+    # The lab Indys and Octanes support MIPS II. Use trunc.w.s for clipped scanline
     # edges and keep the original binary32 rounding between multiply/add.
     for src in sp_setup sp_tile_cache sp_clear draw_vs_exec draw_pt_fetch_shade_pipeline u_surface u_format_table; do
         set -- "$@" "COPTS.$src.c=-march=mips2 -mtune=r4000 -mabi=32 -ffp-contract=off -O3"
