@@ -1,8 +1,11 @@
 # Octane disk boot and native xdm
 
+For the newer disks with RTC and IOC3 Ethernet, see the
+[December 18 Octane checks](2026-12-18-octane-io.md).
+
 ## Manual testing
 
-For the current images with the framed boot console, see the
+For the original framed boot console, see the
 [Octane launch commands and screenshots](2026-11-23-octane-frame.md).
 
 The two local bundles contain separate NetBSD disks with the corresponding

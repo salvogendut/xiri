@@ -785,10 +785,14 @@ Acceptance: another tester can install the system on the named physical Indy con
 
 ## Milestone 5 Indigo2 and Octane expansion
 
+The [SGI driver references](SGI-DRIVER-REFERENCES.md) cover IMPACT on the
+Indigo2 and Octane, the O2 graphics stack, VPro and Octane base I/O.
+
 The R10000 O2 and Octane both boot their own NetBSD kernels and run the
 two desktop releases in IRIS. The [O2 storage and Ethernet checks](results/2026-11-23-o2-io.md)
-cover a cold read and bidirectional transfers through `mec0`. Octane uses
-different hardware and its desktop services still use loopback.
+cover a cold read and bidirectional transfers through `mec0`. The
+[Octane tests](results/2026-12-18-octane-io.md) exercise its own `iec0`
+interface through XBridge.
 
 The [November 14 Octane check](results/2026-11-14-octane-platform.md) used an
 O2 kernel. The merged IP30 port now reaches
@@ -828,7 +832,8 @@ SCSI into native xdm and pass authenticated 4Dwm and ctwm sessions.
 - [x] Drive full-screen native Xorg on emulated Solid and High IMPACT with IOC3 input and run both IRIX desktop release lines.
 - [ ] Qualify each added configuration through boot, I/O, X display, desktop, and applications.
 - [x] Measure Octane redraws on both releases with the same HQ4 driver and the IRIS CPU interpreter and JIT. [Window timings](results/2026-11-23-octane-redraw.md)
-- [ ] Evaluate further HQ4 acceleration against those timings on Solid and High IMPACT.
+- [x] Verify a [32-bit HQ4 DMA transfer](results/2026-12-18-octane-hq4-dma.md) pixel by pixel on both IMPACT boards using a diagnostic kernel.
+- [ ] Compare [HQ4 DMA uploads](SGI-DRIVER-REFERENCES.md#next-comparisons) with programmed I/O on Solid and High IMPACT. Verify pixels before measuring redraw times.
 - [ ] Apply the [reverse-engineering workflow](ARCHITECTURE.md#reverse-engineering-workflow) to missing graphics initialization, command submission and synchronization behavior; retain probes and physical observations for each implemented interface.
 
 Acceptance: per-configuration support records and repeatable desktop results. Fuel remains outside the execution queue until hardware access and a port assessment exist.
@@ -836,13 +841,13 @@ Acceptance: per-configuration support records and repeatable desktop results. Fu
 ### Octane follow-ups
 
 The [serial login issue](https://github.com/salvogendut/NetBSD-xiri/issues/1)
-is complete in IRIS. The [December 18 recheck](results/2026-12-18-octane-serial.md)
-confirmed that both desktop images reach the serial shell. Serial input can
-still lose characters while xdm runs. Use a graphical terminal for long commands.
-Three NetBSD issues track the remaining platform work.
+is complete in IRIS. The [December 18 baseline](results/2026-12-18-octane-serial.md)
+exposed lost serial input during graphical login. The [follow-up checks](results/2026-12-18-octane-io.md)
+cover the fixes on both desktop images.
 
-- [ ] [Real-time clock, #17](https://github.com/salvogendut/NetBSD-xiri/issues/17). Timer interrupts work. Attach the clock and verify `date -u` against a known time distinct from the disk timestamp across a cold start.
-- [ ] [IOC3 Ethernet, #18](https://github.com/salvogendut/NetBSD-xiri/issues/18). Check bidirectional transfers and keep local login working with the cable disconnected.
+- [x] Keep `ttyC0` input with the serial driver while getty owns the port. Verify paced input with xdm running and retain single-user console access.
+- [x] [Real-time clock, #17](https://github.com/salvogendut/NetBSD-xiri/issues/17). Read and set `iocrtc0` with network time off. Verify the changed time after a cold start.
+- [x] [IOC3 Ethernet, #18](https://github.com/salvogendut/NetBSD-xiri/issues/18). Verify DHCP, DMA transfers and interrupt counts across a cold boot. Check local xdm, 4Dwm and ctwm with the port disabled.
 - [ ] [Physical Octane, #19](https://github.com/salvogendut/NetBSD-xiri/issues/19). Follow the [hardware handoff](https://github.com/salvogendut/NetBSD-xiri/blob/060462d9d8ff211afb1facf8ff6e25fbb09ce850/xiri/platforms/ip30/PHYSICAL-HANDOFF) through a read-only root mount and clean halt.
 
 ## Evidence to retain

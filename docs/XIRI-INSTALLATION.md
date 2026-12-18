@@ -412,7 +412,11 @@ testing.
 
 The emulated Octane/R10000 boots its IP30 kernel and brings up full-screen
 xdm and 4Dwm on Solid IMPACT and High IMPACT. Its disk layout requires the
-ELF64 `ip30boot` loader. [Octane boot results and launchers](results/2026-11-23-octane-frame.md)
+ELF64 `ip30boot` loader. The [latest Octane test disks](results/2026-12-18-octane-io.md)
+use `iocrtc0` for time of day and request an IPv4 lease on `iec0` in
+the background. Append `--device none@ethernet` to either launcher to
+boot with the cable disconnected. These are upgrades of the separate
+November reference disks. The installer ISO still targets the Indy.
 
 ## Existing reference and external background
 

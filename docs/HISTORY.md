@@ -4,6 +4,16 @@ For the current installation and launch commands, see the [image guide](XIRI-IMA
 The [roadmap](ROADMAP.md) tracks outstanding work and the [results directory](results/)
 holds measurements and screenshots for individual builds.
 
+## December 18, 2026
+
+The [Octane baseline](results/2026-12-18-octane-serial.md) reproduced dropped
+serial input, stale boot time and loopback-only networking. The new
+[Octane disks](results/2026-12-18-octane-io.md) use the IOC3 clock and
+onboard Ethernet and keep serial input available while xdm runs. The
+[SGI driver references](SGI-DRIVER-REFERENCES.md) led to a separate
+[HQ4 DMA test](results/2026-12-18-octane-hq4-dma.md) that passed on both
+Solid IMPACT and High IMPACT.
+
 ## November 27, 2026
 
 The Indy installer gained plans for the project’s Indigo2 and Octane donors

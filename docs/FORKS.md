@@ -70,10 +70,29 @@ Use `sys/arch/sgimips/conf/XIRI_IP30_DESKTOP` for a current build. The
 November 23 cycle checked IRIS upstream at `a05289ef`, already integrated
 in `08e53ba7`. [Octane build and qualification](results/2026-11-23-octane-desktop.md)
 
-The [Octane follow-ups](ROADMAP.md#octane-follow-ups) track the real-time
-clock, IOC3 Ethernet and the first read-only boot on physical hardware.
+The [December 18 Octane checks](results/2026-12-18-octane-io.md) use the
+kernel at `057fccf23ac` from [NetBSD PR 21](https://github.com/salvogendut/NetBSD-xiri/pull/21).
+It adds `iocrtc0` and `iec0` and keeps the wsdisplay console poller
+from taking characters from an open serial terminal. The
+[physical handoff](ROADMAP.md#octane-follow-ups) still uses the pinned
+read-only M4a kernel.
+
+[NetBSD PR 20](https://github.com/salvogendut/NetBSD-xiri/pull/20)
+(`c7ade7a0880`) adds a separate [HQ4 DMA diagnostic](results/2026-12-18-octane-hq4-dma.md).
+Only the opt-in `XIRI_IP30_HQ4_DMA` configuration uses the test code.
 
 ## IRIS upstream updates
+
+For the December 18 Octane work, a second fetch of
+[upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2)
+found no new commits beyond the merge in `09c9bf32`.
+[IRIS PR 17](https://github.com/salvogendut/iris/pull/17) (`4d7666d9`)
+makes the IOC3 PHY report link down when Ethernet is disabled on IP30.
+The release build with `jitv2,rex-jit` passed 6,032 library tests with
+64 ignored, including the new carrier test before and after reset.
+Original IRIX 6.5.30f and both XiriBSD Octane disks were checked with
+and without the port. The accelerated binaries are in
+`.work/emulators/iris-xiri-4d7666d9/accelerated`.
 
 The December 18 check covered four commits through
 [upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2).

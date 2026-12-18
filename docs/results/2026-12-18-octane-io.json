@@ -1,0 +1,656 @@
+{
+  "date": "2026-12-18",
+  "platform": "Emulated Octane IP30",
+  "cpu": "R10000",
+  "memory_mib": 512,
+  "netbsd": "11.99.11",
+  "kernel_config": "XIRI_IP30_DESKTOP",
+  "build_features": [
+    "jitv2",
+    "rex-jit"
+  ],
+  "netbsd_revision": "057fccf23ac0b9c8a77ac6e03a52006af634f1fd",
+  "iris_revision": "4d7666d9fe89ac0dcd955368b814309cfc8e563c",
+  "xiri_lab_revision": "14a7a928d0b6d10140c53b7031906bcddaf62c71",
+  "iris_upstream": "cd6fbc9be254e2b73fee14346568de28564deec2",
+  "components_sha256": {
+    "iris": "5cedd0bc29809371817128222169e603a61b92fd89678d95a0894d005c79fae5",
+    "iris-ci": "d638cee78011c57bb314adb417e26a28f7c6cd8abc4df2af20a36a041a49d226",
+    "loader": "ffe580b679c18fe1da12ba22f64af2dd9f46e64b2f97e1e5b3a8ad121ebc370a",
+    "kernel": "5390ad59dc131b9ffd55a2b425311953e48e8313f7e2651d744f22944d83760e",
+    "module": "57ca28f0db814736572df1501b6389b4e282c2025e53c6a572450a157b1d3f73"
+  },
+  "source_firmware_sha256": {
+    "nvram.bin": "a9862b810a338b7de1319300da858d3e079b080acea969d1f03422f8fae1bd09",
+    "flash.bin": "fbc0aa85365f560ba4d11b01a7d5aaba06b3d5be5bb1674da74ae1093e8dcc85"
+  },
+  "releases": {
+    "6.5.22": {
+      "board": "solidimpact",
+      "parent_chd_sha256": "a6d6579c5a3a787daa4c0e178c6e2bdfc064d3ebc27e40b046763cd7bd7e53f3",
+      "chd_sha256": "aa3e525e6de96d86ff14912871e4b6924b20fe6f451c8b61cf07f68998f9dc1b",
+      "passed": true,
+      "originals_unchanged": true,
+      "configuration_sha256": {
+        "iris.toml": "7b800eada89d598995eb58ca14c47a2f6ad5d79a17f09b21a7984b14dfebd86e",
+        "flash.bin": "9cc810faa44fb96050108fe23d8d1a2c03e76138310535e63076c5353fdf9431",
+        "nvram.bin": "08110f22b95dce3ef2ffa8b4f491829fb43096647441b696b0ee39ca060963a6",
+        "run-iris.sh": "4c194685bf76e1d8c4f1341a08c6f41cae61269c51f5eb30ca494f4d9a0e6a03"
+      },
+      "seed": {
+        "login_seconds": 81.7,
+        "root_clean": true,
+        "components_verified": true,
+        "greeter_logo": true,
+        "clock": {
+          "source": "iocrtc0",
+          "ntpd": false,
+          "expected_offset_seconds": 1020,
+          "host_epoch": [
+            1797596843,
+            1797596845
+          ],
+          "guest_epoch": [
+            1797597863,
+            1797597865
+          ],
+          "utc": [
+            "2026-12-18T12:44:23+00:00",
+            "2026-12-18T12:44:25+00:00"
+          ],
+          "set_epoch": 1797620354
+        },
+        "serial": {
+          "port": "ttyC0",
+          "baud": [
+            9600,
+            1200,
+            38400,
+            9600
+          ],
+          "payload_bytes": 120,
+          "retries": 0
+        },
+        "network": {
+          "status": "active",
+          "media": "Ethernet autoselect (100baseTX full-duplex)",
+          "ipv4": "192.168.0.2/24",
+          "gateway": "192.168.0.1",
+          "mac": "08:00:69:12:34:56",
+          "ssram_kib": 128,
+          "bridge_pin": 2,
+          "phy": "ICS1890",
+          "gateway_replies": 5
+        },
+        "transfer": {
+          "bytes_each_direction": 33554432,
+          "seconds_including_hashes": 22.48,
+          "download_sha256": "ac50f4a5273e10d52d45bc8718a13e217edae15cf8d4c9aee9874feb3e8f8152",
+          "upload_sha256": "ac50f4a5273e10d52d45bc8718a13e217edae15cf8d4c9aee9874feb3e8f8152",
+          "retained_file_checked": false,
+          "counters_before": {
+            "ipackets": 8,
+            "ierrors": 0,
+            "opackets": 18,
+            "oerrors": 0,
+            "collisions": 0,
+            "ibytes": 1234,
+            "obytes": 1856,
+            "heart17": 26
+          },
+          "delta": {
+            "ipackets": 47638,
+            "ierrors": 0,
+            "opackets": 36632,
+            "oerrors": 0,
+            "collisions": 0,
+            "ibytes": 36274647,
+            "obytes": 35532719,
+            "heart17": 63740
+          }
+        },
+        "clean_halt": true
+      },
+      "online": {
+        "login_seconds": 82.7,
+        "root_clean": true,
+        "components_verified": true,
+        "greeter_logo": true,
+        "clock": {
+          "source": "iocrtc0",
+          "ntpd": false,
+          "expected_offset_seconds": 23460,
+          "host_epoch": [
+            1797596995,
+            1797596997
+          ],
+          "guest_epoch": [
+            1797620454,
+            1797620456
+          ],
+          "utc": [
+            "2026-12-18T19:00:54+00:00",
+            "2026-12-18T19:00:56+00:00"
+          ]
+        },
+        "serial": {
+          "port": "ttyC0",
+          "baud": [
+            9600,
+            1200,
+            38400,
+            9600
+          ],
+          "payload_bytes": 120,
+          "retries": 0
+        },
+        "network": {
+          "status": "active",
+          "media": "Ethernet autoselect (100baseTX full-duplex)",
+          "ipv4": "192.168.0.2/24",
+          "gateway": "192.168.0.1",
+          "mac": "08:00:69:12:34:56",
+          "ssram_kib": 128,
+          "bridge_pin": 2,
+          "phy": "ICS1890",
+          "gateway_replies": 5
+        },
+        "transfer": {
+          "bytes_each_direction": 33554432,
+          "seconds_including_hashes": 25.19,
+          "download_sha256": "0b974f8498d6b00905091315aa3da78ea33bff79fd063fcbba9de3f9ab36eefb",
+          "upload_sha256": "ac50f4a5273e10d52d45bc8718a13e217edae15cf8d4c9aee9874feb3e8f8152",
+          "retained_file_checked": true,
+          "counters_before": {
+            "ipackets": 7,
+            "ierrors": 0,
+            "opackets": 17,
+            "oerrors": 0,
+            "collisions": 0,
+            "ibytes": 892,
+            "obytes": 1514,
+            "heart17": 24
+          },
+          "delta": {
+            "ipackets": 47823,
+            "ierrors": 0,
+            "opackets": 36817,
+            "oerrors": 0,
+            "collisions": 0,
+            "ibytes": 36284637,
+            "obytes": 35542709,
+            "heart17": 63893
+          }
+        },
+        "xdm": {
+          "sessions": [
+            {
+              "user": "xiritest",
+              "uid": 1234,
+              "home": "/usr/people/xiritest",
+              "wm": "4Dwm",
+              "logout_returned_to_greeter": true
+            },
+            {
+              "user": "netbsdtest",
+              "uid": 1236,
+              "home": "/home/netbsdtest",
+              "wm": "ctwm",
+              "logout_returned_to_greeter": true
+            }
+          ],
+          "screenshots": {
+            "xdm-greeter": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "fd773f80d6a1fffe97e8677c7f8c5229457910978396deabca799ff6ce4631d3"
+            },
+            "xdm-irix": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "9a91ffeed2feb465d1b55e4ecd46687c79db74fad45c4319b4ee6af7bad0f383"
+            },
+            "xdm-native": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "a36b4c7395d00bbceae1083c925a2b173481294eafa7831c7c079692d0f03971"
+            },
+            "xdm-after-logout": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "f92811534288faf25f21c65da778db077432b09b216e3ec539ec12c3bc5261d1"
+            }
+          },
+          "module": "compat_irix_o32            exec     filesys  -        0       - exec_elf32,compat_netbsd32"
+        },
+        "clean_halt": true
+      },
+      "offline": {
+        "login_seconds": 79.5,
+        "root_clean": true,
+        "components_verified": true,
+        "greeter_logo": true,
+        "clock": {
+          "source": "iocrtc0",
+          "ntpd": false,
+          "expected_offset_seconds": 23460,
+          "host_epoch": [
+            1797597350,
+            1797597352
+          ],
+          "guest_epoch": [
+            1797620809,
+            1797620811
+          ],
+          "utc": [
+            "2026-12-18T19:06:49+00:00",
+            "2026-12-18T19:06:51+00:00"
+          ]
+        },
+        "serial": {
+          "port": "ttyC0",
+          "baud": [
+            9600,
+            1200,
+            38400,
+            9600
+          ],
+          "payload_bytes": 120,
+          "retries": 0
+        },
+        "network": {
+          "status": "no carrier",
+          "media": "Ethernet autoselect (none)",
+          "ipv4": null,
+          "gateway": null,
+          "mac": "08:00:69:12:34:56",
+          "ssram_kib": 128,
+          "bridge_pin": 2,
+          "phy": "ICS1890"
+        },
+        "xdm": {
+          "sessions": [
+            {
+              "user": "xiritest",
+              "uid": 1234,
+              "home": "/usr/people/xiritest",
+              "wm": "4Dwm",
+              "logout_returned_to_greeter": true
+            },
+            {
+              "user": "netbsdtest",
+              "uid": 1236,
+              "home": "/home/netbsdtest",
+              "wm": "ctwm",
+              "logout_returned_to_greeter": true
+            }
+          ],
+          "screenshots": {
+            "xdm-greeter": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "343ecb458c94fb909f9f4bcbac15eadd6f6f74c9c481e23315d4584662c49aa8"
+            },
+            "xdm-irix": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "718a090959f48b8cba5db5de535b5c4cfafdf18b1069c70631db373fd08740e3"
+            },
+            "xdm-native": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "03b06b6b7c0aef0f1e186195a362334cc81a5efd5f9d1fce1ad0803eebe0cef0"
+            },
+            "xdm-after-logout": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "f92811534288faf25f21c65da778db077432b09b216e3ec539ec12c3bc5261d1"
+            }
+          },
+          "module": "compat_irix_o32            exec     filesys  -        0       - exec_elf32,compat_netbsd32"
+        },
+        "clean_halt": true
+      }
+    },
+    "6.5.30": {
+      "board": "highimpact",
+      "parent_chd_sha256": "371d922b60570a7e9205520ea8fc590326b4a980a14efa5c21c60adc6fc3be77",
+      "chd_sha256": "d5ab742b9f10e334493059efd3f0ea24864abf84871904eedabdad784cc91611",
+      "passed": true,
+      "originals_unchanged": true,
+      "configuration_sha256": {
+        "iris.toml": "63cfc2b5a6471f984ca19c02ac95841a5efd71e0632e42af02552ec278cd8619",
+        "flash.bin": "9cc810faa44fb96050108fe23d8d1a2c03e76138310535e63076c5353fdf9431",
+        "nvram.bin": "ca395fc79faba1ec9550166ff658d8ad3426c23e92fbc6ec32ae8fb025531219",
+        "run-iris.sh": "4c194685bf76e1d8c4f1341a08c6f41cae61269c51f5eb30ca494f4d9a0e6a03"
+      },
+      "seed": {
+        "login_seconds": 76.8,
+        "root_clean": true,
+        "components_verified": true,
+        "greeter_logo": true,
+        "clock": {
+          "source": "iocrtc0",
+          "ntpd": false,
+          "expected_offset_seconds": 1020,
+          "host_epoch": [
+            1797597682,
+            1797597684
+          ],
+          "guest_epoch": [
+            1797598702,
+            1797598704
+          ],
+          "utc": [
+            "2026-12-18T12:58:22+00:00",
+            "2026-12-18T12:58:24+00:00"
+          ],
+          "set_epoch": 1797621189
+        },
+        "serial": {
+          "port": "ttyC0",
+          "baud": [
+            9600,
+            1200,
+            38400,
+            9600
+          ],
+          "payload_bytes": 120,
+          "retries": 0
+        },
+        "network": {
+          "status": "active",
+          "media": "Ethernet autoselect (100baseTX full-duplex)",
+          "ipv4": "192.168.0.2/24",
+          "gateway": "192.168.0.1",
+          "mac": "08:00:69:12:34:56",
+          "ssram_kib": 128,
+          "bridge_pin": 2,
+          "phy": "ICS1890",
+          "gateway_replies": 5
+        },
+        "transfer": {
+          "bytes_each_direction": 33554432,
+          "seconds_including_hashes": 19.56,
+          "download_sha256": "ac50f4a5273e10d52d45bc8718a13e217edae15cf8d4c9aee9874feb3e8f8152",
+          "upload_sha256": "ac50f4a5273e10d52d45bc8718a13e217edae15cf8d4c9aee9874feb3e8f8152",
+          "retained_file_checked": false,
+          "counters_before": {
+            "ipackets": 8,
+            "ierrors": 0,
+            "opackets": 20,
+            "oerrors": 0,
+            "collisions": 0,
+            "ibytes": 1234,
+            "obytes": 2028,
+            "heart17": 28
+          },
+          "delta": {
+            "ipackets": 47802,
+            "ierrors": 0,
+            "opackets": 36796,
+            "oerrors": 0,
+            "collisions": 0,
+            "ibytes": 36283503,
+            "obytes": 35541575,
+            "heart17": 63743
+          }
+        },
+        "clean_halt": true
+      },
+      "online": {
+        "login_seconds": 75.5,
+        "root_clean": true,
+        "components_verified": true,
+        "greeter_logo": true,
+        "clock": {
+          "source": "iocrtc0",
+          "ntpd": false,
+          "expected_offset_seconds": 23460,
+          "host_epoch": [
+            1797597823,
+            1797597825
+          ],
+          "guest_epoch": [
+            1797621282,
+            1797621284
+          ],
+          "utc": [
+            "2026-12-18T19:14:42+00:00",
+            "2026-12-18T19:14:44+00:00"
+          ]
+        },
+        "serial": {
+          "port": "ttyC0",
+          "baud": [
+            9600,
+            1200,
+            38400,
+            9600
+          ],
+          "payload_bytes": 120,
+          "retries": 0
+        },
+        "network": {
+          "status": "active",
+          "media": "Ethernet autoselect (100baseTX full-duplex)",
+          "ipv4": "192.168.0.2/24",
+          "gateway": "192.168.0.1",
+          "mac": "08:00:69:12:34:56",
+          "ssram_kib": 128,
+          "bridge_pin": 2,
+          "phy": "ICS1890",
+          "gateway_replies": 5
+        },
+        "transfer": {
+          "bytes_each_direction": 33554432,
+          "seconds_including_hashes": 22.33,
+          "download_sha256": "0b974f8498d6b00905091315aa3da78ea33bff79fd063fcbba9de3f9ab36eefb",
+          "upload_sha256": "ac50f4a5273e10d52d45bc8718a13e217edae15cf8d4c9aee9874feb3e8f8152",
+          "retained_file_checked": true,
+          "counters_before": {
+            "ipackets": 7,
+            "ierrors": 0,
+            "opackets": 17,
+            "oerrors": 0,
+            "collisions": 0,
+            "ibytes": 892,
+            "obytes": 1514,
+            "heart17": 24
+          },
+          "delta": {
+            "ipackets": 47641,
+            "ierrors": 0,
+            "opackets": 36634,
+            "oerrors": 0,
+            "collisions": 0,
+            "ibytes": 36274812,
+            "obytes": 35532827,
+            "heart17": 63694
+          }
+        },
+        "xdm": {
+          "sessions": [
+            {
+              "user": "xiritest",
+              "uid": 1234,
+              "home": "/usr/people/xiritest",
+              "wm": "4Dwm",
+              "logout_returned_to_greeter": true
+            },
+            {
+              "user": "netbsdtest",
+              "uid": 1236,
+              "home": "/home/netbsdtest",
+              "wm": "ctwm",
+              "logout_returned_to_greeter": true
+            }
+          ],
+          "screenshots": {
+            "xdm-greeter": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "37679545b8934386e44bbe4a3691cd537c039b806192fcfef48657f07d2430f7"
+            },
+            "xdm-irix": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "ab41d25a63d9cf948c1527e3929d358697a0d057d34acc4041effdbf7db0638a"
+            },
+            "xdm-native": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "3ccb1093cb417c5bec800c993ecd9496e01d05310e6081799f4a656d7da9dcdc"
+            },
+            "xdm-after-logout": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "f92811534288faf25f21c65da778db077432b09b216e3ec539ec12c3bc5261d1"
+            }
+          },
+          "module": "compat_irix_o32            exec     filesys  -        0       - exec_elf32,compat_netbsd32"
+        },
+        "clean_halt": true
+      },
+      "offline": {
+        "login_seconds": 82.3,
+        "root_clean": true,
+        "components_verified": true,
+        "greeter_logo": true,
+        "clock": {
+          "source": "iocrtc0",
+          "ntpd": false,
+          "expected_offset_seconds": 23460,
+          "host_epoch": [
+            1797598177,
+            1797598179
+          ],
+          "guest_epoch": [
+            1797621636,
+            1797621638
+          ],
+          "utc": [
+            "2026-12-18T19:20:36+00:00",
+            "2026-12-18T19:20:38+00:00"
+          ]
+        },
+        "serial": {
+          "port": "ttyC0",
+          "baud": [
+            9600,
+            1200,
+            38400,
+            9600
+          ],
+          "payload_bytes": 120,
+          "retries": 0
+        },
+        "network": {
+          "status": "no carrier",
+          "media": "Ethernet autoselect (none)",
+          "ipv4": null,
+          "gateway": null,
+          "mac": "08:00:69:12:34:56",
+          "ssram_kib": 128,
+          "bridge_pin": 2,
+          "phy": "ICS1890"
+        },
+        "xdm": {
+          "sessions": [
+            {
+              "user": "xiritest",
+              "uid": 1234,
+              "home": "/usr/people/xiritest",
+              "wm": "4Dwm",
+              "logout_returned_to_greeter": true
+            },
+            {
+              "user": "netbsdtest",
+              "uid": 1236,
+              "home": "/home/netbsdtest",
+              "wm": "ctwm",
+              "logout_returned_to_greeter": true
+            }
+          ],
+          "screenshots": {
+            "xdm-greeter": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "ca0ebcbb047ad8b517f2d202acdfb518a4c373b31b0c53a919ada71de44c9468"
+            },
+            "xdm-irix": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "2148d3d5e372c45938085b01583529502cc0e562ad3330fa9382c4e2418de370"
+            },
+            "xdm-native": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "d8df6de0c3422de7e9b628d8ddc4716d8b9d05f4169d800860ef54285f5f9152"
+            },
+            "xdm-after-logout": {
+              "size": [
+                1280,
+                1024
+              ],
+              "sha256": "f92811534288faf25f21c65da778db077432b09b216e3ec539ec12c3bc5261d1"
+            }
+          },
+          "module": "compat_irix_o32            exec     filesys  -        0       - exec_elf32,compat_netbsd32"
+        },
+        "clean_halt": true
+      }
+    }
+  },
+  "original_irix": {
+    "version": "6.5.30f 07202013 IP30",
+    "donor_sha256": "9e0c6346c43eb65d077309d9878f2528c50e5a907ae507f52cc2bfacfafbbef0",
+    "interface": "ef0",
+    "pci_device": 2,
+    "eaddr": "08:00:69:12:34:56",
+    "connected": {
+      "utc": "2026-12-18T12:14:08Z",
+      "flags": "LINK0",
+      "ipv4": "192.168.0.2/24",
+      "replies": 3,
+      "sent": 3
+    },
+    "disconnected": {
+      "utc": "2026-12-18T12:14:23Z",
+      "flags": "LINKDOWN",
+      "ipv4": "192.168.0.2/24",
+      "replies": 0,
+      "sent": 3
+    }
+  }
+}
