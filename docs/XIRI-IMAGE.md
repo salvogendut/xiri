@@ -1,6 +1,6 @@
 # Reusable Xiri development image
 
-For an emulated Octane, use the [IP30 launchers with Screen Saver and desktop shutdown](results/2026-12-18-octane-session.md).
+For an emulated Octane, use the [IP30 launchers with HQ4 DMA, Screen Saver and desktop shutdown](results/2026-12-18-octane-uploads.md).
 Both releases retain SGI Clock and the CD-ROM icon.
 The external drive at SCSI ID 6 starts empty and appears below Dumpster.
 

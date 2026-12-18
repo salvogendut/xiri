@@ -14,7 +14,7 @@ Skowronek as author and René Rebe as maintainer.
 
 The [32-bit Xorg update paths](https://github.com/rxrbln/xf86-video-impact/blob/88250dcc43a4782835cd23cba7df1071661a5f10/src/impact_shadow.c#L326-L352)
 use DMA for all Octane damage rectangles. The Indigo2 path selects
-programmed I/O for small or narrow rectangles. Our NetBSD
+programmed I/O for small or narrow rectangles. The original NetBSD
 [HQ4 driver](https://github.com/salvogendut/NetBSD-xiri/blob/060462d9d8ff211afb1facf8ff6e25fbb09ce850/sys/arch/sgimips/dev/hq4fb.c#L62-L117)
 compares a shadow buffer with the previous frame at roughly 100 ms
 intervals. Each changed 32-pixel span waits for an empty FIFO, then
@@ -31,13 +31,17 @@ for a four-byte transfer across a page boundary. On December 18 the
 native kernel sent a 413×239 pattern with padded rows across 106
 reverse-mapped pages and verified the visible colour of every pixel.
 
+### Desktop uploads
+
+The [HQ4 desktop comparison](results/2026-12-18-octane-uploads.md) used the same
+emulator and refresh interval for the original driver, a PIO-only
+control and the new DMA path. The NetBSD worker groups changed
+32-pixel spans across up to 16 rows. It retains solid fills and
+uses PIO for small or sparse updates. Both boards produced the
+same visible pixels on all three paths.
+
 ### Next comparisons
 
-* Compare mixed-colour rectangles with the existing FIFO path. Count
-  changed spans, bytes, waits and time to visible scanout. Keep the
-  refresh interval fixed while comparing transfer methods. Repeat
-  the [window raise test](results/2026-11-23-octane-redraw.md) on the
-  same emulator build before changing the polling interval.
 * Use `impact_cursor.c` and `impact_regs.c` to check cursor placement,
   register offsets and FIFO waits. The
   [T2 Linux framebuffer patch](https://github.com/rxrbln/t2sde/blob/1410d2305377051785ce969735e3922ed88b3f96/architecture/mips64/package/linux/4004_all-add-impact-driver.patch)

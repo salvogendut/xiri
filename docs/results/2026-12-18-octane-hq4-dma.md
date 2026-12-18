@@ -4,8 +4,8 @@
 
 The Octane can transfer a 32-bit image from NetBSD memory to IMPACT
 through HQ4. The four captures were byte-identical. This establishes
-the transfer path in IRIS. The desktop still uses its existing
-framebuffer driver. We have no new window timings or OpenGL results.
+the transfer path in IRIS. The [desktop follow-up](2026-12-18-octane-uploads.md) uses the same
+transfer code in the framebuffer driver and compares window redraw times.
 
 ## What we learned from the Xorg driver
 

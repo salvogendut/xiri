@@ -833,7 +833,7 @@ SCSI into native xdm and pass authenticated 4Dwm and ctwm sessions.
 - [ ] Qualify each added configuration through boot, I/O, X display, desktop, and applications.
 - [x] Measure Octane redraws on both releases with the same HQ4 driver and the IRIS CPU interpreter and JIT. [Window timings](results/2026-11-23-octane-redraw.md)
 - [x] Verify a [32-bit HQ4 DMA transfer](results/2026-12-18-octane-hq4-dma.md) pixel by pixel on both IMPACT boards using a diagnostic kernel.
-- [ ] Compare [HQ4 DMA uploads](SGI-DRIVER-REFERENCES.md#next-comparisons) with programmed I/O on Solid and High IMPACT. Verify pixels before measuring redraw times.
+- [x] Compare [HQ4 DMA uploads](results/2026-12-18-octane-uploads.md) with programmed I/O on Solid and High IMPACT. Check partial updates, fallback, full-frame colours and 4Dwm redraws. [NetBSD issue 22](https://github.com/salvogendut/NetBSD-xiri/issues/22)
 - [ ] Apply the [reverse-engineering workflow](ARCHITECTURE.md#reverse-engineering-workflow) to missing graphics initialization, command submission and synchronization behavior; retain probes and physical observations for each implemented interface.
 
 Acceptance: per-configuration support records and repeatable desktop results. Fuel remains outside the execution queue until hardware access and a port assessment exist.

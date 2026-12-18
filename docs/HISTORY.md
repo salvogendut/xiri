@@ -24,6 +24,11 @@ added the SGI Screen Saver presets and restored **Shut Down System** in
 both Toolchest and the desktop menu. Both releases passed the Qix idle
 and second-login tests and powered off from 4Dwm as `xiritest`.
 
+The [Octane framebuffer driver](results/2026-12-18-octane-uploads.md) now uses HQ4
+DMA for dense mixed-colour updates. Both boards cut the time to display a
+640×384 colour image roughly in half at the same polling interval. The
+window tests also include the work done by Xorg and 4Dwm.
+
 ## November 27, 2026
 
 The Indy installer gained plans for the project’s Indigo2 and Octane donors
