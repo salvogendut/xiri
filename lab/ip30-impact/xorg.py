@@ -13,6 +13,7 @@ IP28 = ROOT/'lab/ip28-kernel'
 def prepare(out):
     media = out/'xorg.iso'
     files = [('xorg.sh', Path(__file__).with_name('xorg.sh')),
+             ('uploads.c', Path(__file__).with_name('uploads.c')),
              ('frame.sh', Path(__file__).with_name('frame.sh')),
              ('xorg.conf', IP28/'xorg.conf'), ('framebuffer.c', IP28/'framebuffer.c'),
              ('probe.c', ROOT/'lab/indy-netbsd/x11/probe.c')]
@@ -21,7 +22,7 @@ def prepare(out):
     return media
 
 
-def run(lab, ci, out):
+def run(lab, ci, out, *, uploads=None):
     serial = lab.serial_text()
     for pattern in (r'pckbd0 at iockbc0', r'pms0 at iockbc0',
                     r'wskbd0 at pckbd0: console keyboard', r'wsmouse0 at pms0'):
@@ -32,7 +33,12 @@ def run(lab, ci, out):
     lab.monitor_command('key Return')
     lab.wait(r'\noctane-keyboard\n', 30)
     lab.wait(r'# ', 10)
-    lab.send('mount -r -t cd9660 /dev/cd0a /cdrom && sh /cdrom/xorg.sh; echo OCTANE_X_RC=$?')
+    option = ' uploads' if uploads else ''
+    lab.send(f'mount -r -t cd9660 /dev/cd0a /cdrom && sh /cdrom/xorg.sh{option}; echo OCTANE_X_RC=$?')
+    results = {}
+    if uploads:
+        from uploads import check_uploads
+        results['uploads'] = check_uploads(lab, ci, out, uploads)
     phase = lab.wait(r'XIRI_START_XORG|\nOCTANE_X_RC=\d+|panic:', 240)[0]
     if phase != 'XIRI_START_XORG':
         raise ValueError(f'guest framebuffer preflight failed: {phase}')
@@ -62,5 +68,5 @@ def run(lab, ci, out):
     if status != '0':
         raise ValueError(f'guest Xorg input or drawing check failed: {status}')
     lab.wait(r'# ', 15)
-    return dict(scanout=metrics, console_keyboard=True, typed='Xiri_123',
+    return dict(**results, scanout=metrics, console_keyboard=True, typed='Xiri_123',
                 relative_motion=True, pressed_and_released=[1, 2, 3])
