@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from xiri_lab.clock_fonts import augmented_payload, extract_fonts
+from xiri_lab.clock_fonts import augmented_payload, extract_fonts, extract_release_fonts
 
 
 class ClockMediaTests(unittest.TestCase):
@@ -20,6 +20,10 @@ class ClockMediaTests(unittest.TestCase):
                 imported = dict(release=release, profile=f'irix-{release}-v1')
                 with self.assertRaisesRegex(ValueError, 'Overlay 1'):
                     extract_fonts(imported, disc, 'unused-extractor', root)
+                with self.assertRaisesRegex(ValueError, 'Overlay 1'):
+                    extract_release_fonts(release, disc, 'unused-extractor', root)
+                with self.assertRaisesRegex(ValueError, 'matching base import'):
+                    extract_fonts(dict(imported, profile='wrong'), disc, 'unused-extractor', root)
 
     def test_supplement_is_deterministic_and_preserves_prior_members(self):
         with tempfile.TemporaryDirectory() as d:

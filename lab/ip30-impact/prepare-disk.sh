@@ -31,6 +31,9 @@ grep -Eq '^ttyC0[[:space:]].*[[:space:]]on[[:space:]]' /etc/ttys.ip30
 mv /etc/ttys.ip30 /etc/ttys
 # Replace the Indy sq0 setting. Keep local xdm independent of link and DHCP.
 printf '%s\n' dhcpcd=YES 'dhcpcd_flags="-q -4 -b iec0"' >/etc/rc.conf.d/dhcpcd
+if test -f desktop.sh; then
+    sh ./desktop.sh
+fi
 cd /
 sync
 echo OCTANE_DISK_INSTALLED

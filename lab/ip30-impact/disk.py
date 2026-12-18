@@ -14,12 +14,12 @@ from wsconsole import framed_capture, load_probe, sha256
 from xdm_login import qualify
 
 
-def prepare_media(out, kernel, module, loader):
+def prepare_media(out, kernel, module, loader, desktop):
     resources = Path(__file__).resolve().parents[2]/'runtime/etc'
     files = {'netbsd': kernel, 'compat_irix_o32.kmod': module, 'ip30boot': loader,
              'xdm-Xresources': resources/'xdm-Xresources',
              'xdm-logo.xpm': resources/'xiri-logo.xpm',
-             'prepare.sh': Path(__file__).with_name('prepare-disk.sh')}
+             'prepare.sh': Path(__file__).with_name('prepare-disk.sh'), **desktop}
     hashes = out / 'SHA256'
     hashes.write_text(''.join(f'SHA256 ({name}) = {sha256(path)}\n' for name, path in files.items()))
     subprocess.run(['genisoimage', '-quiet', '-R', '-o', out/'install.iso', '-graft-points',
@@ -32,11 +32,16 @@ def main():
     for key in ('emulator', 'firmware', 'disk', 'output', 'kernel', 'module', 'loader'):
         parser.add_argument('--' + key, type=Path, required=True)
     parser.add_argument('--board', choices=('solidimpact', 'highimpact'), required=True)
+    parser.add_argument('--desktop-tools', type=Path,
+                        help='directory with the sgimips Xorg pair, cdromd and host instigator')
+    parser.add_argument('--overlay1', type=Path, help='matching original IRIX Overlay 1 for SGI Clock')
     parser.add_argument('--measure-redraw', action='store_true',
                         help='time visible 4Dwm window raises on a qualification boot')
     parser.add_argument('--frame-netbsd', type=Path, metavar='NETBSD_SRC',
                         help='verify live boot text against the original Indy artwork')
     args = parser.parse_args()
+    if bool(args.desktop_tools) != bool(args.overlay1) or (args.desktop_tools and args.mode != 'install'):
+        parser.error('--desktop-tools and --overlay1 are used together for install')
     if args.measure_redraw and args.mode != 'qualify':
         parser.error('--measure-redraw requires qualify')
     if args.frame_netbsd and args.mode != 'qualify':
@@ -45,6 +50,11 @@ def main():
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     paths = [args.disk, args.kernel, args.module, args.loader]
+    desktop = {}
+    if args.desktop_tools:
+        from desktop_media import prepare_desktop
+        desktop = prepare_desktop(out, args.disk.resolve(), args.desktop_tools, args.overlay1)
+        paths.extend([*desktop.values(), args.overlay1, args.desktop_tools/'instigator'])
     for name in ('flash.bin', 'nvram.bin'):
         src = args.firmware / name
         paths.append(src)
@@ -73,7 +83,7 @@ path = "disk.chd"
 overlay = true
 '''
     if args.mode == 'install':
-        prepare_media(out, args.kernel, args.module, args.loader)
+        prepare_media(out, args.kernel, args.module, args.loader, desktop)
         config += ('[scsi.2]\ncdrom = true\npath = "install.iso"\n[network]\nmode = "nat"\n'
                    f'tftp_dir = {json.dumps(str(args.kernel.resolve().parent))}\n')
     lab = probe.Lab(SimpleNamespace(mode='ci', debugger=False), out, config_text=config,
@@ -85,6 +95,9 @@ overlay = true
             for name, path in [('kernel', args.kernel), ('module', args.module),
                                ('loader', args.loader), ('iris', probe.IRIS), ('iris-ci', probe.CI)]
         }
+        if desktop:
+            result['components'].update({name: inputs[str(path.resolve())] for name, path in desktop.items()})
+            result['components']['overlay1'] = inputs[str(args.overlay1.resolve())]
 
     def prompt(command):
         lab.send(command)

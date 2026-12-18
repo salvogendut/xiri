@@ -44,6 +44,10 @@ board = "{board}"
 [scsi.1]
 path = "netbsd-xiri.chd"
 overlay = true
+[[devices]]
+name = "optical"
+type = "cdrom"
+at = "scsi1/t6"
 ''')
     shutil.copy2(Path(__file__).with_name('run-disk.sh'), dest/'run-iris.sh')
     (dest/'README.txt').write_text(f'''Xiri for Octane R10000, IRIX {release}, {board}.
@@ -52,6 +56,8 @@ Run ./run-iris.sh to boot from SCSI disk 1. If IRIS is paused, press Ctrl-P.
 The onboard iec0 uses DHCP on the private IRIS network. For a disconnected
 boot, run ./run-iris.sh --device none@ethernet with the qualified IRIS build.
 At xdm, use xiritest / xiritest for 4Dwm or netbsdtest / netbsdtest for ctwm.
+The empty CD-ROM drive is external SCSI ID 6. To start with a data disc use
+./run-iris.sh --device "optical:cdrom@scsi1/t6,path=/absolute/path/to/disc.iso"
 Serial administration is on localhost port {port + 1} (IOC3 port A).
 Run shutdown -h now as root and wait for the PROM menu before closing IRIS.
 IRIS keeps manual changes in a separate CHD overlay next to the image.

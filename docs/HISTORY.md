@@ -14,6 +14,11 @@ onboard Ethernet and keep serial input available while xdm runs. The
 [HQ4 DMA test](results/2026-12-18-octane-hq4-dma.md) that passed on both
 Solid IMPACT and High IMPACT.
 
+The [Octane desktop follow-up](results/2026-12-18-octane-desktop.md)
+restored the CD-ROM icon on both releases, including an empty tray.
+The original SGI Clock now opens from DesktopTools with the matching
+Overlay 1 fonts and a compatible Xorg and GLX pair.
+
 ## November 27, 2026
 
 The Indy installer gained plans for the project’s Indigo2 and Octane donors
