@@ -1,5 +1,8 @@
 # Octane serial login on the two XiriBSD desktop images
 
+This is the pre-fix baseline. The [subsequent I/O checks](2026-12-18-octane-io.md)
+cover the serial input fix, clock and Ethernet on both release lines.
+
 The emulated Octane reaches a native NetBSD shell on IOC3 serial A with
 xdm running. Both disks preserved a test file across a cold restart.
 This confirms the [serial login milestone](https://github.com/salvogendut/NetBSD-xiri/issues/1).

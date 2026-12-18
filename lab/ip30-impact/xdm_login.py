@@ -1,5 +1,6 @@
 """Qualify the packaged Octane using the keyboard, pointer and guest scanout."""
 import re
+import secrets
 import time
 
 from PIL import Image
@@ -17,9 +18,11 @@ def focus_terminal(lab, wm):
         time.sleep(.4)
 
 
-def qualify(lab, out, *, measure_redraw=False, before_shutdown=None):
+def qualify(lab, out, *, measure_redraw=False, before_shutdown=None, xdm_started=False):
     screen = out / 'current.png'
     results = {'sessions': [], 'screenshots': {}}
+    # Each cold boot must write its own evidence, including on the same disk.
+    proof_file = '.ip30-proof-' + secrets.token_hex(4)
 
     def frame():
         if 'saved ' not in lab.monitor_command(f'screen shot {screen}'):
@@ -81,8 +84,11 @@ def qualify(lab, out, *, measure_redraw=False, before_shutdown=None):
         time.sleep(30 if wm == '4Dwm' else 3)
         focus_terminal(lab, wm)
 
-    lab.wait('Starting xdm.', 480)
+    if not xdm_started:
+        lab.wait('Starting xdm.', 480)
     wait_screen('greeter')
+    if 'scanning_enabled=false' in lab.monitor_command('ps2 status'):
+        raise RuntimeError('IRIS PS/2 keyboard unavailable, check the headless setting')
     save('xdm-greeter')
     sessions = [('xiritest', '4Dwm', '/usr/people/xiritest', 1234, 'xdm-irix'),
                 ('netbsdtest', 'ctwm', '/home/netbsdtest', 1236, 'xdm-native')]
@@ -93,8 +99,8 @@ def qualify(lab, out, *, measure_redraw=False, before_shutdown=None):
             # A late window can steal focus halfway through a quoted command.
             lab.monitor_command('key Ctrl+c')
             key(f'(id -un; id -u; echo "$HOME"; pwd; id -Gn; pgrep -u $(id -u) -lf {wm}; '
-                '/usr/X11R7/bin/xdpyinfo | grep dimensions:) > "$HOME/.ip30-proof"')
-            key('grep -q 1280x1024 "$HOME/.ip30-proof" && /usr/X11R7/bin/xterm '
+                f'/usr/X11R7/bin/xdpyinfo | grep dimensions:) > "$HOME/{proof_file}"')
+            key(f'grep -q 1280x1024 "$HOME/{proof_file}" && /usr/X11R7/bin/xterm '
                 '-geometry 30x6+900+620 -bg green -e /bin/sleep 10')
             try:
                 wait_screen('proof', 25)
@@ -108,7 +114,7 @@ def qualify(lab, out, *, measure_redraw=False, before_shutdown=None):
                 raise TimeoutError('verification terminal did not close')
             time.sleep(1)
         focus_terminal(lab, wm)
-        key('clear; cat "$HOME/.ip30-proof"; /sbin/sysctl hw.model')
+        key(f'clear; cat "$HOME/{proof_file}"; /sbin/sysctl hw.model')
         time.sleep(3)
         save(shot)
         if measure_redraw and wm == '4Dwm':
@@ -127,7 +133,7 @@ def qualify(lab, out, *, measure_redraw=False, before_shutdown=None):
     # the same keyboard and desktop terminals used in an interactive session.
     for user, wm, home, uid, shot in sessions:
         start = lab.offset
-        key(f'(echo; echo OCTANE_{user}_BEGIN; cat {home}/.ip30-proof; echo OCTANE_END) >/dev/ttyC0')
+        key(f'(echo; echo OCTANE_{user}_BEGIN; cat {home}/{proof_file}; echo OCTANE_END) >/dev/ttyC0')
         lab.wait(r'\nOCTANE_END\n', 45)
         data = lab.serial_text()[start:lab.offset]
         proof = re.search(r'(?:^|\n)OCTANE_'+user+r'_BEGIN\n(.*?)\nOCTANE_END', data, re.S)

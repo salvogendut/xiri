@@ -36,6 +36,8 @@ def main():
     for arg in ('emulator', 'kernel', 'firmware', 'disk', 'output'):
         parser.add_argument('--' + arg, type=Path, required=True)
     parser.add_argument('--board', choices=('solidimpact', 'highimpact', 'none'), required=True)
+    parser.add_argument('--widget', choices=('11', '12'), default='12',
+                        help='expected IMPACT port (11 on older IRIS builds)')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--wsdisplay', action='store_true', help='verify kernel and shell text on wsdisplay')
     mode.add_argument('--xorg', action='store_true', help='check IOC3 input and full-screen wsfb')
@@ -46,10 +48,12 @@ def main():
     parser.add_argument('--vendor-asa', type=Path, help='local IRIX asa fixture for --desktop')
     mode.add_argument('--rectangle', action='store_true',
                       help='capture the PIO test kernel scanout before shutdown')
+    mode.add_argument('--dma', action='store_true',
+                      help='check a patterned 32-bit HQ4 DMA upload and its border')
     args = parser.parse_args()
     if args.check_frame and not args.xorg:
         parser.error('--check-frame requires --xorg')
-    capture = args.rectangle and args.board != 'none'
+    capture = (args.rectangle or args.dma) and args.board != 'none'
     if capture:
         from scanout import check as check_scanout
     nvram = args.firmware / 'nvram.bin'
@@ -100,7 +104,7 @@ def main():
     serial = (out / 'serial.log').read_text(errors='replace')
     pattern = r'ip30gfxprobe0: IMPACT HQ4 at widget (\d+), id (0x[0-9a-f]+)'
     widgets = re.findall(pattern, serial)
-    expected = [] if args.board == 'none' else [('11', '0xc003555')]
+    expected = [] if args.board == 'none' else [(args.widget, '0xc003555')]
     counts = re.findall(r'ip30gfxprobe0: (\d+) IMPACT board\(s\)', serial)
     result = json.loads((out / 'result.json').read_text())
     with binary.open('rb') as stream:
@@ -109,17 +113,19 @@ def main():
     if widgets != expected or counts != [str(len(expected))]:
         result.update(status='inventory-failed',
                       error=f'unexpected inventory: widgets={widgets}, counts={counts}')
-    if args.rectangle:
-        submitted = serial.count('ip30gfxprobe0: HQ4 rectangle submitted')
-        if '(XIRI_IP30_HQ4_FILL)' not in serial:
-            result.update(status='draw-failed', error='expected the HQ4 fill kernel')
-        elif submitted != int(capture) or 'HQ4 rectangle submission failed' in serial:
-            result.update(status='draw-failed', error=f'rectangles submitted: {submitted}')
+    if args.rectangle or args.dma:
+        draw = 'DMA' if args.dma else 'rectangle'
+        config = 'XIRI_IP30_HQ4_DMA' if args.dma else 'XIRI_IP30_HQ4_FILL'
+        submitted = serial.count(f'ip30gfxprobe0: HQ4 {draw} submitted')
+        if f'({config})' not in serial:
+            result.update(status='draw-failed', error=f'expected the {config} kernel')
+        elif submitted != int(capture) or f'HQ4 {draw} submission failed' in serial:
+            result.update(status='draw-failed', error=f'{draw} submissions: {submitted}')
         elif capture:
             try:
                 if capture_error:
                     raise ValueError(capture_error)
-                metrics = check_scanout(out / 'rectangle.png')
+                metrics = check_scanout(out / 'rectangle.png', dma=args.dma)
                 metrics['fresh'] = True
                 result['scanout'] = metrics
                 if metrics['inside_errors'] or metrics['outside_errors']:

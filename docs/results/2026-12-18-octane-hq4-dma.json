@@ -1,0 +1,275 @@
+{
+  "netbsd_probe_revision": "c7ade7a08806da1acb2902443d9c7bea0590b12e",
+  "iris_revision": "4d7666d9fe89ac0dcd955368b814309cfc8e563c",
+  "machine": "Octane R10000",
+  "memory_mib": 512,
+  "dma_kernel_sha256": "9ec16b645c80828ec3dca8b38806047318ee8014b0e3a9e3169d2c345f16d29f",
+  "pio_kernel_sha256": "e5fcb3ae2bf35a0dda6db75ddd16f30849fcd84fefa391c916cc32f25f87d096",
+  "reverse_order_pages": 106,
+  "dma_offset_bytes": 4084,
+  "pitch_bytes": 1792,
+  "dma_line_bytes": 1652,
+  "active_bytes": 394828,
+  "scanout_sha256": "5031343eba09489b596105e00a8baa4e28cc8704aa4142f86ea33698329861cb",
+  "runs": [
+    {
+      "mode": "dma",
+      "board": "solidimpact",
+      "root_release_line": "6.5.22",
+      "widgets": [
+        [
+          "12",
+          "0xc003555"
+        ]
+      ],
+      "readonly_ffs": true,
+      "clean_shutdown": true,
+      "emulator_stopped": true,
+      "originals_unchanged": true,
+      "serial_sha256": "48b9ce82023df23165ccf2596ede09451527adc764ff86c3a0d3d18fb0adda26",
+      "disk_sha256": "aa3e525e6de96d86ff14912871e4b6924b20fe6f451c8b61cf07f68998f9dc1b",
+      "scanout": {
+        "size": [
+          1280,
+          1024
+        ],
+        "xywh": [
+          117,
+          203,
+          413,
+          239
+        ],
+        "foreground": "HQ4 DMA pattern",
+        "background": [
+          33,
+          53,
+          75
+        ],
+        "inside_errors": 0,
+        "outside_errors": 0,
+        "fresh": true
+      },
+      "png_sha256": "5031343eba09489b596105e00a8baa4e28cc8704aa4142f86ea33698329861cb",
+      "transfer_trace": "mgras: DMA write pool 0 table 0x2051c000 base 0xff4 stride 1792 lines 239 bytes 1652 pglist 0x80000000 with raster"
+    },
+    {
+      "mode": "dma",
+      "board": "highimpact",
+      "root_release_line": "6.5.22",
+      "widgets": [
+        [
+          "12",
+          "0xc003555"
+        ]
+      ],
+      "readonly_ffs": true,
+      "clean_shutdown": true,
+      "emulator_stopped": true,
+      "originals_unchanged": true,
+      "serial_sha256": "aea47a3e33d1d7941ca6f521039d9e874d1af8d07b63481ea8a7dbde4396e0a6",
+      "disk_sha256": "aa3e525e6de96d86ff14912871e4b6924b20fe6f451c8b61cf07f68998f9dc1b",
+      "scanout": {
+        "size": [
+          1280,
+          1024
+        ],
+        "xywh": [
+          117,
+          203,
+          413,
+          239
+        ],
+        "foreground": "HQ4 DMA pattern",
+        "background": [
+          33,
+          53,
+          75
+        ],
+        "inside_errors": 0,
+        "outside_errors": 0,
+        "fresh": true
+      },
+      "png_sha256": "5031343eba09489b596105e00a8baa4e28cc8704aa4142f86ea33698329861cb",
+      "transfer_trace": "mgras: DMA write pool 0 table 0x2051c000 base 0xff4 stride 1792 lines 239 bytes 1652 pglist 0x80000000 with raster"
+    },
+    {
+      "mode": "dma",
+      "board": "solidimpact",
+      "root_release_line": "6.5.30",
+      "widgets": [
+        [
+          "12",
+          "0xc003555"
+        ]
+      ],
+      "readonly_ffs": true,
+      "clean_shutdown": true,
+      "emulator_stopped": true,
+      "originals_unchanged": true,
+      "serial_sha256": "67ea804dfc03119c65fa4f41cc8f0bf3874b6ce5e9ee9d689ebbcb773c03049e",
+      "disk_sha256": "d5ab742b9f10e334493059efd3f0ea24864abf84871904eedabdad784cc91611",
+      "scanout": {
+        "size": [
+          1280,
+          1024
+        ],
+        "xywh": [
+          117,
+          203,
+          413,
+          239
+        ],
+        "foreground": "HQ4 DMA pattern",
+        "background": [
+          33,
+          53,
+          75
+        ],
+        "inside_errors": 0,
+        "outside_errors": 0,
+        "fresh": true
+      },
+      "png_sha256": "5031343eba09489b596105e00a8baa4e28cc8704aa4142f86ea33698329861cb",
+      "transfer_trace": "mgras: DMA write pool 0 table 0x2051c000 base 0xff4 stride 1792 lines 239 bytes 1652 pglist 0x80000000 with raster"
+    },
+    {
+      "mode": "dma",
+      "board": "highimpact",
+      "root_release_line": "6.5.30",
+      "widgets": [
+        [
+          "12",
+          "0xc003555"
+        ]
+      ],
+      "readonly_ffs": true,
+      "clean_shutdown": true,
+      "emulator_stopped": true,
+      "originals_unchanged": true,
+      "serial_sha256": "8abd34d7cb7d2565359317f14202b76ebb9719f94de09ec8460f65fba28f2840",
+      "disk_sha256": "d5ab742b9f10e334493059efd3f0ea24864abf84871904eedabdad784cc91611",
+      "scanout": {
+        "size": [
+          1280,
+          1024
+        ],
+        "xywh": [
+          117,
+          203,
+          413,
+          239
+        ],
+        "foreground": "HQ4 DMA pattern",
+        "background": [
+          33,
+          53,
+          75
+        ],
+        "inside_errors": 0,
+        "outside_errors": 0,
+        "fresh": true
+      },
+      "png_sha256": "5031343eba09489b596105e00a8baa4e28cc8704aa4142f86ea33698329861cb",
+      "transfer_trace": "mgras: DMA write pool 0 table 0x2051c000 base 0xff4 stride 1792 lines 239 bytes 1652 pglist 0x80000000 with raster"
+    },
+    {
+      "mode": "dma",
+      "board": "none",
+      "root_release_line": null,
+      "widgets": [],
+      "readonly_ffs": true,
+      "clean_shutdown": true,
+      "emulator_stopped": true,
+      "originals_unchanged": true,
+      "serial_sha256": "549dd168a79515e51324d45e5f3b2549e707e126de9535de18af9121bd72798e",
+      "disk_sha256": "61f9b9883303470b68877083547d203bf3b177fe4ccb93136096ee9ed770611d"
+    },
+    {
+      "mode": "pio",
+      "board": "solidimpact",
+      "root_release_line": "6.5.22",
+      "widgets": [
+        [
+          "12",
+          "0xc003555"
+        ]
+      ],
+      "readonly_ffs": true,
+      "clean_shutdown": true,
+      "emulator_stopped": true,
+      "originals_unchanged": true,
+      "serial_sha256": "223f208b686127c33763e0a544f9c58ecc9ba8c087a65990bfe5bc44b361b7fc",
+      "disk_sha256": "aa3e525e6de96d86ff14912871e4b6924b20fe6f451c8b61cf07f68998f9dc1b",
+      "scanout": {
+        "size": [
+          1280,
+          1024
+        ],
+        "xywh": [
+          117,
+          203,
+          413,
+          239
+        ],
+        "foreground": [
+          244,
+          161,
+          57
+        ],
+        "background": [
+          33,
+          53,
+          75
+        ],
+        "inside_errors": 0,
+        "outside_errors": 0,
+        "fresh": true
+      },
+      "png_sha256": "eaf17c57335e1e59940931266fd1a75789a05f01206eca8f90dafbb84a7ee81b"
+    },
+    {
+      "mode": "pio",
+      "board": "highimpact",
+      "root_release_line": "6.5.30",
+      "widgets": [
+        [
+          "12",
+          "0xc003555"
+        ]
+      ],
+      "readonly_ffs": true,
+      "clean_shutdown": true,
+      "emulator_stopped": true,
+      "originals_unchanged": true,
+      "serial_sha256": "e1775b528dce9c9bd982a805170833e27bdff56a888a0ad901108ff3b13f85ff",
+      "disk_sha256": "d5ab742b9f10e334493059efd3f0ea24864abf84871904eedabdad784cc91611",
+      "scanout": {
+        "size": [
+          1280,
+          1024
+        ],
+        "xywh": [
+          117,
+          203,
+          413,
+          239
+        ],
+        "foreground": [
+          244,
+          161,
+          57
+        ],
+        "background": [
+          33,
+          53,
+          75
+        ],
+        "inside_errors": 0,
+        "outside_errors": 0,
+        "fresh": true
+      },
+      "png_sha256": "eaf17c57335e1e59940931266fd1a75789a05f01206eca8f90dafbb84a7ee81b"
+    }
+  ],
+  "iris_sha256": "5cedd0bc29809371817128222169e603a61b92fd89678d95a0894d005c79fae5"
+}
