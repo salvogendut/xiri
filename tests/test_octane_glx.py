@@ -222,9 +222,33 @@ class GraphicsDisplayTests(unittest.TestCase):
         with self.assertRaisesRegex(TimeoutError, 'perfly'):
             lookup(guest, 'perfly', timeout=0)
 
-    def test_texture_input_stays_outside_observed_region_and_checks_replies(self):
+    def timing(self):
         with patch.object(sys, 'path', [str(LAB), str(ROOT/'scripts'), *sys.path]):
-            drag = runpy.run_path(str(LAB/'measure-texture.py'))['drag']
+            return runpy.run_path(str(LAB/'measure-texture.py'))
+
+    def test_xdm_restart_uses_the_display_lock_owner(self):
+        guest = Mock()
+        self.timing()['saver'].desktop.greeter(guest)
+        command = guest.command.call_args.args[0].replace('/tmp/.X0-lock', './lock')
+        script = 'ps() { cat processes; }\n' + command + ' && printf "%s" "$XAUTHORITY"'
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            (root/'lock').write_text('      1242\n')
+            for name in ('active', 'child'):
+                (root/name).write_text('test fixture\n')
+            for server in ('X', 'Xorg'):
+                (root/'processes').write_text(
+                    ' PID COMMAND\n'
+                    f' 300 /usr/X11R7/bin/{server} :0 -auth child\n'
+                    f'1242 /usr/X11R7/bin/{server} :0 -nolisten tcp -auth active\n'
+                    f'2000 /usr/X11R7/bin/{server} :0 -auth child\n')
+                self.assertEqual(subprocess.check_output(
+                    ['sh', '-c', script], cwd=root, text=True), 'active')
+            (root/'lock').write_text('9999\n')
+            self.assertNotEqual(subprocess.run(['sh', '-c', script], cwd=root).returncode, 0)
+
+    def test_texture_input_stays_outside_observed_region_and_checks_replies(self):
+        drag = self.timing()['drag']
         lab = Mock()
         lab.monitor.getsockopt.return_value = 0
         ack = 'PS/2: mouse 4 0 buttons 1 (1 packets)\r\n> '
@@ -243,6 +267,64 @@ class GraphicsDisplayTests(unittest.TestCase):
                 x += int(call.args[0].split()[2])
                 self.assertTrue(360 < x < 450)
             self.assertEqual(x, 380)
+
+    def test_scene_motion_requires_visible_models_and_an_interior_change(self):
+        from PIL import Image
+
+        check = self.timing()['check_motion']
+        for name, origin, colour, box in (
+                ('Shuttle', (32, 32), (8, 93, 97), (140, 110, 180, 150)),
+                ('OctaneIntro', (100, 100), (150, 100, 100), (500, 400, 540, 440))):
+            with self.subTest(name=name):
+                first = Image.new('RGB', (1280, 1024), colour)
+                last = first.copy()
+                last.paste('white', (0, 0, 1280, 32))
+                with self.assertRaisesRegex(ValueError, 'did not visibly move'):
+                    check(name, first, last, *origin)
+                last.paste('black', box)
+                self.assertEqual(check(name, first, last, *origin), 1600)
+                with self.assertRaisesRegex(ValueError, 'model missing'):
+                    check(name, first, Image.new('RGB', first.size), *origin)
+
+    def test_texture_keeps_its_drag_and_rgb_threshold(self):
+        rotate = self.timing()['rotate']
+        guest, move = Mock(), Mock()
+        observe = Mock(return_value=780)
+        rgb = Mock(return_value={'changes': 123})
+        with TemporaryDirectory() as work, patch.dict(
+                rotate.__globals__, move=move, observe=observe, visible_rgb=rgb):
+            out = Path(work)
+            self.assertEqual(rotate(guest, out, 'observe', 10, 20),
+                             {'events': 780, 'changes': 123})
+            move.assert_called_once_with(guest, 390, 244)
+            observe.assert_called_once_with(guest, out, 'observe', out/'observed',
+                                            70, 106, 13, 60)
+            rgb.assert_called_once_with(out/'observed', seconds=12, minimum=100)
+
+    def test_animation_leaves_mouse_alone_and_failed_drag_releases_it(self):
+        observe = self.timing()['observe']
+        guest = Mock()
+        with TemporaryDirectory() as work, patch('subprocess.Popen') as start:
+            out = Path(work)
+            (out/'emulator.pid').write_text('123\n')
+            args = (guest, out, 'observe', out/'trace', 452, 326, 24)
+            process = start.return_value
+            process.wait.return_value = 0
+            with patch('time.sleep') as wait:
+                self.assertEqual(observe(*args, rate=0), 0)
+                wait.assert_called_once_with(24)
+            self.assertEqual(start.call_args.args[0], ['observe', '123', '452', '326',
+                                                       '25', '--gears'])
+            guest.monitor.assert_not_called()
+            process.poll.return_value = None
+            drag = Mock(side_effect=ValueError('bad acknowledgement'))
+            with patch.dict(observe.__globals__, drag=drag):
+                with self.assertRaisesRegex(ValueError, 'bad acknowledgement'):
+                    observe(*args, rate=24)
+            drag.assert_called_once_with(guest.lab, rate=24, seconds=24)
+            process.kill.assert_called_once()
+            self.assertEqual([call.args[0] for call in guest.monitor.call_args_list],
+                             ['ps2 mouse 0 0 1', 'ps2 mouse 0 0 0'])
 
     def test_demos_follow_catalog_order_and_wrap(self):
         catalog = runpy.run_path(str(LAB/'demo_check.py'))['catalog']
@@ -291,6 +373,47 @@ class GraphicsDisplayTests(unittest.TestCase):
                     run(frames)
             with self.assertRaises(ValueError):
                 run([1, 1, 2, 2, 3, 3, 4, 4, 4], colours='3000 0 0')
+
+    def test_warmup_ignores_initial_cursor_and_restarts_image_confirmation(self):
+        measure = runpy.run_path(str(LAB/'glx_check.py'))['visible_rgb']
+        with TemporaryDirectory() as work:
+            trace = Path(work)/'observed'
+
+            def sample(frames):
+                trace.write_text('us hash red green blue\n' + ''.join(
+                    f'{i*1000000} {n:016x} 0 0 0\n' for i, n in enumerate(frames)))
+                return measure(trace, seconds=5, minimum=0, warmup=4)
+
+            # One poll on either side of the boundary cannot confirm frame 2.
+            with self.assertRaises(ValueError):
+                sample([1, 1, 1, 2, 2, 3, 3, 3, 3, 3])
+            with self.assertRaises(ValueError):
+                sample([1, 1, 2, 2, 3, 3, 4, 4, 4])
+            self.assertEqual(sample([1, 1, 2, 2, 3, 3, 4, 4, 4, 5]),
+                             dict(changes=1, seconds=5, samples=5, visible_fps=.2))
+
+    def test_return_to_start_needs_substantial_confirmed_motion(self):
+        from PIL import Image
+
+        timing = self.timing()
+        frame = Image.new('RGB', (1280, 1024), (8, 93, 97))
+        with TemporaryDirectory() as work:
+            path = Path(work)/'observed'
+
+            def cycle(peak):
+                counts = [6282, 6282, 12000, peak, peak, 6282, 6282, 6282]
+                path.write_text('us hash red green blue\n' + ''.join(
+                    f'{i*1000000} {n:016x} 0 0 {n}\n' for i, n in enumerate(counts)))
+                motion = timing['visible_rgb'](path, seconds=7, minimum=0, report_span=True)
+                self.assertEqual(motion['changes'], 2)
+                self.assertEqual(motion['channel_span'], peak-6282)
+                return timing['check_motion']('Shuttle', frame, frame, 32, 32,
+                                              motion['channel_span'])
+
+            # A single transient sample of 12,000 cannot prove rotation.
+            with self.assertRaisesRegex(ValueError, 'did not visibly move'):
+                cycle(6296)
+            self.assertEqual(cycle(8239), 0)
 
     def test_monochrome_or_wrong_position_is_not_gears(self):
         from PIL import Image

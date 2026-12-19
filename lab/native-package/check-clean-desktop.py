@@ -123,10 +123,13 @@ def install_mozilla(guest, release):
 def greeter(guest):
     guest.command('export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/X11R7/bin DISPLAY=:0')
     guest.wait_for('test -s /tmp/.X0-lock', 180)
-    # Native NetBSD Xservers invokes the X symlink; the Xiri configuration names Xorg.
-    authority = """$(ps -axww -o args= | awk '$1 ~ /^\\/usr\\/X11R7\\/bin\\/X(org)?$/ && $2 == ":0" {for(i=1;i<NF;i++) if($i=="-auth") print $(i+1)}')"""
+    # A child can briefly have the same arguments after an xdm restart.
+    # Only the PID in the display lock owns :0. NetBSD uses X or Xorg.
+    authority = (r"""$(ps -axww -o pid,args | awk 'NR==FNR {server=$1; next} """
+                 r"""$1==server && $2 ~ /^\/usr\/X11R7\/bin\/X(org)?$/ && $3==":0" """
+                 r"""{for(i=4;i<NF;i++) if($i=="-auth") {print $(i+1); exit}}' /tmp/.X0-lock -)""")
     guest.wait_for('test -s "' + authority + '"', 90)
-    guest.command('export XAUTHORITY=' + authority + '; test -s "$XAUTHORITY"')
+    guest.command('XAUTHORITY=' + authority + '; export XAUTHORITY; test -s "$XAUTHORITY"')
     guest.wait_for("""id=$(xwininfo -root -tree | awk '/"xlogin"/ {print $1; exit}') && """
                    """test -n "$id" && xwininfo -id "$id" | grep -q 'Map State: IsViewable'""", 150)
 

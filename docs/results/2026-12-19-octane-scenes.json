@@ -1,0 +1,263 @@
+{
+  "date": "2026-12-19",
+  "setup": "2026-12-19-octane-materials.json",
+  "media_files_matched": 71,
+  "executables_sha256": {
+    "usr/demos/OCTANE/OCTANE_Intro/bin/octane_intro": "2ccff496971d2bd7405d2baf52997c4428b02cd12b866ab1589581ef87e3e91f",
+    "usr/demos/OCTANE/Shuttle/bin/shuttle": "d3d2d8e187974874d041cc6641433acd5aa93c4bdb83f7186a373063574d4c00"
+  },
+  "irix_reference_chd_sha256": "9e0c6346c43eb65d077309d9878f2528c50e5a907ae507f52cc2bfacfafbbef0",
+  "xiri_chd_sha256": {
+    "6.5.22": "5cb4b981f3cc4a80a8323aea0d65eb4801e96fbf5fc4fb63baf514d4a65ba62b",
+    "6.5.30": "443e2d105b73213cc97b9998ceddb2110a1f144235aeef72dd66e90df54f4603"
+  },
+  "scanout": {
+    "seconds": 20,
+    "warmup_seconds": 4,
+    "region_width": 300,
+    "region_height": 300,
+    "consecutive_samples": 2,
+    "Shuttle": {
+      "sample_origin": [
+        107,
+        74
+      ],
+      "mouse_events": 576
+    },
+    "OctaneIntro": {
+      "sample_origin": [
+        452,
+        326
+      ],
+      "mouse_events": 0
+    }
+  },
+  "runs": [
+    {
+      "system": "IRIX 6.5.30 Xsgi",
+      "board": "highimpact",
+      "Shuttle": {
+        "changes": 211,
+        "samples": 4920,
+        "channel_span": 1234,
+        "including_warmup": 252,
+        "trace_sha256": "72a6646c3a4dc0088e718cbb7c0ea8d5a9c83685b4140a7e08e5c1cd510b6f7a"
+      },
+      "OctaneIntro": {
+        "changes": 763,
+        "samples": 4918,
+        "channel_span": 3603,
+        "including_warmup": 912,
+        "trace_sha256": "8ee4dfc3b44b73beb84d0bc55fa378d148669ac837bdb2793c233119fccdb39d"
+      }
+    },
+    {
+      "system": "XiriBSD 6.5.30 IMPACT",
+      "board": "highimpact",
+      "Shuttle": {
+        "changes": 2,
+        "samples": 4915,
+        "channel_span": 2173,
+        "including_warmup": 2,
+        "trace_sha256": "607c7caeb870b9b390108255d6359d828f40b6f52324bdf51f4b8e901594e5cc",
+        "ge_frames": 0,
+        "ge_triangles": 0
+      },
+      "OctaneIntro": {
+        "changes": 7,
+        "samples": 4911,
+        "channel_span": 294,
+        "including_warmup": 10,
+        "trace_sha256": "62c06bf081aa2b5e765dfe518f4cbc917f307d4a24e05a87e6e9f9fe13536da4",
+        "ge_frames": 0,
+        "ge_triangles": 0
+      }
+    },
+    {
+      "system": "XiriBSD 6.5.30 stock",
+      "board": "highimpact",
+      "Shuttle": {
+        "changes": 3,
+        "samples": 4908,
+        "channel_span": 2542,
+        "including_warmup": 3,
+        "trace_sha256": "67c283dc3c0e70282ac935b3f0cc731277b629c4476ca4ecbce5fcb9853b2906",
+        "ge_frames": 0,
+        "ge_triangles": 0
+      },
+      "OctaneIntro": {
+        "changes": 9,
+        "samples": 4905,
+        "channel_span": 451,
+        "including_warmup": 12,
+        "trace_sha256": "d4d75bb34064a48422090e7e500c2a277cf64e060b9a95dbf32d248cf3dd66f0",
+        "ge_frames": 0,
+        "ge_triangles": 0
+      }
+    },
+    {
+      "system": "XiriBSD 6.5.22 IMPACT",
+      "board": "solidimpact",
+      "Shuttle": {
+        "changes": 5,
+        "samples": 4911,
+        "channel_span": 2542,
+        "including_warmup": 5,
+        "trace_sha256": "84bb75be3ee395890540cbe1d24a414ed94f7207955ac77c6049c4e8097f529d",
+        "ge_frames": 0,
+        "ge_triangles": 0
+      },
+      "OctaneIntro": {
+        "changes": 8,
+        "samples": 4917,
+        "channel_span": 294,
+        "including_warmup": 11,
+        "trace_sha256": "a537b5b562e241e458267a23faa3c3832b9d5d38554dab19d17a855f8a5ae1a9",
+        "ge_frames": 0,
+        "ge_triangles": 0
+      }
+    },
+    {
+      "system": "XiriBSD 6.5.30 IMPACT repeat",
+      "board": "highimpact",
+      "Shuttle": {
+        "changes": 5,
+        "samples": 4915,
+        "channel_span": 2543,
+        "including_warmup": 5,
+        "trace_sha256": "ca889069e938a94104024d2c0af9591b9f0ae32f55e52f9bd8b7239730cd860c",
+        "ge_frames": 0,
+        "ge_triangles": 0
+      },
+      "OctaneIntro": {
+        "changes": 10,
+        "samples": 4923,
+        "channel_span": 294,
+        "including_warmup": 12,
+        "trace_sha256": "5ded1eefdd49413ade7f0e2be535fee3c8602b6c3210f3cb875183ef9c4b9f22",
+        "ge_frames": 0,
+        "ge_triangles": 0
+      }
+    },
+    {
+      "system": "XiriBSD 6.5.30 stock repeat",
+      "board": "highimpact",
+      "Shuttle": {
+        "changes": 4,
+        "samples": 4907,
+        "channel_span": 1957,
+        "including_warmup": 4,
+        "trace_sha256": "a5630c325305957f02021b3d2a0caea1a14b5a0aaf57b1d7f10beef1276af9db",
+        "ge_frames": 0,
+        "ge_triangles": 0
+      },
+      "OctaneIntro": {
+        "changes": 8,
+        "samples": 4906,
+        "channel_span": 589,
+        "including_warmup": 10,
+        "trace_sha256": "2a290a0306c8ff8682b433b1312e56d4399e6807c8e8ab7a4a632afbd5458723",
+        "ge_frames": 0,
+        "ge_triangles": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "release": "6.5.22",
+      "board": "solidimpact",
+      "module_sha256": "098fca4a31dec240234cbeae654263b82229cc67611103433db6c5d2453540db",
+      "motion_seconds": 18,
+      "Shuttle": {
+        "report_sha256": "048dae8f5a617e3644a339f7c4a4001dc5b1b3749001a6b2ca2e4be1725caa5f",
+        "guest_cpu_seconds": {
+          "shuttle": 0.1,
+          "Xorg": 17.37
+        },
+        "steady_swaps": 4,
+        "median_swap_interval_seconds": 5.44,
+        "median_first_triangle_to_swap_seconds": 5.414,
+        "triangle_range": [
+          23989,
+          24076
+        ],
+        "lines": 0,
+        "first_rejection": 141,
+        "deferred": 140,
+        "resolved_in_software": 140,
+        "texture_sizes": {
+          "128x64": 2,
+          "128x128": 9,
+          "256x256": 13,
+          "512x128": 1,
+          "1024x128": 1
+        },
+        "rgba8_bytes": 4849664
+      },
+      "OctaneIntro": {
+        "report_sha256": "021d5af2628f05bf44816984fd96339f0e70e210c878b9cab0595b34a39e3e89",
+        "guest_cpu_seconds": {
+          "octane_intro": 0.04,
+          "Xorg": 17.26
+        },
+        "steady_swaps": 19,
+        "median_swap_interval_seconds": 3.619,
+        "median_first_triangle_to_swap_seconds": 3.524,
+        "triangle_range": [
+          2060,
+          2088
+        ],
+        "lines": 79,
+        "first_rejection": 1,
+        "deferred": 0,
+        "resolved_in_software": 0,
+        "texture_sizes": {
+          "128x128": 1
+        },
+        "rgba8_bytes": 65536
+      }
+    },
+    {
+      "release": "6.5.30",
+      "board": "highimpact",
+      "module_sha256": "e5a3faff59139d3db41a5b18afa3248c1f445a741e666e2b9c81cab00d09b7be",
+      "motion_seconds": 18,
+      "Shuttle": {
+        "report_sha256": "69cc801bfc958540769c45be6f2b1d92561eb0ddb213f1585e7c1d1606353b46",
+        "guest_cpu_seconds": {
+          "shuttle": 0.1,
+          "Xorg": 17.3
+        },
+        "steady_swaps": 4,
+        "median_swap_interval_seconds": 6.088,
+        "median_first_triangle_to_swap_seconds": 6.059,
+        "triangle_range": [
+          23991,
+          24061
+        ],
+        "lines": 0,
+        "first_rejection": 141,
+        "deferred": 140,
+        "resolved_in_software": 140
+      },
+      "OctaneIntro": {
+        "report_sha256": "45d7f2f181725630b53563f9a59d667e20f1b8fb26ae02bc7000075ff4327a09",
+        "guest_cpu_seconds": {
+          "octane_intro": 0.05,
+          "Xorg": 17.31
+        },
+        "steady_swaps": 20,
+        "median_swap_interval_seconds": 3.454,
+        "median_first_triangle_to_swap_seconds": 3.394,
+        "triangle_range": [
+          2048,
+          2088
+        ],
+        "lines": 79,
+        "first_rejection": 1,
+        "deferred": 0,
+        "resolved_in_software": 0
+      }
+    }
+  ]
+}
