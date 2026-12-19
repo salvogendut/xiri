@@ -86,12 +86,18 @@ in winterm. Keep the board uncovered and drag it with the left button.
 The Demos page also has noodle (try Circle), SceneViewer (Jack in the Box),
 texture (drag the model) and perfly (the red Esprit). To start one in
 winterm, type its exact name after /emul/irix/usr/demos/xiri/.
+
+Keep the window fully visible. To accelerate the texture demo on High
+IMPACT for one boot, run
+./run-iris.sh --device impact@slot_a,model=high
+
+For comparison, Solid IMPACT draws the texture demo in software.
+./run-iris.sh --device impact@slot_a,model=solid
 '''
     if octane:
         controls += '''
 The optional Octane disc adds OctaneIntro, Shuttle, Sphere and VKI.
-Shuttle can take several seconds to draw. Solid IMPACT uses software
-for textures. Keep demo windows fully visible to allow accelerated swaps.
+Shuttle can take several seconds to draw.
 '''
     (dest/'README.txt').write_text(f'''Xiri for Octane R10000, IRIX {release}, {board}.
 
