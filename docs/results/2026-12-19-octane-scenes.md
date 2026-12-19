@@ -1,10 +1,11 @@
-# Why Shuttle and OctaneIntro are slow on XiriBSD
+# Shuttle and OctaneIntro before packed depth support
 
-Both demos draw in software inside Xorg. The IMPACT geometry engine (GE)
+On the [original demo build](https://github.com/salvogendut/xiri/commit/9ad2790954c3bc4d858d8fa2f2c591f2f9876ff6)
+both demos drew in software inside Xorg. The IMPACT geometry engine (GE)
 received **zero frames and zero triangles** on both XiriBSD desktops.
-Shuttle runs out of texture slots. OctaneIntro uses a depth format the
-driver cannot handle and finishes with lines. These are separate limits
-in the XiriBSD Mesa path.
+Shuttle ran out of texture slots. OctaneIntro used a depth format that
+the driver could not handle and finished with lines. These measurements
+document the baseline for each demo.
 
 [Test disks and launchers](2026-12-19-octane-materials.md) ·
 [Repeat the test](../../lab/impact-glx/README.md#measure-textured-motion) ·
@@ -92,7 +93,7 @@ raising the texture count would leave the other limits in place.
 The first triangle already falls back. The application clears colour and
 depth to start a frame, preserving stencil in a packed 24-bit depth and
 8-bit stencil buffer (`Z24S8`). Softpipe's `sp_clear.c` handles this with
-`util_clear_depth_stencil`. The [IMPACT path](../../lab/impact-glx/impact-mesa.h)
+`util_clear_depth_stencil`. The [original IMPACT path](https://github.com/salvogendut/xiri/blob/9ad2790954c3bc4d858d8fa2f2c591f2f9876ff6/lab/impact-glx/impact-mesa.h)
 requires a full depth clear recorded in the tile cache and a private
 `Z32_UNORM` buffer. Neither condition holds.
 
@@ -102,11 +103,10 @@ line segments** after the triangles. The current GE interface handles
 triangles only. A change to the depth format alone would still leave
 the final lines to draw.
 
-**Start with OctaneIntro.** Support a depth-only clear of packed depth
-and stencil while preserving the stencil bits. Draw the final lines with
-the same depth tests and compare the result against the stock renderer.
-Check that GE counters advance and visible motion improves before
-attempting Shuttle's larger texture set.
+These observations make OctaneIntro the smaller first change. Its
+acceptance tests need to cover stencil preservation across a depth
+clear, the final lines and their depth tests, stock pixel readback,
+GE counters and visible motion.
 
 ## Reproduction notes
 
