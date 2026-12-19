@@ -1,0 +1,239 @@
+/* Indirect GLX. Check the visible window and the deferred Mesa image separately. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <GL/glx.h>
+#include <X11/Xutil.h>
+
+enum { W = 256, H = 192 };
+
+/* Mapping the back buffer to read pixels gives up private storage on
+ * that drawable. Use a fresh window so each case can submit work. */
+static Window
+drawable(Display *d, XVisualInfo *v, GLXContext ctx, Colormap map, Window old)
+{
+    XSetWindowAttributes a = {.override_redirect = True, .colormap = map};
+    Window win = XCreateWindow(d, RootWindow(d, v->screen), 83, 91, W, H, 0,
+        v->depth, InputOutput, v->visual, CWColormap | CWOverrideRedirect, &a);
+    XMapRaised(d, win);
+    if (!glXMakeCurrent(d, win, ctx))
+        exit(1);
+    if (old)
+        XDestroyWindow(d, old);
+    XSync(d, False);
+    return win;
+}
+
+static void
+quad(float x0, float x1, float z)
+{
+    glBegin(GL_QUADS);
+    glTexCoord2f(0, 0); glVertex3f(x0, -1, z);
+    glTexCoord2f(1, 0); glVertex3f(x1, -1, z);
+    glTexCoord2f(1, 1); glVertex3f(x1, 1, z);
+    glTexCoord2f(0, 1); glVertex3f(x0, 1, z);
+    glEnd();
+}
+
+static void
+texture(GLuint id, int filter, int w, int h, const GLubyte *image)
+{
+    glBindTexture(GL_TEXTURE_2D, id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, image);
+}
+
+static void
+sample(XImage *img, int x, int y, int r, int g, int b)
+{
+    unsigned long p = XGetPixel(img, x, H-1-y);
+    int red = (p >> 16) & 255, green = (p >> 8) & 255, blue = p & 255;
+    if (abs(red-r) > 2 || abs(green-g) > 2 || abs(blue-b) > 2) {
+        fprintf(stderr, "material (%d,%d) = %d,%d,%d expected %d,%d,%d\n",
+            x, y, red, green, blue, r, g, b);
+        exit(1);
+    }
+}
+
+static void
+readback(FILE *out)
+{
+    static GLubyte color[H][W][4];
+    static GLuint depth[H][W];
+    glReadBuffer(GL_BACK);
+    glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, color);
+    glReadPixels(0, 0, W, H, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, depth);
+    if (glGetError() != GL_NO_ERROR || !fwrite(color, sizeof(color), 1, out) ||
+        !fwrite(depth, sizeof(depth), 1, out))
+        exit(1);
+}
+
+int
+main(void)
+{
+    Display *d = XOpenDisplay(NULL);
+    if (!d)
+        return 1;
+    int attrs[] = {GLX_RGBA, GLX_DOUBLEBUFFER, GLX_DEPTH_SIZE, 16, None};
+    XVisualInfo *v = glXChooseVisual(d, DefaultScreen(d), attrs);
+    if (!v || v->red_mask != 0xff0000 || v->green_mask != 0xff00 || v->blue_mask != 0xff)
+        return 1;
+    Window root = RootWindow(d, v->screen);
+    Colormap map = XCreateColormap(d, root, v->visual, AllocNone);
+    GLXContext ctx = glXCreateContext(d, v, NULL, False);
+    if (!ctx || glXIsDirect(d, ctx))
+        return 1;
+    Window win = drawable(d, v, ctx, map, None);
+    FILE *out = fopen("materials.bin", "wb");
+    if (!out)
+        return 1;
+    glViewport(0, 0, W, H);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glColor3f(0, 1, 0);
+    quad(-1, 0, 0);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glColor4ub(255, 0, 0, 128);
+    glDepthMask(GL_FALSE);
+    quad(-1, 1, -0.5f);
+    glXSwapBuffers(d, win);
+    glFinish();
+    XImage *img = XGetImage(d, win, 0, 0, W, H, AllPlanes, ZPixmap);
+    if (!img)
+        return 1;
+    sample(img, 47, 80, 128, 127, 0);
+    sample(img, 190, 160, 128, 0, 127);
+    XDestroyImage(img);
+    readback(out);
+
+    win = drawable(d, v, ctx, map, win);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_TEXTURE_2D);
+    GLubyte pixels[4*4*4];
+    for (int i = 0; i < 16; ++i) {
+        pixels[4*i] = (i%4)*64;
+        pixels[4*i+1] = (i/4)*64;
+        pixels[4*i+2] = 165;
+        pixels[4*i+3] = 255;
+    }
+    GLuint ids[2];
+    glGenTextures(2, ids);
+    texture(ids[0], GL_NEAREST, 4, 4, pixels);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+    quad(-1, 0, 0);
+    texture(ids[1], GL_LINEAR, 4, 2, pixels);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    glColor4ub(255, 255, 0, 255);
+    quad(0, 1, 0);
+    glXSwapBuffers(d, win);
+    glFinish();
+    img = XGetImage(d, win, 0, 0, W, H, AllPlanes, ZPixmap);
+    if (!img)
+        return 1;
+    sample(img, 15, 20, 0, 0, 165);
+    sample(img, 96, 130, 192, 128, 165);
+    sample(img, 191, 95, 95, 32, 0);
+    XDestroyImage(img);
+    /* Mutate and delete the source before resolving the last frame. */
+    texture(ids[0], GL_NEAREST, 2, 2, pixels);
+    glDeleteTextures(2, ids);
+    readback(out);
+
+    /* Switch between textured, blended and ordinary triangles in one
+     * frame. REPLACE takes its alpha from the texels. The last quad must
+     * pass its depth test even though it is behind the first one. */
+    win = drawable(d, v, ctx, map, win);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glGenTextures(1, ids);
+    for (int i = 0; i < 16; ++i)
+        pixels[4*i+3] = 128;
+    texture(ids[0], GL_NEAREST, 4, 4, pixels);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+    glEnable(GL_BLEND);
+    glDepthMask(GL_FALSE);
+    quad(-1, 1, -0.5f);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    glDisable(GL_TEXTURE_2D);
+    glColor3f(0, 1, 0);
+    quad(0, 1, 0);
+    glXSwapBuffers(d, win);
+    glFinish();
+    img = XGetImage(d, win, 0, 0, W, H, AllPlanes, ZPixmap);
+    if (!img)
+        return 1;
+    sample(img, 100, 120, 32, 64, 210);
+    sample(img, 191, 95, 0, 255, 0);
+    XDestroyImage(img);
+    glDeleteTextures(1, ids);
+    readback(out);
+
+    /* The largest image fills all 16 pages reserved for the first
+     * texture. Bind the smallest one in the next slot. Exercise negative
+     * repeat coordinates and a projective divisor other than one. */
+    win = drawable(d, v, ctx, map, win);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_TEXTURE_2D);
+    glGenTextures(2, ids);
+    static GLubyte grid[256][256][4];
+    for (int y = 0; y < 256; ++y)
+        for (int x = 0; x < 256; ++x) {
+            grid[y][x][0] = x & 240;
+            grid[y][x][1] = y & 240;
+            grid[y][x][2] = 55;
+            grid[y][x][3] = 255;
+        }
+    texture(ids[0], GL_NEAREST, 256, 256, grid[0][0]);
+    glBegin(GL_QUADS);
+    glTexCoord4f(-2, -2, 0, 2); glVertex3f(-1, -1, 0);
+    glTexCoord4f( 6, -2, 0, 2); glVertex3f( 1, -1, 0);
+    glTexCoord4f( 6,  6, 0, 2); glVertex3f( 1,  1, 0);
+    glTexCoord4f(-2,  6, 0, 2); glVertex3f(-1,  1, 0);
+    glEnd();
+    texture(ids[1], GL_NEAREST, 2, 2, pixels);
+    quad(.5f, 1, -.5f);
+    glXSwapBuffers(d, win);
+    glFinish();
+    img = XGetImage(d, win, 0, 0, W, H, AllPlanes, ZPixmap);
+    if (!img)
+        return 1;
+    sample(img, 26, 58, 96, 48, 55);
+    sample(img, 162, 169, 128, 128, 55);
+    sample(img, 250, 120, 192, 0, 165);
+    XDestroyImage(img);
+    readback(out);
+
+    /* Changing from repeat to an unsupported sampler in mid-frame
+     * must resolve the first quad and keep the whole swap off the GE. */
+    win = drawable(d, v, ctx, map, win);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    quad(-1, 0, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glBegin(GL_QUADS);
+    glTexCoord2f(1.25f, .25f);
+    glVertex3f(0, -1, 0); glVertex3f(1, -1, 0);
+    glVertex3f(1,  1, 0); glVertex3f(0,  1, 0);
+    glEnd();
+    glXSwapBuffers(d, win);
+    glFinish();
+    img = XGetImage(d, win, 0, 0, W, H, AllPlanes, ZPixmap);
+    if (!img)
+        return 1;
+    sample(img, 26, 58, 0, 0, 165);
+    sample(img, 192, 58, 64, 0, 165);
+    XDestroyImage(img);
+    glDeleteTextures(2, ids);
+    readback(out);
+    glXMakeCurrent(d, None, NULL);
+    glXDestroyContext(d, ctx);
+    XDestroyWindow(d, win);
+    XFreeColormap(d, map);
+    XFree(v);
+    XCloseDisplay(d);
+    return fclose(out) != 0;
+}

@@ -15,7 +15,7 @@
 #include "hq4io.h"
 
 _X_EXPORT Bool
-WsfbImpactSwap(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
+WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
 {
     ScreenPtr screen = d->pScreen;
     ScrnInfoPtr s = xf86Screens[screen->myNum];
@@ -38,15 +38,23 @@ WsfbImpactSwap(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
         src->width != d->width || src->height != d->height)
         return FALSE;
 
-    struct hq4_frame frame = *src;
-    frame.x = b.x1;
-    frame.y = b.y1;
+    struct hq4_material_frame draw;
+    if (src->version == HQ4_MATERIAL_VERSION)
+        draw = *(const struct hq4_material_frame *)src;
+    else if (src->version == HQ4_FRAME_VERSION)
+        draw.frame = *src;
+    else
+        return FALSE;
+    draw.frame.x = b.x1;
+    draw.frame.y = b.y1;
     /* In particular, take down a software cursor intersecting the draw
      * before changing its saved pixels, as the ordinary PutImage would. */
     RegionRec changed;
     REGION_INIT(screen, &changed, &b, 1);
     DamageRegionAppend(d, &changed);
-    int rc = ioctl(p->fd, HQ4IO_PRESENT, &frame);
+    int rc = src->version == HQ4_MATERIAL_VERSION ?
+        ioctl(p->fd, HQ4IO_MATERIALS, &draw) :
+        ioctl(p->fd, HQ4IO_PRESENT, &draw.frame);
     int error = errno;
     DamageRegionProcessPending(d);
     REGION_UNINIT(screen, &changed);

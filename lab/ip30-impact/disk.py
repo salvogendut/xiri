@@ -22,7 +22,10 @@ def prepare_media(out, kernel, module, loader, desktop):
              'prepare.sh': Path(__file__).with_name('prepare-disk.sh'), **desktop}
     hashes = out / 'SHA256'
     hashes.write_text(''.join(f'SHA256 ({name}) = {sha256(path)}\n' for name, path in files.items()))
-    subprocess.run(['genisoimage', '-quiet', '-R', '-o', out/'install.iso', '-graft-points',
+    # Private NetBSD cd9660 media. Preserve the Octane texture tree below
+    # the usual ISO9660 nesting limit when grafting individual files.
+    depth = ['-D'] if any(len(Path(name).parents) > 8 for name in files) else []
+    subprocess.run(['genisoimage', '-quiet', '-R', *depth, '-o', out/'install.iso', '-graft-points',
                     f'SHA256={hashes}', *(f'{k}={v.resolve()}' for k, v in files.items())], check=True)
 
 
@@ -36,8 +39,11 @@ def main():
                         help='directory with the sgimips Xorg pair, cdromd and host instigator')
     parser.add_argument('--impact-glx', type=Path, metavar='BUNDLE',
                         help='install the private IMPACT modules on a qualified Octane desktop')
-    parser.add_argument('--inventor', type=Path, metavar='IRIX_ROOT',
+    vendor = parser.add_mutually_exclusive_group()
+    vendor.add_argument('--inventor', type=Path, metavar='IRIX_ROOT',
                         help='add the matching owner-supplied Maze demo and libraries')
+    vendor.add_argument('--demos', type=Path, metavar='IRIX_ROOT',
+                        help='include Maze, Inventor, Performer and optional Octane demos')
     parser.add_argument('--overlay1', type=Path, help='matching original IRIX Overlay 1 for SGI Clock')
     parser.add_argument('--xiritest-session', type=Path, dest='savers', metavar='SAVERS_ISO',
                         help='install the matching savers-v2 CD and shutdown menus, '
@@ -55,8 +61,8 @@ def main():
         parser.error('--maze-observer requires qualify')
     if args.maze_software and not args.maze_observer:
         parser.error('--maze-software requires --maze-observer')
-    if args.inventor and not args.impact_glx:
-        parser.error('--inventor requires --impact-glx')
+    if (args.inventor or args.demos) and not args.impact_glx:
+        parser.error('--inventor and --demos require --impact-glx')
     if args.impact_glx and (args.mode != 'install' or args.desktop_tools):
         parser.error('--impact-glx requires install on an existing desktop')
     if bool(args.desktop_tools) != bool(args.overlay1) or (args.desktop_tools and args.mode != 'install'):
@@ -82,7 +88,8 @@ def main():
             paths.append(args.savers)
     if args.impact_glx:
         from graphics_media import prepare_graphics
-        desktop = prepare_graphics(args.disk.resolve(), args.board, args.impact_glx, args.inventor)
+        desktop = prepare_graphics(args.disk.resolve(), args.board, args.impact_glx,
+                                   args.inventor, args.demos)
         paths.extend(desktop.values())
     for name in ('flash.bin', 'nvram.bin'):
         src = args.firmware / name

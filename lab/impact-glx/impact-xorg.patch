@@ -42,7 +42,7 @@
 +    DrawablePtr d = drawable->base.pDraw;
 +    GCPtr gc = drawable->swapgc;
 +    typedef Bool (*Present)(DrawablePtr, RegionPtr, const struct hq4_frame *);
-+    Present present = (Present)dlsym(RTLD_DEFAULT, "WsfbImpactSwap");
++    Present present = (Present)dlsym(RTLD_DEFAULT, "WsfbImpactSwap2");
 +
 +    if (!present || drawable->base.type != GLX_DRAWABLE_WINDOW ||
 +        drawable->base.config->redMask != 0xff0000 ||
@@ -63,7 +63,7 @@
 +}
 +
 +static const struct impact_loader impactLoader = {
-+    { XIRI_IMPACT_LOADER, 1 }, impactPresent
++    { XIRI_IMPACT_LOADER, 2 }, impactPresent
 +};
 +
 +static const __DRIextension *impact_extensions[] = {
@@ -79,7 +79,7 @@
 -	     "%s/%s_dri.so", dri_driver_path, driverName);
 +    const char *enabled = getenv("XIRI_IMPACT");
 +    Bool impact = enabled && !strcmp(enabled, "1") &&
-+                  dlsym(RTLD_DEFAULT, "WsfbImpactSwap");
++                  dlsym(RTLD_DEFAULT, "WsfbImpactSwap2");
 +    /* The private loader and Mesa driver travel together. Leave the
 +     * stock DRI directory available to normal X servers and clients. */
 +    const char *dir = impact ? "/usr/local/lib/xiri-impact-glx/modules/dri"

@@ -70,5 +70,8 @@ if [ -f inventor/usr/demos/Inventor/maze ]; then
     fi
     cmp -s "$irix/usr/lib32/libFL.so" "$irix/usr/lib32/internal/libFL.so"
     ln -s /usr/demos/Inventor/maze "$demos/maze"
+    if [ -f impact/install-demos.sh ]; then
+        sh impact/install-demos.sh
+    fi
 fi
 echo IP30_IMPACT_GLX_INSTALLED

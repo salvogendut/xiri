@@ -36,7 +36,7 @@ class GraphicsMediaTests(unittest.TestCase):
                                              for f in MEDIA['SERVER']})
         server.start()
         self.addCleanup(server.stop)
-        for name in (*MEDIA['MODULES'], 'checks/glx-timing'):
+        for name in (*MEDIA['MODULES'], 'checks/glx-timing', 'checks/launch-demo'):
             path = self.bundle/name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(name.encode())
@@ -101,6 +101,61 @@ class GraphicsMediaTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.prepare(inventor=demo)
 
+    def test_disc_layout_and_distinct_performer_libraries(self):
+        layers = MEDIA['demo_layers']
+        earlier = layers('6.5.22', False)
+        later = layers('6.5.30', True)
+        self.assertNotIn('octane', earlier)
+        self.assertNotIn('overlay2', later)
+        self.assertIn('usr/lib32/libpf.so.7', earlier['overlay3'])
+        self.assertNotIn('usr/lib32/libpf.so.9', earlier['overlay3'])
+        self.assertIn('usr/lib32/libpf.so.9', later['overlay3'])
+        self.assertNotIn('usr/lib32/libpf.so.7', later['overlay3'])
+        for group in (earlier['overlay2'], later['overlay3']):
+            self.assertIn('usr/demos/Inventor/maze', group)
+            self.assertIn('usr/demos/Inventor/SceneViewer', group)
+        for layer in (earlier, later):
+            names = [name for files in layer.values() for name in files]
+            self.assertEqual(len(names), len(set(names)))
+            for name in names:
+                self.assertRegex(name, r'^usr/[A-Za-z0-9._/-]+$')
+                self.assertNotIn('..', Path(name).parts)
+            for files in layer.values():
+                for digest in files.values():
+                    self.assertRegex(digest, r'^[0-9a-f]{64}$')
+
+    def test_optional_disc_must_be_complete_and_match_the_profile(self):
+        vendor = self.root/'vendor'
+        profiles = json.loads((MEDIA['LAB']/'maze.json').read_text())
+        profile = json.loads((MEDIA['LAB']/'demos.json').read_text())
+
+        def fixture(name):
+            path = vendor/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(name.encode())
+            return MEDIA['sha256'](path)
+
+        for group in [profiles['6.5.22'], *profile.values()]:
+            for name in group:
+                group[name] = fixture(name)
+        (self.root/'maze.json').write_text(json.dumps(profiles))
+        (self.root/'demos.json').write_text(json.dumps(profile))
+        extra = 'usr/demos/OCTANE/unrelated'
+        fixture(extra)
+        with patch.dict(MEDIA['prepare_graphics'].__globals__, LAB=self.root):
+            files = self.prepare(demos=vendor)
+            self.assertIn('impact/launch-demo', files)
+            self.assertNotIn('demos/' + extra, files)
+            self.assertNotIn('demos/usr/lib32/libpf.so.9', files)
+            self.assertIn('demos/usr/lib32/libpf.so.7', files)
+            sphere = vendor/'usr/demos/OCTANE2/Sphere/sphere_demo'
+            sphere.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'sphere_demo'):
+                self.prepare(demos=vendor)
+            sphere.unlink()
+            with self.assertRaisesRegex(ValueError, 'sphere_demo'):
+                self.prepare(demos=vendor)
+
 
 class MazeEvidenceTests(unittest.TestCase):
     def setUp(self):
@@ -127,6 +182,27 @@ class MazeEvidenceTests(unittest.TestCase):
 
 @unittest.skipUnless(find_spec('PIL'), 'Scanout checks use Pillow')
 class GraphicsDisplayTests(unittest.TestCase):
+    def test_demos_follow_catalog_order_and_wrap(self):
+        catalog = runpy.run_path(str(LAB/'demo_check.py'))['catalog']
+        self.assertEqual(catalog([]), {'maze': (96, 82)})
+        components = ['impact/launch-demo']
+        standard = catalog(components)
+        self.assertEqual(list(standard), ['SceneViewer', 'maze', 'noodle', 'perfly', 'texture'])
+        components.append('demos/usr/demos/OCTANE2/Sphere/sphere_demo')
+        extended = catalog(components)
+        self.assertEqual(extended['maze'], (696, 82))
+        self.assertEqual(extended['perfly'], (156, 160))
+        self.assertEqual(extended['texture'], (276, 160))
+
+    def test_noodle_waits_for_the_cylinder(self):
+        from PIL import Image
+        rendered = runpy.run_path(str(LAB/'demo_check.py'))['rendered']
+        model = Image.new('RGB', (160, 160), (206,)*3)
+        self.assertEqual(rendered('noodle', model), 0)
+        for x in range(160):
+            model.paste((210-abs(x-80),)*3, (x, 0, x+1, 160))
+        self.assertEqual(rendered('noodle', model), 160*160)
+
     def test_clipped_and_moved_windows(self):
         check = runpy.run_path(str(LAB/'glx_check.py'))
         expected = check['expected']

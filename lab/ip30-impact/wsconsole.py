@@ -198,7 +198,7 @@ tftp_dir = {json.dumps(str(args.kernel.resolve().parent))}
         if args.xorg:
             result['xorg'] = xorg.run(lab, probe.CI, out, uploads=args.uploads,
                                       present=args.present, glx=bool(args.impact_glx),
-                                      observer=args.gears_observer)
+                                      observer=args.gears_observer, board=args.board)
             if args.check_frame:
                 result['restored_console'], result['scroll'] = check_restored_console(
                     lab, probe.CI, out, args.netbsd, font)

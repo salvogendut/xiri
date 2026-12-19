@@ -1,0 +1,123 @@
+"""Verify SGI demo launches and actual rendering on the private IP30 desktops."""
+import re
+import time
+
+from PIL import Image, ImageChops
+
+
+def catalog(components):
+    # The fresh C locale profile sorts the uppercase labels first.
+    names = ['maze']
+    if 'impact/launch-demo' in components:
+        names += ['noodle', 'SceneViewer', 'perfly', 'texture']
+    if 'demos/usr/demos/OCTANE2/Sphere/sphere_demo' in components:
+        names += ['OctaneIntro', 'Shuttle', 'Sphere', 'VKI']
+    return {name: (96+120*i, 82) if i < 7 else (156+120*(i-7), 160)
+            for i, name in enumerate(sorted(names))}
+
+
+# Match the content window, then look for the actual model inside it.
+# Rectangles are relative to the application, independent of where 4Dwm
+# placed the frame. Exclude decorations, toolbars and the pointer.
+SCENES = {
+    'noodle': ('noodle - V', (698, 108, 912, 271), 13000,
+               lambda r, g, b: 120 < r < 240 and r == g == b),
+    'SceneViewer': ('SceneViewer (Examiner)', (34, 58, 414, 148), 2500,
+                    lambda r, g, b: min(r, g, b) > 235),
+    'texture': ('SceneViewer (Examiner)', (32, 65, 450, 405), 2000,
+                lambda r, g, b: r > 50 and r > 2*g and r > 2*b),
+    'perfly': ('OpenGL Performer', (69, 178, 555, 356), 5000,
+               lambda r, g, b: r > 50 and r > 2*g and r > 2*b),
+    'Sphere': ('Gouraud, Amb', (24, 22, 486, 488), 90000,
+               lambda r, g, b: b > 110 and b > 1.3*r and b > 1.3*g),
+    'Shuttle': ('./shuttle', (94, 54, 432, 352), 18000,
+                lambda r, g, b: g > 42 and b > 42 and r < 20),
+    'VKI': ('Pthreads Viewer', (45, 204, 573, 347), 8000,
+            lambda r, g, b: r > 175 and g > 175 and b > 235),
+    'OctaneIntro': ('Octane"', (160, 136, 786, 588), 12000,
+                    lambda r, g, b: r > 35 and r > 1.1*g and r > 1.06*b),
+}
+
+
+def counters(guest):
+    text = guest.read_text('vmstat -ev | grep "^hq4fb0 GE "')
+    return {name: int(re.search(r'GE ' + name + r'\s+(\d+)', text)[1])
+            for name in ('frames', 'triangles', 'blended', 'textured')}
+
+
+def rendered(name, model):
+    """Count matching model pixels only when the expected scene is ready."""
+    _, _, threshold, matches = SCENES[name]
+    palette = model.getcolors(model.width * model.height)
+    colors = [n for n, rgb in palette if matches(*rgb)]
+    # Before Circle takes effect Noodle draws a solid grey square in
+    # exactly this position. The cylinder has shaded sides.
+    if name == 'noodle' and len(colors) < 12:
+        return 0
+    pixels = sum(colors)
+    return pixels if pixels >= threshold else 0
+
+
+def check_demos(guest, out, capture, components, board, x, y):
+    from desktop_check import click, move, saver
+
+    positions = catalog(components)
+    results = {}
+    for name, (title, crop, _, _) in SCENES.items():
+        if name not in positions:
+            continue
+        dx, dy = positions[name]
+        before = counters(guest)
+        click(guest, x+742, y-13)
+        click(guest, x+dx, y+dy, 2)
+        title_re = re.escape(title).replace(r'\ ', ' ').replace('/', r'\/')
+        window = f"""xwininfo -root -tree | awk '/"{title_re}.*[0-9]x[0-9][0-9][0-9][+]0[+]0/ {{print $1; exit}}'"""
+        guest.wait_for('test -n "$(' + window + ')"', 100)
+        guest.command('demo_id=$(' + window + '); test -n "$demo_id"')
+        left, top = saver.position(guest, '"'+title_re+'.*[0-9]x[0-9][0-9][0-9][+]0[+]0')
+        path = out / ('demo-' + name + '.png')
+
+        def image():
+            capture(path)
+            with Image.open(path) as raw:
+                return raw.convert('RGB').crop((left+crop[0], top+crop[1],
+                                                left+crop[2], top+crop[3]))
+
+        if name == 'noodle':
+            time.sleep(3)
+            click(guest, left+262, top+776)  # Circle
+        deadline = time.monotonic() + 60
+        while True:
+            model = image()
+            pixels = rendered(name, model)
+            if pixels:
+                break
+            if time.monotonic() >= deadline:
+                raise ValueError(f'{name} opened but its model did not appear')
+            time.sleep(1)
+        if name in ('texture', 'Sphere'):
+            move(guest, left+200, top+242)
+            guest.monitor('ps2 mouse 0 0 1')
+            try:
+                for _ in range(10):
+                    guest.monitor('ps2 mouse 7 0 1')
+                    time.sleep(.15)
+            finally:
+                guest.monitor('ps2 mouse 0 0 0')
+            time.sleep(2)
+            path = out / ('demo-' + name + '-drag.png')
+            moved = image()
+            if name == 'texture':
+                diff = ImageChops.difference(model, moved).convert('L')
+                if sum(diff.histogram()[25:]) < 1000:
+                    raise ValueError('texture did not respond to rotation')
+        after = counters(guest)
+        delta = {key: after[key]-value for key, value in before.items()}
+        if name == 'texture' and (delta['textured'] > 0) != (board == 'highimpact'):
+            raise ValueError(f'{board} texture counters: {delta}')
+        if name == 'Sphere' and delta['triangles'] < 1984:
+            raise ValueError(f'Sphere did not use the geometry engine: {delta}')
+        results[name] = dict(origin=[left, top], pixels=pixels, **delta)
+        guest.command('xkill -id "$demo_id" && xdpyinfo >/dev/null')
+        guest.wait_for('test -z "$(' + window + ')"', 30)
+    return results

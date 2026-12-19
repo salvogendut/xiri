@@ -28,7 +28,22 @@ def checked(root, name, digest):
     return path
 
 
-def prepare_graphics(disk, board, bundle, inventor=None):
+def demo_layers(release, octane):
+    """SGI moved Inventor from disc 2 to disc 3 between the two releases."""
+    maze = json.loads((LAB / 'maze.json').read_text())[release]
+    profile = json.loads((LAB / 'demos.json').read_text())
+    layers = {key: profile[key] for key in ('foundation1', 'overlay1', 'overlay3')}
+    layers['overlay3'].update(profile[release])
+    layers['overlay1']['usr/lib32/internal/libFL.so'] = maze.pop('usr/lib32/internal/libFL.so')
+    inventor = layers.setdefault('overlay2' if release == '6.5.22' else 'overlay3', {})
+    inventor.update(maze)
+    inventor.update(profile['inventor'])
+    if octane:
+        layers['octane'] = profile['octane']
+    return layers
+
+
+def prepare_graphics(disk, board, bundle, inventor=None, demos=None):
     info = json.loads((disk.parent / 'qualification.json').read_text())
     release = info.get('irix')
     profiles = json.loads((LAB / 'maze.json').read_text())
@@ -37,24 +52,34 @@ def prepare_graphics(disk, board, bundle, inventor=None):
             or info.get('chd_sha256') != sha256(disk)):
         raise ValueError('expected a qualified IP30 disk with matching board and release')
 
-    files = bundle_files(bundle, timing=bool(inventor))
-    if inventor:
+    vendor = demos or inventor
+    files = bundle_files(bundle, timing=bool(vendor), demos=bool(demos))
+    if vendor:
         files['impact/maze-check.sh'] = LAB / 'maze-check.sh'
         for path, digest in profiles[release].items():
-            files['inventor/' + path] = checked(inventor, path, digest)
+            files['inventor/' + path] = checked(vendor, path, digest)
+    if demos:
+        octane = any((demos/'usr/demos'/name).exists() for name in ('OCTANE', 'OCTANE2'))
+        for group in demo_layers(release, octane).values():
+            for path, digest in group.items():
+                if path not in profiles[release]:
+                    files['demos/' + path] = checked(demos, path, digest)
+        files['impact/install-demos.sh'] = LAB / 'install-demos.sh'
     return files
 
 
-def bundle_files(bundle, *, timing=False, tests=False):
+def bundle_files(bundle, *, timing=False, tests=False, demos=False):
     files = {'impact/install.sh': LAB / 'install.sh', 'impact/xorg-impact': LAB / 'xorg-impact'}
     for name, digest in SERVER.items():
         files[name] = checked(bundle, 'server/' + name, digest)
     checks = (bundle / 'SHA256').read_text().splitlines()
     required = (*MODULES, 'checks/glx-timing') if timing else MODULES
+    if demos:
+        required += ('checks/launch-demo',)
     if tests:
         files['impact/check.sh'] = LAB / 'check.sh'
         required += ('checks/glx-color', 'checks/glx-depth32', 'checks/glx-mixed',
-                     'checks/glx-rows', 'checks/window-cycle')
+                     'checks/glx-rows', 'checks/glx-materials', 'checks/window-cycle')
     for path in required:
         matches = [m[1] for line in checks
                    if (m := re.fullmatch(r'([a-f0-9]{64})  ' + re.escape(path), line))]

@@ -8,6 +8,7 @@ from PIL import ImageChops
 from xiri_lab import ROOT, sha256
 from xiri_lab.clock_fonts import FONT_DIR, FONT_HASHES, INDEX, INDEX_SHA
 from xdm_login import type_line
+from demo_check import catalog, check_demos
 
 
 # The Indy and Octane tests share the same IRIX panel and CD-ROM checks.
@@ -38,8 +39,8 @@ def login(guest, user):
     type_line(guest.lab, user)
 
 
-def check_catalog_maze(guest, out, capture, x, y):
-    """Double-click the first Demos icon and verify actual hardware work."""
+def check_catalog_maze(guest, out, capture, x, y, components):
+    """Double-click Maze on the Demos page and verify actual hardware work."""
     from PIL import Image
     from maze_check import board_position
 
@@ -51,7 +52,8 @@ def check_catalog_maze(guest, out, capture, x, y):
     time.sleep(3)
     capture(out/'demos.png')
     before = triangles()
-    click(guest, x+102, y+73, 2)
+    dx, dy = catalog(components)['maze']
+    click(guest, x+dx, y+dy, 2)
     window = """xwininfo -root -tree | awk '/"Inventor Maze"/ && / 900x700/ {print $1; exit}'"""
     guest.wait_for('test -n "$(' + window + ')"', 90)
     guest.command('maze_id=$(' + window + '); test -n "$maze_id"')
@@ -89,11 +91,11 @@ def check_catalog_maze(guest, out, capture, x, y):
         if not diff.getbbox() or board_position(b.convert('RGB')) is None:
             raise ValueError('Maze did not visibly respond to the mouse drag')
     guest.command('xkill -id "$maze_id" && xdpyinfo >/dev/null')
-    return dict(click=[x+102, y+73], origin=[left, top], initial_triangles=still-before,
+    return dict(click=[x+dx, y+dy], origin=[left, top], initial_triangles=still-before,
                 drag_triangles=dragged, visible=True)
 
 
-def check_desktop(guest, out, components):
+def check_desktop(guest, out, components, board):
     lab = guest.lab
     if 'cd0 at scsibus1 target 6 lun 0' not in lab.serial_text():
         raise ValueError('Missing external SCSI CD-ROM')
@@ -124,7 +126,8 @@ def check_desktop(guest, out, components):
     time.sleep(3)
     click(guest, x+370, y+73, 2)
     clock = saver.desktop.check_clock_window(guest, out, capture)
-    maze = check_catalog_maze(guest, out, capture, x, y) if inventor else None
+    maze = check_catalog_maze(guest, out, capture, x, y, components) if inventor else None
+    demos = check_demos(guest, out, capture, components, board, x, y)
     click(guest, x+65, y+461)
     guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: Applications"', 60)
 
@@ -155,5 +158,6 @@ def check_desktop(guest, out, components):
     saver.desktop.greeter(guest)
     guest.command(eject)
     cd['tray'](guest, 'empty')
-    return dict(clock=clock, maze=maze, drive='scsi1/t6', icon_click=[x, y], read_only=True, busy_refused=True,
+    return dict(clock=clock, maze=maze, demos=demos, drive='scsi1/t6', icon_click=[x, y],
+                read_only=True, busy_refused=True,
                 ejected=True, opened=True, screenshots={p.name: sha256(p) for p in sorted(out.glob('*.png'))})
