@@ -63,9 +63,12 @@ draw_exec_batch(struct draw_context *draw, unsigned prim, unsigned start, unsign
    }
    vs_exec_prepare(vs, draw);
    const float (*constants)[4] = draw->pt.user.vs_constants[0];
-   if (!evs->kind || evs->machine->Tokens != vs->state.tokens || !constants ||
+   /* The direct emitter handles only XYZ or XYZ plus a normal. The
+    * two-light programs need the normal matrix and full vertex fetch. */
+   if ((evs->kind != TRANSFORM_POSITION && evs->kind != TRANSFORM_LIT) ||
+       evs->machine->Tokens != vs->state.tokens || !constants ||
        draw->pt.user.vs_constants_size[0] <
-          (evs->kind == TRANSFORM_LIT ? 12 : 4) * 4 * sizeof(float))
+          transform_constants(evs->kind) * 4 * sizeof(float))
       return false;
    const unsigned slots = evs->kind == TRANSFORM_LIT ? 2 : 1;
    const unsigned stride = 16 * slots;
@@ -102,7 +105,7 @@ draw_exec_batch(struct draw_context *draw, unsigned prim, unsigned start, unsign
       if (slots == 2) {
          const float *n = input + 3;
          if (!last || memcmp(last, n, 12)) {
-            transform_light(n, constants, draw->rasterizer->clamp_vertex_color, lit);
+            transform_light(n, constants + 4, 1, draw->rasterizer->clamp_vertex_color, lit);
             last = n;
          }
          memcpy(out[i * slots + 1], lit, sizeof(lit));

@@ -1,0 +1,313 @@
+{
+  "date": "2026-12-19",
+  "environment": "IRIS, IP30 R10000, 512 MiB, 1280x1024, two raster threads",
+  "netbsd": "3cef37476d9815da36d7084387f741100b2d4d24",
+  "iris_build": "6377124f",
+  "iris_fork": "104298928da91c0ea3deffe81834d0dbde4042a3",
+  "iris_upstream": "cd6fbc9be254e2b73fee14346568de28564deec2",
+  "xsrc_sha256": "c86f9dbd98282b6c5cabb7edd2f1bcd3f8959518c00fb9ca473a674a00a8512c",
+  "scanout": {
+    "seconds": 20,
+    "warmup_seconds": 4,
+    "region_width": 300,
+    "region_height": 300,
+    "consecutive_samples": 2,
+    "OctaneIntro": {
+      "sample_origin": [
+        452,
+        326
+      ],
+      "mouse_events": 0
+    }
+  },
+  "reference": "https://github.com/salvogendut/xiri/blob/72cab2c521f1889e01de5f5ab02a366bcb2c483e/docs/results/2026-12-19-octane-scenes.json",
+  "previous": [
+    {
+      "system": "IRIX 6.5.30 Xsgi",
+      "board": "highimpact",
+      "changes": 763
+    },
+    {
+      "system": "XiriBSD 6.5.30 IMPACT",
+      "board": "highimpact",
+      "changes": 7
+    },
+    {
+      "system": "XiriBSD 6.5.30 stock",
+      "board": "highimpact",
+      "changes": 9
+    },
+    {
+      "system": "XiriBSD 6.5.22 IMPACT",
+      "board": "solidimpact",
+      "changes": 8
+    },
+    {
+      "system": "XiriBSD 6.5.30 IMPACT repeat",
+      "board": "highimpact",
+      "changes": 10
+    },
+    {
+      "system": "XiriBSD 6.5.30 stock repeat",
+      "board": "highimpact",
+      "changes": 8
+    }
+  ],
+  "component_sha256": {
+    "kernel": "2a98a3385cc4c2bb3e290007a7a2c3eeb90fda3647ce3a5cd247cbcc9fdd02a6",
+    "module": "e70ee37aef5074c7d4a9aaca4da2471a4169202adee839816532505d27ff95a9",
+    "loader": "ffe580b679c18fe1da12ba22f64af2dd9f46e64b2f97e1e5b3a8ad121ebc370a",
+    "iris": "e768a45c86468e23abbb8c6296b20d0b7646c5ba4e86ffbbba92669dc7b67da5",
+    "iris-ci": "6045cd75b3bd4d64c1c027ff1a1e408aea70a961f664ab1b447587e865532e3d",
+    "Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+    "impact/swrast_dri.so": "cf2148d2e20c686f48b8cb2f3cc7e4ee24b08d313cc28464d4540a41110f6a25",
+    "impact/wsfb_drv.so": "573715c39dc7bba1885523d69339d92c491133b5f7f359b67469fe647f95e38e",
+    "impact/libglx.so": "b3ed4ec82875e2459c419a8e15a7d55522e97e6675b02255fe97ee6835a5d74c",
+    "demos/usr/demos/OCTANE/OCTANE_Intro/bin/octane_intro": "2ccff496971d2bd7405d2baf52997c4428b02cd12b866ab1589581ef87e3e91f"
+  },
+  "readback_sha256": {
+    "back.rgba": "9ef4fd8ced226346ce0b5382c25c28ee5856c0a926a7df516e178aa10a03c4c6",
+    "back.z": "ae24072a28027208abfdfb5c23698faffb7090391c642a3967d3dbfed1d37c92",
+    "screen.rgb": "299730784010124ad59881716d944588c60c18b1664a8fd74bcdf81b482780ca",
+    "z32-scenes.bin": "097a8b2b04af915c366bbcb6e25f427cbefa84dc183c40428f20fcd997445234",
+    "color-scenes.bin": "38a200e83bd745dbd52bfbd2150b51d87a89932f7418078926bfb0226991c88e",
+    "rows.bin": "f084bd95c04b9f48b6c6c833c8b8728620dcb131bfee3579bd5a9cc6a722e744",
+    "materials.bin": "609e7937be9f5b2d90df5815c7819f053c1aaf55ab721470e57b180ce2bf9d9f",
+    "packed.bin": "a7483231e446299393f06f91165c88a4c39c38b2de2c3629ed0ed8140b7efa10"
+  },
+  "transform_audit": {
+    "zero_errors": true,
+    "textured_two_lights": 131072,
+    "untextured_two_lights": 2048
+  },
+  "indy_newport": {
+    "6.5.22": {
+      "driver_sha256": "26b740c033aada9d05336e9a6a8262191d3fd322a9f9ac3733d5a82d887f9323",
+      "stock_matches": 6,
+      "one_light_vertices": 262144,
+      "batches": 8192
+    },
+    "6.5.30": {
+      "driver_sha256": "26b740c033aada9d05336e9a6a8262191d3fd322a9f9ac3733d5a82d887f9323",
+      "stock_matches": 6,
+      "one_light_vertices": 262144,
+      "batches": 8192
+    }
+  },
+  "images": {
+    "6.5.22": {
+      "board": "solidimpact",
+      "chd_sha256": "ddf80cc873062dac116a142360a6966c57e7c3ff164fbcdc5171fba3a9c62781",
+      "packed_ge": 3,
+      "packed_software": 3,
+      "materials_blended": 2,
+      "materials_textured": 0,
+      "boots": 3,
+      "clean_halts": 3,
+      "demos": {
+        "origin": [
+          100,
+          100
+        ],
+        "pixels": 108126,
+        "frames": 0,
+        "triangles": 0,
+        "blended": 0,
+        "textured": 0,
+        "changed_pixels": 66885
+      },
+      "maze": {
+        "changes": 610,
+        "seconds": 30,
+        "visible_fps": 20.33
+      }
+    },
+    "6.5.30": {
+      "board": "highimpact",
+      "chd_sha256": "b26679f7989fd6448f661b677653ae7e268431c2708b0e29ef451d82b7659041",
+      "packed_ge": 3,
+      "packed_software": 3,
+      "materials_blended": 4,
+      "materials_textured": 10,
+      "boots": 3,
+      "clean_halts": 3,
+      "demos": {
+        "origin": [
+          100,
+          100
+        ],
+        "pixels": 104635,
+        "frames": 13,
+        "triangles": 29628,
+        "blended": 13462,
+        "textured": 26924,
+        "changed_pixels": 121850
+      },
+      "maze": {
+        "changes": 560,
+        "seconds": 30,
+        "visible_fps": 18.67
+      }
+    }
+  },
+  "measurements": [
+    {
+      "release": "6.5.30",
+      "board": "highimpact",
+      "origin": [
+        100,
+        100
+      ],
+      "region": [
+        452,
+        326
+      ],
+      "changed_pixels": 75978,
+      "launch_seconds": 8.41,
+      "trace_sha256": "66c6844d76ad38aab773b5328a91020db65495ff337d447bcfb4cb7734f9566d",
+      "motion_ge": {
+        "frames": 179,
+        "triangles": 409446,
+        "blended": 186107,
+        "textured": 372214
+      },
+      "changes": 142,
+      "seconds": 20,
+      "samples": 4922,
+      "channel_span": 3517,
+      "visible_changes_per_second": 7.1
+    },
+    {
+      "release": "6.5.22",
+      "board": "highimpact",
+      "origin": [
+        100,
+        100
+      ],
+      "region": [
+        452,
+        326
+      ],
+      "changed_pixels": 74413,
+      "launch_seconds": 7.951,
+      "trace_sha256": "54b493a285a470b27ada7396983b60d84c23f699b96226b077f7bdc591e78127",
+      "motion_ge": {
+        "frames": 176,
+        "triangles": 402532,
+        "blended": 182962,
+        "textured": 365924
+      },
+      "changes": 139,
+      "seconds": 20,
+      "samples": 4916,
+      "channel_span": 3517,
+      "visible_changes_per_second": 6.95
+    },
+    {
+      "release": "6.5.22",
+      "board": "solidimpact",
+      "origin": [
+        100,
+        100
+      ],
+      "region": [
+        452,
+        326
+      ],
+      "changed_pixels": 75477,
+      "launch_seconds": 12.532,
+      "trace_sha256": "f3bc56806753b8df6761bb0466633888618b3c4813525faf1cbacad4681ac133",
+      "motion_ge": {
+        "frames": 0,
+        "triangles": 0,
+        "blended": 0,
+        "textured": 0
+      },
+      "changes": 45,
+      "seconds": 20,
+      "samples": 4916,
+      "channel_span": 593,
+      "visible_changes_per_second": 2.25
+    }
+  ],
+  "lighting_comparison_6.5.22": {
+    "start1": 7,
+    "start2": 0,
+    "samples1": 89,
+    "samples2": 174,
+    "exact_consecutive": 82,
+    "interpreted_seconds": 22.013143,
+    "specialised_seconds": 11.449074,
+    "guest_median_swap_ms": [
+      266,
+      133
+    ],
+    "guest_median_present_ms": [
+      32,
+      33
+    ]
+  },
+  "only_packed_and_lines": [
+    {
+      "release": "6.5.30",
+      "board": "highimpact",
+      "origin": [
+        100,
+        100
+      ],
+      "region": [
+        452,
+        326
+      ],
+      "changed_pixels": 73283,
+      "launch_seconds": 6.052,
+      "trace_sha256": "4968d00988183762b779dffa28720f5dbc844e5c7cba5a715c6ee9a9079eb174",
+      "motion_ge": {
+        "frames": 94,
+        "triangles": 215010,
+        "blended": 97729,
+        "textured": 195458
+      },
+      "changes": 74,
+      "seconds": 20,
+      "samples": 4921,
+      "visible_fps": 3.7,
+      "channel_span": 1485,
+      "base_chd_sha256": "443e2d105b73213cc97b9998ceddb2110a1f144235aeef72dd66e90df54f4603"
+    },
+    {
+      "release": "6.5.22",
+      "board": "highimpact",
+      "origin": [
+        100,
+        100
+      ],
+      "region": [
+        452,
+        326
+      ],
+      "changed_pixels": 72806,
+      "launch_seconds": 10.162,
+      "trace_sha256": "0d5c3f55db3bca19782212140169d5a7d81d5b60d61cf7ef45b3a02b3d7808ce",
+      "motion_ge": {
+        "frames": 92,
+        "triangles": 210594,
+        "blended": 95729,
+        "textured": 191458
+      },
+      "changes": 74,
+      "seconds": 20,
+      "samples": 4907,
+      "visible_fps": 3.7,
+      "channel_span": 2799,
+      "base_chd_sha256": "5cb4b981f3cc4a80a8323aea0d65eb4801e96fbf5fc4fb63baf514d4a65ba62b"
+    }
+  ],
+  "first_6.5.22_maze": {
+    "changes": 628,
+    "seconds": 30,
+    "visible_fps": 20.93,
+    "error_after_drag": "TimeoutError: winterm did not cover the overlap after the click"
+  },
+  "screenshot_sha256": "6a1fdef07fcce2018756ae89ae0865f02db43c218049f9e2cedd6b65af11d153"
+}

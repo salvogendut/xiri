@@ -97,6 +97,8 @@ For comparison, Solid IMPACT draws the texture demo in software.
     if octane:
         controls += '''
 The optional Octane disc adds OctaneIntro, Shuttle, Sphere and VKI.
+Keep OctaneIntro fully visible and use High IMPACT for its textured logo.
+Solid IMPACT renders the logo in software.
 Shuttle can take several seconds to draw.
 '''
     (dest/'README.txt').write_text(f'''Xiri for Octane R10000, IRIX {release}, {board}.

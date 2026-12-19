@@ -114,10 +114,14 @@ def check(lab, ci, out, observer=None, board=None):
     expected_counts = (4, 10) if board == 'highimpact' else (2, 0)
     if (blended, textured) != expected_counts:
         raise ValueError(f'{board} drew {blended} blended and {textured} textured triangles')
+    packed = wait(r'IMPACT_PACKED (\d+) (\d+)')
+    if packed.groups() != ('3', '3'):
+        raise ValueError(f'wrong packed depth paths: {packed.groups()}')
     wait('IMPACT_READBACK_PASS')
     digests = dict(re.findall(r'SHA256 \(([^)]+)\) = ([a-f0-9]{64})',
                               lab.serial_text()[start:lab.offset]))
-    if len(digests) != 7 or 'materials.bin' not in digests:
+    if set(digests) != {'back.rgba', 'back.z', 'screen.rgb', 'z32-scenes.bin',
+                        'color-scenes.bin', 'rows.bin', 'materials.bin', 'packed.bin'}:
         raise ValueError('missing GLX readback checksums')
     for stage in STAGES:
         wait('Newport window test: ' + stage)
@@ -138,6 +142,7 @@ def check(lab, ci, out, observer=None, board=None):
         motion['visible_gears'] = visible_gears(trace)
     counts = wait(r'IMPACT_GLX_PASS (\d+) (\d+) (\d+) (\d+)')
     return dict(readbacks=digests, stages=STAGES, blended=blended, textured=textured,
+                packed_swaps=int(packed[1]), packed_software=int(packed[2]),
                 gears_swaps=int(counts[1]),
                 gears_triangles=int(counts[2]), window_swaps=int(counts[3]),
                 software_swaps=int(counts[4]), **motion)
