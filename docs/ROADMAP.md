@@ -835,6 +835,7 @@ SCSI into native xdm and pass authenticated 4Dwm and ctwm sessions.
 - [x] Verify a [32-bit HQ4 DMA transfer](results/2026-12-18-octane-hq4-dma.md) pixel by pixel on both IMPACT boards using a diagnostic kernel.
 - [x] Compare [HQ4 DMA uploads](results/2026-12-18-octane-uploads.md) with programmed I/O on Solid and High IMPACT. Check partial updates, fallback, full-frame colours and 4Dwm redraws. [NetBSD issue 22](https://github.com/salvogendut/NetBSD-xiri/issues/22)
 - [x] Verify [GE11 triangle coverage and depth testing](results/2026-12-18-octane-geometry.md) before Xorg. Compare every pixel on both emulated Octanes and boot with the board absent.
+- [x] Accelerate the [OctaneIntro logo on High IMPACT](results/2026-12-19-octane-intro.md). Verify packed depth and stencil readback, the line overlay, two-light transforms and continued software rendering on Solid IMPACT.
 - [x] Connect indirect GLX to IMPACT on the emulated Octane. Check colour and depth reads, covered windows, moves, real application launches and over 20 visible FPS in [Inventor Maze on both releases](results/2026-12-18-octane-glx.md).
 - [x] Check [source-alpha blending, High IMPACT texture mapping and software fallback](results/2026-12-19-octane-materials.md) on both releases. Run the SGI Inventor, Performer and Octane demos from Icon Catalog.
 - [ ] Measure Rendo's volume rendering against original IRIX and investigate SGI texture colour tables, mipmapped and alpha-tested scenes. Physical Octane geometry startup and firmware remain separate work.

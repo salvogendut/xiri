@@ -91,6 +91,10 @@ already contained it. Both that merge and the pinned GR4 JIT build at
 IMPACT and on a disposable original IRIX 6.5.30 Octane. No emulator
 change or upstream merge was needed.
 
+We checked upstream again for the [OctaneIntro tests](results/2026-12-19-octane-intro.md).
+The same `cd6fbc9b` was still current and present in `10429892`. Both
+IMPACT boards passed the packed depth and stencil checks on `6377124f`.
+
 For the December 18 [Octane 3D work](results/2026-12-18-octane-glx.md)
 we fetched [upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2)
 again. The fork at `4f4f3697` already included that revision. There were

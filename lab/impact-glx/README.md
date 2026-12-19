@@ -6,7 +6,8 @@ the server side of indirect GLX. The renderer submits eligible triangles
 through the emulated Octane's HQ4 interface. This is specific to the
 single-CPU IRIS Octane and its Solid and High IMPACT models.
 
-[SGI demos, textures and blending](../../docs/results/2026-12-19-octane-materials.md)
+[OctaneIntro and packed depth](../../docs/results/2026-12-19-octane-intro.md)
+ · [SGI demos, textures and blending](../../docs/results/2026-12-19-octane-materials.md)
  · [Original Maze results](../../docs/results/2026-12-18-octane-glx.md)
  · [Triangle and depth diagnostic](../../docs/results/2026-12-18-octane-geometry.md)
 
@@ -58,7 +59,8 @@ exposing the host GL API to guest programs.
 ## Check a disposable overlay
 
 Set `SERIAL_FW` to a private directory containing the Octane `flash.bin`
-and `nvram.bin` saved with PROM `console=d`. Set `BOARD` to `solidimpact`
+and `nvram.bin` saved with PROM `console=d` and `AutoLoad=No`. The test
+needs the firmware menu to select the kernel. Set `BOARD` to `solidimpact`
 for the 6.5.22 reference or `highimpact` for 6.5.30. Set `PARENT` to the
 corresponding [HQ4 DMA desktop directory](../../docs/results/2026-12-18-octane-uploads.md).
 Use a new work directory or unique output names for each run. The harness
@@ -84,10 +86,18 @@ geometry. It pairs 256×256 and 2×2 textures with repeating projective
 coordinates and verifies fallback when the sampler switches to clamping.
 Each test uses a new drawable because CPU readback can end
 private buffer ownership. Compare both XGetImage samples and the full
-back-buffer colour and depth readback. The seven output files must
+back-buffer colour and depth readback. The eight output files must
 match stock Mesa. Expect the driver counters to increase by four blended
 and ten textured triangles on High IMPACT, two blended and zero textured
 on Solid IMPACT. An identical image alone does not establish acceleration.
+
+[glx-packed](glx-packed.c) also compares the displayed pixels and the
+entire colour, depth and stencil buffers of a 24-bit depth visual.
+It draws through two different stencil values, tests occluded lines and
+disables depth writes for one line. Expect three accelerated swaps and
+three software swaps. The latter cover stencil writes after the lines,
+a depth-only clear that must retain the colours and a line that crosses
+the triangle limit.
 
 For a visible rate as well as a motion test, add
 `--gears-observer "$work/observe"` to the GLX check. Run it on a private
@@ -191,6 +201,9 @@ This uses three cold boots with a separate write overlay. On a disk
 with the Inventor files it double-clicks **Demos → maze**, waits for the
 gold board and drags it with the emulated PS/2 mouse. The test requires
 visible motion away from the mouse and an increase in `hq4fb0 GE triangles`.
+With the Octane disc installed, the test also checks that the OctaneIntro
+logo keeps rotating after launch. High IMPACT must submit textured and
+blended frames. Solid IMPACT must draw the same scene in software.
 It also exercises Clock, CD-ROM, Qix, menu shutdown, the serial port, disk
 persistence, RTC, Ethernet, 4Dwm and ctwm. Keep the resulting `result.json`
 as the disk's `qualification.json` only after all three boots pass.
@@ -228,11 +241,23 @@ for this boot. The result records the original and selected boards.
 
 ## Rendering and fallback
 
-* [impact-mesa.h](impact-mesa.h) records complete, depth-tested triangle
-  frames after softpipe vertex setup. Private 32-bit colour and Z32
-  attachments must start with a full clear. The limit is 8,192 triangles.
+* [impact-mesa.h](impact-mesa.h) records depth-tested triangles after
+  softpipe vertex setup. The private 32-bit colour and Z32 or Z24S8
+  attachments must start with a full colour and depth clear. A Z24S8
+  depth clear preserves all eight stencil bits. Enabling stencil testing
+  takes the software path. The limit is 8,192 triangles per frame.
   Simple opaque frames retain the version 1 interface. Version 2 supports
   source-alpha blending with inverse source alpha and optional depth writes.
+* A Z24S8 batch can include simple untextured, unblended one-pixel lines. Mesa
+  clips them and selects the pixels. Each covered pixel uses one triangle
+  from the same budget. This keeps the geometry and the line overlay in
+  draw order. A line alone cannot start a batch.
+* [The vertex transform](../newport-glx/transform.h) recognises two more
+  fixed-function programs when IMPACT is enabled. Both use a normal
+  matrix and two lights. One also passes through texture coordinates.
+  Other programs keep their previous paths. Set
+  `SOFTPIPE_TRANSFORM_AUDIT=true` in the Xorg environment to compare
+  the specialised results with the interpreter. Leave it off for timing.
 * [impact-texture.h](impact-texture.h) matches specific fixed-function
   shader instructions for REPLACE and MODULATE. High IMPACT can use up
   to two level-zero images per frame. Each dimension must be a power of
