@@ -18,6 +18,9 @@ from maze_check import use_stock_xdm
 from xiri_lab import Guest, sha256
 
 
+BOARDS = {'solidimpact': 'solid', 'highimpact': 'high'}
+
+
 def drag(lab, rate=60, seconds=13):
     # A synchronous monitor round trip can take 40 ms on loopback. Keep
     # the PS/2 input cadence independent of the prompt and check every
@@ -118,19 +121,26 @@ def main():
     for name in ('emulator', 'bundle', 'observer', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--stock', action='store_true', help='restart xdm with stock Mesa')
+    parser.add_argument('--board', choices=BOARDS,
+                        help='override the IMPACT board for this boot only')
     args = parser.parse_args()
     out, bundle = args.output.resolve(), args.bundle.resolve()
     probe, record, inputs = verified_profile(bundle, args.emulator)
     if 'texture' not in catalog(record['components']):
         parser.error('use an Octane bundle built with --demos')
+    extra = []
+    if args.board:
+        extra = ['--device', 'impact@slot_a,model=' + BOARDS[args.board]]
     out.mkdir(parents=True, exist_ok=False)
     os.environ.pop('IRIS_CHD_DIFF_DIR', None)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     config = copy_bundle(bundle, out).replace('ci = true', 'ci = true\nci_display = true')
     lab = probe.Lab(SimpleNamespace(mode='ci', debugger=False), out, config_text=config,
-                    working_directory=out, scsi1_from_config=True)
+                    extra_iris_args=extra, working_directory=out, scsi1_from_config=True)
     try:
-        result = exercise(lab, out, record, args.observer, args.stock)
+        active = dict(record, board=args.board or record['board'])
+        result = exercise(lab, out, active, args.observer, args.stock)
+        result['default_board'] = record['board']
     finally:
         lab.close()
     if lab.process.poll() is None or any(sha256(bundle/p) != h for p, h in inputs.items()):
