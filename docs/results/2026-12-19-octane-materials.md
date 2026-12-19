@@ -9,6 +9,7 @@ depth testing with depth writes disabled.
 
 [Build and test](../../lab/impact-glx/README.md) ·
 [Measurements and hashes](2026-12-19-octane-materials.json) ·
+[Why Shuttle and OctaneIntro are slow](2026-12-19-octane-scenes.md) ·
 [Earlier Maze disks](2026-12-18-octane-glx.md)
 
 ![Textured model rotated in SGI SceneViewer on High IMPACT](2026-12-19-octane-texture.png)

@@ -40,20 +40,25 @@ def visible_gears(path):
     return visible_rgb(path, seconds=8, minimum=250)
 
 
-def visible_rgb(path, *, seconds, minimum):
-    """Count only RGB images that survive at least two host polls."""
+def visible_rgb(path, *, seconds, minimum, warmup=0, report_span=False):
+    """Count RGB images that survive two host polls after the warmup."""
     lines = path.read_text().splitlines()
     if not lines or lines[0] != 'us hash red green blue':
         raise ValueError('expected an observe-window --gears trace')
+    start = warmup * 1_000_000
+    stop = start + seconds * 1_000_000
     last_time, previous, stable = -1, None, None
     samples = changes = 0
+    low, high = [150**2]*3, [0]*3
     for line in lines[1:]:
         stamp, digest, *channels = line.split()
         t = int(stamp)
         if t < 0 or t <= last_time or not re.fullmatch('[a-f0-9]{16}', digest):
             raise ValueError('invalid scanout sample')
         last_time = t
-        if t >= seconds*1_000_000:
+        if t < start:
+            continue
+        if t >= stop:
             break
         # The observer samples every second pixel along each axis.
         counts = list(map(int, channels))
@@ -62,11 +67,20 @@ def visible_rgb(path, *, seconds, minimum):
         if digest == previous and stable != digest:
             changes += stable is not None
             stable = digest
+            if report_span:
+                # The change in any one colour count is a lower bound on
+                # the number of sampled pixels that changed classification.
+                for i, count in enumerate(counts):
+                    low[i] = min(low[i], count)
+                    high[i] = max(high[i], count)
         samples += 1
         previous = digest
-    if not changes or last_time < seconds*1_000_000:
+    if not changes or last_time < stop:
         raise ValueError(f'need {seconds} seconds of visible motion')
-    return dict(changes=changes, seconds=seconds, samples=samples, visible_fps=changes/seconds)
+    result = dict(changes=changes, seconds=seconds, samples=samples, visible_fps=changes/seconds)
+    if report_span:
+        result['channel_span'] = max(b-a for a, b in zip(low, high))
+    return result
 
 
 def check(lab, ci, out, observer=None, board=None):

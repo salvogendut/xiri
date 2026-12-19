@@ -226,6 +226,29 @@ run the same test with `--board highimpact` or `--board solidimpact`
 and a fresh output directory. IRIS uses the selected model in slot A
 for this boot. The result records the original and selected boards.
 
+For a disk that also includes the Octane demos, add `--octane-scenes` to
+measure [Shuttle and OctaneIntro](../../docs/results/2026-12-19-octane-scenes.md).
+Use a fresh output directory for each run.
+
+```sh
+xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' \
+    python3 "$lab/measure-texture.py" --bundle "$work/desktop" \
+    --emulator "$IRIS_BIN" --observer "$work/observe" --output "$work/scenes" \
+    --octane-scenes
+```
+
+The test drags Shuttle at 24 mouse events per second and leaves OctaneIntro
+to animate on its own. Each run starts once the model appears. The observer
+allows four seconds for Xorg to move the pointer, then counts visible
+changes for 20 seconds. Partial redraws can count. The mouse event count,
+before and after screenshots and GE counter deltas cover the whole run,
+including warmup. Both screenshots must contain the model. At least
+1,000 pixels must change inside the sampled area. If the demo returns
+to its starting pose, a change of 1,000 or more in one dominant colour
+count between confirmed images also qualifies. A scene can pass in
+software. Add `--stock` to check that the same scenes still move with
+zero GE submissions.
+
 ## Rendering and fallback
 
 * [impact-mesa.h](impact-mesa.h) records complete, depth-tested triangle

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the original Inventor texture scene on an isolated IRIS display."""
+"""Measure visible motion in original SGI demos on an isolated IRIS display."""
 import argparse
 import json
 import os
@@ -10,8 +10,10 @@ import subprocess
 import time
 from types import SimpleNamespace
 
+from PIL import Image, ImageChops
+
 from check_io import copy_bundle, verified_profile
-from demo_check import catalog, counters, demo_window
+from demo_check import SCENES, catalog, counters, demo_window, rendered
 from desktop_check import click, login, move, saver
 from glx_check import visible_rgb
 from maze_check import use_stock_xdm
@@ -19,6 +21,10 @@ from xiri_lab import Guest, sha256
 
 
 BOARDS = {'solidimpact': 'solid', 'highimpact': 'high'}
+# Interior offset and mouse motion rate. OctaneIntro animates itself.
+OCTANE_SCENES = {'Shuttle': (75, 42, 24), 'OctaneIntro': (352, 226, 0)}
+WARMUP = 4
+SAMPLE = 20
 
 
 def drag(lab, rate=60, seconds=13):
@@ -49,19 +55,21 @@ def drag(lab, rate=60, seconds=13):
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, previous)
 
 
-def rotate(guest, out, observer, left, top):
-    # Keep the pointer to the right of the observed 300x300 interior.
-    # The --gears mode records colour counts and hashes for that size.
+def observe(guest, out, observer, trace, x, y, duration, rate):
+    """Sample a 300x300 interior. Rate zero leaves an animation alone."""
     pid = (out/'emulator.pid').read_text().strip()
-    trace = out/'observed'
-    move(guest, left+380, top+224)
-    guest.monitor('ps2 mouse 0 0 1')
+    events = 0
+    if rate:
+        guest.monitor('ps2 mouse 0 0 1')
     try:
         with trace.open('w') as stream:
-            process = subprocess.Popen([observer, pid, str(left+60), str(top+86),
-                                        '14', '--gears'], stdout=stream)
+            process = subprocess.Popen([observer, pid, str(x), str(y), str(duration+1),
+                                        '--gears'], stdout=stream)
             try:
-                events = drag(guest.lab)
+                if rate:
+                    events = drag(guest.lab, rate=rate, seconds=duration)
+                else:
+                    time.sleep(duration)
                 if process.wait(timeout=10):
                     raise ValueError('host observer failed')
             finally:
@@ -69,11 +77,85 @@ def rotate(guest, out, observer, left, top):
                     process.kill()
                     process.wait()
     finally:
-        guest.monitor('ps2 mouse 0 0 0')
+        if rate:
+            guest.monitor('ps2 mouse 0 0 0')
+    return events
+
+
+def rotate(guest, out, observer, left, top):
+    trace = out/'observed'
+    move(guest, left+380, top+224)
+    events = observe(guest, out, observer, trace, left+60, top+86, 13, 60)
     return dict(events=events, **visible_rgb(trace, seconds=12, minimum=100))
 
 
-def exercise(lab, out, record, observer, stock):
+def scene_pixels(name, frame, left, top):
+    x0, y0, x1, y1 = SCENES[name][1]
+    return rendered(name, frame.crop((left+x0, top+y0, left+x1, top+y1)))
+
+
+def check_motion(name, start, end, left, top, channel_span=0):
+    """These models can be nearly monochrome. Check their actual content."""
+    if not all(scene_pixels(name, frame, left, top) for frame in (start, end)):
+        raise ValueError(f'{name} model missing before or after motion')
+    dx, dy, _ = OCTANE_SCENES[name]
+    x, y = left+dx, top+dy
+    region = (x, y, x+300, y+300)
+    difference = ImageChops.difference(start.crop(region), end.crop(region))
+    changed = sum(difference.convert('L').histogram()[12:])
+    # A complete drag cycle can return to the initial pose. A large
+    # change between confirmed intermediate images also proves motion.
+    if max(changed, channel_span) < 1000:
+        raise ValueError(f'{name} did not visibly move')
+    return changed
+
+
+def measure_scene(guest, out, observer, name, x, y, position, stock):
+    click(guest, x+742, y-13)
+    dx, dy = position
+    click(guest, x+dx, y+dy, 2)
+    client, left, top = demo_window(guest, name, timeout=140)
+
+    def snapshot(label):
+        path = out / f'{name}-{label}.png'
+        guest.monitor('screen shot ' + str(path))
+        with Image.open(path) as raw:
+            return raw.convert('RGB')
+
+    # Xorg can take a couple of seconds to service a pointer move during
+    # the first draw. Park it outside the region and skip the early polls.
+    dx, dy, rate = OCTANE_SCENES[name]
+    ox, oy = left+dx, top+dy
+    if rate:
+        move(guest, left+395, top+192)
+    else:
+        move(guest, 1200, 820)
+    deadline = time.monotonic() + 120
+    while True:
+        initial = snapshot('before')
+        if scene_pixels(name, initial, left, top):
+            break
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f'{name} never displayed its model')
+        time.sleep(.5)
+    before = counters(guest)
+    trace = out / f'{name}.trace'
+    events = observe(guest, out, observer, trace, ox, oy, WARMUP+SAMPLE, rate)
+    final = snapshot('after')
+    after = counters(guest)
+    delta = {key: value-before[key] for key, value in after.items()}
+    if stock and any(delta.values()):
+        raise ValueError(f'unexpected GE usage with stock Mesa: {delta}')
+    motion = visible_rgb(trace, seconds=SAMPLE, minimum=0, warmup=WARMUP, report_span=True)
+    changed = check_motion(name, initial, final, left, top, motion['channel_span'])
+    guest.command(f'xkill -id {client} && xdpyinfo >/dev/null')
+    guest.wait_for(f'! xwininfo -id {client} >/dev/null 2>&1', 35)
+    time.sleep(2)
+    return dict(origin=[left, top], region=[ox, oy], events=events, warmup_seconds=WARMUP,
+                changed_pixels=changed, ge=delta, **motion)
+
+
+def exercise(lab, out, record, observer, stock, octane_scenes=False):
     lab.start(boot=False)
     lab.wait('Starting xdm.', 360)
     if stock:
@@ -91,6 +173,23 @@ def exercise(lab, out, record, observer, stock):
     click(guest, x+420, y+461)
     guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: Demos"', 60)
     time.sleep(3)
+    if octane_scenes:
+        positions = catalog(record['components'])
+        result = {'scenes': {name: measure_scene(guest, out, observer, name, x, y,
+                                                  positions[name], stock)
+                             for name in OCTANE_SCENES}}
+    else:
+        result = measure_texture(guest, out, record, observer, stock, x, y)
+    lab.send('halt')
+    lab.logged_in = False
+    lab.wait('unmounting done', 150)
+    lab.wait(r'Option\?', 120)
+    lab.clean_shutdown = True
+    return dict(irix=record['irix'], board=record['board'], stock=stock,
+                chd_sha256=record['chd_sha256'], **result)
+
+
+def measure_texture(guest, out, record, observer, stock, x, y):
     dx, dy = catalog(record['components'])['texture']
     click(guest, x+dx, y+dy, 2)
     _, left, top = demo_window(guest, 'texture', timeout=90)
@@ -106,13 +205,7 @@ def exercise(lab, out, record, observer, stock):
             raise ValueError(f'unexpected GE usage: {delta}')
     elif delta['textured'] < 2 or delta['frames'] < 2:
         raise ValueError(f'no sustained texture submissions: {delta}')
-    lab.send('halt')
-    lab.logged_in = False
-    lab.wait('unmounting done', 150)
-    lab.wait(r'Option\?', 120)
-    lab.clean_shutdown = True
-    return dict(irix=record['irix'], board=record['board'], stock=stock,
-                chd_sha256=record['chd_sha256'], origin=[left, top], **delta, **result)
+    return dict(origin=[left, top], **delta, **result)
 
 
 def main():
@@ -120,13 +213,18 @@ def main():
     for name in ('emulator', 'bundle', 'observer', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--stock', action='store_true', help='restart xdm with stock Mesa')
+    parser.add_argument('--octane-scenes', action='store_true',
+                        help='time Shuttle and OctaneIntro in place of Inventor texture')
     parser.add_argument('--board', choices=BOARDS,
                         help='override the IMPACT board for this boot only')
     args = parser.parse_args()
     out, bundle = args.output.resolve(), args.bundle.resolve()
     probe, record, inputs = verified_profile(bundle, args.emulator)
-    if 'texture' not in catalog(record['components']):
+    positions = catalog(record['components'])
+    if 'texture' not in positions:
         parser.error('use an Octane bundle built with --demos')
+    if args.octane_scenes and not positions.keys() >= OCTANE_SCENES.keys():
+        parser.error('use a demo profile with the optional Octane disc')
     extra = []
     if args.board:
         extra = ['--device', 'impact@slot_a,model=' + BOARDS[args.board]]
@@ -138,7 +236,7 @@ def main():
                     extra_iris_args=extra, working_directory=out, scsi1_from_config=True)
     try:
         active = dict(record, board=args.board or record['board'])
-        result = exercise(lab, out, active, args.observer, args.stock)
+        result = exercise(lab, out, active, args.observer, args.stock, args.octane_scenes)
         result['default_board'] = record['board']
     finally:
         lab.close()
