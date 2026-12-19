@@ -182,6 +182,28 @@ class MazeEvidenceTests(unittest.TestCase):
 
 @unittest.skipUnless(find_spec('PIL'), 'Scanout checks use Pillow')
 class GraphicsDisplayTests(unittest.TestCase):
+    def test_texture_input_stays_outside_observed_region_and_checks_replies(self):
+        with patch.object(sys, 'path', [str(LAB), str(ROOT/'scripts'), *sys.path]):
+            drag = runpy.run_path(str(LAB/'measure-texture.py'))['drag']
+        lab = Mock()
+        lab.monitor.getsockopt.return_value = 0
+        ack = 'PS/2: mouse 4 0 buttons 1 (1 packets)\r\n> '
+        for replies, valid in (([ack*7, ack*17], True), ([ack*23, 'failed'], False)):
+            lab.monitor.reset_mock()
+            lab.monitor_reply.side_effect = replies
+            with patch('time.sleep'), patch('time.monotonic', side_effect=[0]*25 + [1]):
+                if valid:
+                    self.assertEqual(drag(lab, rate=24, seconds=1), 24)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'PS/2'):
+                        drag(lab, rate=24, seconds=1)
+            self.assertEqual(lab.monitor.setsockopt.call_args.args[-1], 0)
+            x = 380
+            for call in lab.monitor.sendall.call_args_list:
+                x += int(call.args[0].split()[2])
+                self.assertTrue(360 < x < 450)
+            self.assertEqual(x, 380)
+
     def test_demos_follow_catalog_order_and_wrap(self):
         catalog = runpy.run_path(str(LAB/'demo_check.py'))['catalog']
         self.assertEqual(catalog([]), {'maze': (96, 82)})
