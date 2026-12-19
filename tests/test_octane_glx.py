@@ -203,6 +203,25 @@ class MazeEvidenceTests(unittest.TestCase):
 
 @unittest.skipUnless(find_spec('PIL'), 'Scanout checks use Pillow')
 class GraphicsDisplayTests(unittest.TestCase):
+    def test_demo_lookup_retries_transient_incomplete_and_hidden_windows(self):
+        lookup = runpy.run_path(str(LAB/'demo_check.py'))['demo_window']
+        guest = Mock()
+        mapped = ('xwininfo: Window id: 0x160001d "OpenGL Performer [pipe 0]"\n'
+                  '  Absolute upper-left X:  8\n  Absolute upper-left Y:  536\n'
+                  '  Map State: IsViewable\n')
+        guest.read_text.side_effect = [
+            '',  # A temporary window disappeared during the tree query.
+            mapped.replace('IsViewable', 'IsUnMapped'),
+            mapped.replace('OpenGL Performer', 'Unrelated'),
+            mapped.replace('upper-left Y', 'upper-left X'),
+            mapped,
+        ]
+        with patch('time.sleep'):
+            self.assertEqual(lookup(guest, 'perfly'), ('0x160001d', 8, 536))
+        self.assertEqual(guest.read_text.call_count, 5)
+        with self.assertRaisesRegex(TimeoutError, 'perfly'):
+            lookup(guest, 'perfly', timeout=0)
+
     def test_texture_input_stays_outside_observed_region_and_checks_replies(self):
         with patch.object(sys, 'path', [str(LAB), str(ROOT/'scripts'), *sys.path]):
             drag = runpy.run_path(str(LAB/'measure-texture.py'))['drag']

@@ -45,6 +45,27 @@ def counters(guest):
             for name in ('frames', 'triangles', 'blended', 'textured')}
 
 
+def demo_window(guest, name, timeout=100):
+    """Wait for a mapped client and use its own ID and absolute coordinates."""
+    title = SCENES[name][0]
+    title_re = re.escape(title).replace(r'\ ', ' ').replace('/', r'\/')
+    pattern = f'"{title_re}.*[0-9]x[0-9][0-9][0-9][+]0[+]0'
+    # xwininfo -tree can fail partway through if a transient window goes
+    # away. Retry the whole lookup, including the query of the chosen ID.
+    command = (f"""id=$(xwininfo -root -tree | awk '/{pattern}/ {{print $1; exit}}'); """
+               'test -n "$id" && xwininfo -id "$id"')
+    deadline = time.monotonic() + timeout
+    while (remaining := deadline - time.monotonic()) > 0:
+        info = guest.read_text(command, timeout=remaining)
+        client = re.search(r'^xwininfo: Window id: (0x[0-9a-fA-F]+) "(.*)$', info, re.M)
+        origin = dict(re.findall(r'Absolute upper-left ([XY]):\s*(-?\d+)', info))
+        if (client and client[2].startswith(title) and len(origin) == 2
+                and 'Map State: IsViewable' in info):
+            return client[1], int(origin['X']), int(origin['Y'])
+        time.sleep(1)
+    raise TimeoutError(f'{name} did not map a visible window')
+
+
 def rendered(name, model):
     """Count matching model pixels only when the expected scene is ready."""
     _, _, threshold, matches = SCENES[name]
@@ -59,22 +80,18 @@ def rendered(name, model):
 
 
 def check_demos(guest, out, capture, components, board, x, y):
-    from desktop_check import click, move, saver
+    from desktop_check import click, move
 
     positions = catalog(components)
     results = {}
-    for name, (title, crop, _, _) in SCENES.items():
+    for name, (_, crop, _, _) in SCENES.items():
         if name not in positions:
             continue
         dx, dy = positions[name]
         before = counters(guest)
         click(guest, x+742, y-13)
         click(guest, x+dx, y+dy, 2)
-        title_re = re.escape(title).replace(r'\ ', ' ').replace('/', r'\/')
-        window = f"""xwininfo -root -tree | awk '/"{title_re}.*[0-9]x[0-9][0-9][0-9][+]0[+]0/ {{print $1; exit}}'"""
-        guest.wait_for('test -n "$(' + window + ')"', 100)
-        guest.command('demo_id=$(' + window + '); test -n "$demo_id"')
-        left, top = saver.position(guest, '"'+title_re+'.*[0-9]x[0-9][0-9][0-9][+]0[+]0')
+        demo_id, left, top = demo_window(guest, name)
         path = out / ('demo-' + name + '.png')
 
         def image():
@@ -118,6 +135,6 @@ def check_demos(guest, out, capture, components, board, x, y):
         if name == 'Sphere' and delta['triangles'] < 1984:
             raise ValueError(f'Sphere did not use the geometry engine: {delta}')
         results[name] = dict(origin=[left, top], pixels=pixels, **delta)
-        guest.command('xkill -id "$demo_id" && xdpyinfo >/dev/null')
-        guest.wait_for('test -z "$(' + window + ')"', 30)
+        guest.command(f'xkill -id {demo_id} && xdpyinfo >/dev/null')
+        guest.wait_for(f'! xwininfo -id {demo_id} >/dev/null 2>&1', 30)
     return results

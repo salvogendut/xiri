@@ -11,7 +11,7 @@ import time
 from types import SimpleNamespace
 
 from check_io import copy_bundle, verified_profile
-from demo_check import catalog, counters
+from demo_check import catalog, counters, demo_window
 from desktop_check import click, login, move, saver
 from glx_check import visible_rgb
 from maze_check import use_stock_xdm
@@ -93,8 +93,7 @@ def exercise(lab, out, record, observer, stock):
     time.sleep(3)
     dx, dy = catalog(record['components'])['texture']
     click(guest, x+dx, y+dy, 2)
-    guest.wait_for("""xwininfo -root -tree | grep -q 'SceneViewer (Examiner)'""", 90)
-    left, top = saver.position(guest, r'"SceneViewer \(Examiner\)')
+    _, left, top = demo_window(guest, 'texture', timeout=90)
     time.sleep(6)
     guest.monitor('screen shot ' + str(out/'before.png'))
     before = counters(guest)
