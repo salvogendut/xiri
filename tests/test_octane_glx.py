@@ -39,11 +39,15 @@ class GraphicsMediaTests(unittest.TestCase):
         server.start()
         self.addCleanup(server.stop)
         for name in (*MEDIA['MODULES'], 'checks/glx-timing', 'checks/launch-demo'):
-            path = self.bundle/name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(name.encode())
-            with self.sums.open('a') as f:
-                f.write(f"{MEDIA['sha256'](path)}  {name}\n")
+            self.component(name)
+
+    def component(self, name):
+        path = self.bundle/name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(name.encode())
+        with self.sums.open('a') as f:
+            f.write(f"{MEDIA['sha256'](path)}  {name}\n")
+        return path
 
     def prepare(self, **kw):
         return MEDIA['prepare_graphics'](self.disk, 'solidimpact', self.bundle, **kw)
@@ -73,6 +77,20 @@ class GraphicsMediaTests(unittest.TestCase):
                                               'impact/install.sh', 'impact/xorg-impact',
                                               'impact/libglx.so', 'impact/swrast_dri.so',
                                               'impact/wsfb_drv.so'})
+
+    def test_packed_depth_probe_required_only_on_check_media(self):
+        for name in ('glx-color', 'glx-depth32', 'glx-mixed', 'glx-rows',
+                     'glx-materials', 'window-cycle'):
+            self.component('checks/' + name)
+        with self.assertRaisesRegex(ValueError, 'glx-packed'):
+            MEDIA['bundle_files'](self.bundle, tests=True)
+        path = self.component('checks/glx-packed')
+        files = MEDIA['bundle_files'](self.bundle, tests=True)
+        self.assertEqual(files['impact/glx-packed'], path)
+        self.assertNotIn('impact/glx-packed', self.prepare())
+        path.write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'glx-packed'):
+            MEDIA['bundle_files'](self.bundle, tests=True)
 
     def test_privileged_server_is_pinned_independently_of_bundle(self):
         for name in MEDIA['SERVER']:
@@ -264,6 +282,26 @@ class GraphicsDisplayTests(unittest.TestCase):
         for x in range(160):
             model.paste((210-abs(x-80),)*3, (x, 0, x+1, 160))
         self.assertEqual(rendered('noodle', model), 160*160)
+
+    def test_intro_needs_motion_and_board_specific_geometry(self):
+        from PIL import Image
+        check = runpy.run_path(str(LAB/'demo_check.py'))['check_intro']
+        logo = Image.new('RGB', (160, 160), (95, 55, 55))
+        moved = logo.copy()
+        moved.paste((0, 0, 0), (0, 0, 60, 120))
+        hardware = dict(frames=1, blended=1000, textured=2000)
+        software = dict.fromkeys(hardware, 0)
+        self.assertEqual(check('highimpact', hardware, logo, moved), 7200)
+        self.assertEqual(check('solidimpact', software, logo, moved), 7200)
+        for key in hardware:
+            with self.assertRaisesRegex(ValueError, 'High IMPACT'):
+                check('highimpact', {**hardware, key: 0}, logo, moved)
+        with self.assertRaisesRegex(ValueError, 'unexpected textured'):
+            check('solidimpact', hardware, logo, moved)
+        with self.assertRaisesRegex(ValueError, 'did not rotate'):
+            check('highimpact', hardware, logo, logo)
+        with self.assertRaisesRegex(ValueError, 'lost the logo'):
+            check('highimpact', hardware, logo, Image.new('RGB', logo.size))
 
     def test_clipped_and_moved_windows(self):
         check = runpy.run_path(str(LAB/'glx_check.py'))

@@ -35,7 +35,7 @@
 +
     debug_assert(!shader->draw->llvm);
 +   if (evs->kind && machine->Tokens == shader->state.tokens && constants[0] &&
-+       const_size[0] >= (evs->kind == TRANSFORM_LIT ? 12 : 4) * 4 * sizeof(float)) {
++       const_size[0] >= transform_constants(evs->kind) * 4 * sizeof(float)) {
 +      transform_run(evs->kind, constants[0], clamp_vertex_color, input, output,
 +                    count, input_stride, output_stride);
 +      if (!evs->audit)

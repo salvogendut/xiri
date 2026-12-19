@@ -24,6 +24,42 @@ struct impact_batch {
    struct softpipe_tile_cache *color, *depth;
 };
 
+#define IMPACT_Z24_MASK 0x00ffffffu
+
+/* A full depth clear of Z24S8 keeps the high stencil byte of every
+ * pixel. Use the existing exclusive mapping. A second transfer would
+ * make the resource shared and prevent subsequent GE submissions.
+ *
+ * A discarded GE batch never touched the mapped depth or stencil.
+ * The existing clear is therefore still valid until a tile access,
+ * flush, new surface or software draw invalidates row_clear. */
+bool
+sp_impact_clear_z24(struct softpipe_context *sp)
+{
+   const struct pipe_framebuffer_state *fb = &sp->framebuffer;
+   struct pipe_surface *zs = fb->zsbuf;
+   struct softpipe_tile_cache *z = sp->zsbuf_cache;
+   if (!row_mapped(z, zs, fb) || zs->format != PIPE_FORMAT_Z24_UNORM_S8_UINT ||
+       !softpipe_resource(zs->texture)->private_rows || z->impact)
+      return false;
+   if (z->row_clear && (z->clear_val & IMPACT_Z24_MASK) == IMPACT_Z24_MASK)
+      return true;
+
+   /* First make any pending stencil writes visible, including an
+    * earlier full clear still represented by the tile flags. */
+   sp_flush_tile_cache(z);
+   for (unsigned y = 0; y < fb->height; y++) {
+      uint32_t *p = (uint32_t *)((uint8_t *)z->transfer_map[0] +
+                                 y * z->transfer[0]->stride);
+      for (unsigned x = 0; x < fb->width; x++)
+         p[x] |= IMPACT_Z24_MASK;
+   }
+   /* The tile flags stay empty. Only the depth bits are uniform. */
+   z->clear_val = IMPACT_Z24_MASK;
+   z->row_clear = true;
+   return true;
+}
+
 static bool
 impact_blend(const struct pipe_rt_blend_state *rt)
 {
@@ -149,6 +185,8 @@ static void
 impact_half(const struct impact_batch *b, const struct impact_primitive *p,
             struct edge *major, const struct edge *side)
 {
+   const uint32_t mask = b->depth->surface->format == PIPE_FORMAT_Z24_UNORM_S8_UINT ?
+                         IMPACT_Z24_MASK : UINT32_MAX;
    const struct hq4_material *m = &b->materials[p-b->primitives];
    const struct edge *l = p->left ? major : side;
    const struct edge *r = p->left ? side : major;
@@ -163,11 +201,16 @@ impact_half(const struct impact_batch *b, const struct impact_primitive *p,
       uint32_t *depth = (uint32_t *)((uint8_t *)b->depth->transfer_map[0] +
                                     y * b->depth->transfer[0]->stride);
       for (int x = MAX2(0, start); x < MIN2((int)b->draw.frame.width, end); ++x) {
-         uint32_t z = z32_from_float(row_plane(&p->pos, 2, x, y));
-         if (z > depth[x] || (z == depth[x] && b->draw.frame.depth == HQ4_DEPTH_LESS))
+         float fz = row_plane(&p->pos, 2, x, y);
+         /* Match sp_quad_depth_test's binary32 conversion for Z24.
+          * Bound the interpolant before converting, including NaN. */
+         uint32_t z = mask == UINT32_MAX ? z32_from_float(fz) :
+                      fz > 0 ? (uint32_t)(MIN2(fz, 1.0f) * (float)mask) : 0;
+         uint32_t prior = depth[x] & mask;
+         if (z > prior || (z == prior && b->draw.frame.depth == HQ4_DEPTH_LESS))
             continue;
          if (!(m->flags & HQ4_KEEP_Z))
-            depth[x] = z;
+            depth[x] = (depth[x] & ~mask) | z;
          float rgba[4];
          float w = p->uniform ? 1 : row_plane(&p->pos, 3, x, y);
          for (int k = 0; k < 4; ++k)
@@ -211,9 +254,10 @@ sp_impact_resolve(struct impact_batch *b)
 }
 
 static bool
-impact_reserve(struct impact_batch *b)
+impact_reserve(struct impact_batch *b, unsigned count)
 {
-   if (b->draw.frame.triangles < b->capacity)
+   /* Each call appends one triangle or up to four covered line pixels. */
+   if (b->draw.frame.triangles + count <= b->capacity)
       return true;
    if (b->capacity >= HQ4_MAX_TRIANGLES)
       return false;
@@ -243,9 +287,9 @@ impact_rgb(float v)
    return f.ui;
 }
 
-static bool
-impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
-           const float (*c)[4])
+static struct impact_batch *
+impact_begin(struct setup_context *s, const float **uniform, int *coord,
+             unsigned line_pixels)
 {
    struct softpipe_context *sp = s->softpipe;
    const struct pipe_framebuffer_state *fb = &sp->framebuffer;
@@ -253,13 +297,13 @@ impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
    const struct pipe_depth_stencil_alpha_state *ds = sp->depth_stencil;
    const struct pipe_scissor_state *clip = &sp->cliprect[0];
    struct pipe_surface *cs = fb->cbufs[0], *zs = fb->zsbuf;
-   if (fb->nr_cbufs != 1 || !cs || !cs->texture)
-      return false;
+   if (fb->nr_cbufs != 1 || !cs || !cs->texture || !zs)
+      return NULL;
    struct softpipe_resource *spr = softpipe_resource(cs->texture);
-   const float *uniform = NULL;
-   int coord = -1;
-   if (!spr->impact_back || !spr->private_rows || !color->row_clear ||
-       !zs || !z || !z->row_clear || z->clear_val != UINT32_MAX ||
+   const bool packed = zs->format == PIPE_FORMAT_Z24_UNORM_S8_UINT;
+   const uint32_t mask = packed ? IMPACT_Z24_MASK : UINT32_MAX;
+   if (!spr->impact_back || !spr->private_rows || !color || !color->row_clear ||
+       !z || !z->row_clear || (z->clear_val & mask) != mask ||
        !ds || !sp->blend || !sp->fs_variant || !sp->rasterizer || s->rows ||
        sp->active_query_count || sp->active_statistics_queries ||
        sp->layer_slot > 0 || sp->viewport_index_slot > 0 ||
@@ -273,26 +317,30 @@ impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
        sp->rasterizer->offset_tri || !sp->rasterizer->half_pixel_center ||
        clip->minx || clip->miny || clip->maxx != fb->width || clip->maxy != fb->height ||
        (cs->format != PIPE_FORMAT_BGRX8888_UNORM && cs->format != PIPE_FORMAT_BGRA8888_UNORM) ||
-       zs->format != PIPE_FORMAT_Z32_UNORM ||
+       (!packed && zs->format != PIPE_FORMAT_Z32_UNORM) ||
        !row_mapped(color, cs, fb) || !row_mapped(z, zs, fb) ||
        !softpipe_resource(zs->texture)->private_rows ||
-       (!row_shader(sp, &uniform, true) && !impact_texture_shader(sp, &uniform, &coord)) ||
-       (!uniform && sp->setup_info.attrib[0].interp != SP_INTERP_PERSPECTIVE &&
+       (line_pixels && (!packed || !color->impact || sp->blend->rt[0].blend_enable ||
+                        sp->rasterizer->line_width != 1 || sp->rasterizer->line_smooth ||
+                        sp->rasterizer->line_stipple_enable || sp->rasterizer->offset_line)) ||
+       (!row_shader(sp, uniform, true) &&
+        (line_pixels || !impact_texture_shader(sp, uniform, coord))) ||
+       (!*uniform && sp->setup_info.attrib[0].interp != SP_INTERP_PERSPECTIVE &&
         sp->setup_info.attrib[0].interp != SP_INTERP_CONSTANT))
-      return false;
+      return NULL;
 
    /* Mesa has already picked the provoking vertex for flat lighting. */
-   if (!uniform && sp->setup_info.attrib[0].interp == SP_INTERP_CONSTANT)
-      uniform = s->coef[0].a0;
+   if (!*uniform && sp->setup_info.attrib[0].interp == SP_INTERP_CONSTANT)
+      *uniform = s->coef[0].a0;
    unsigned depth = ds->depth.func == PIPE_FUNC_LESS ? HQ4_DEPTH_LESS : HQ4_DEPTH_LEQUAL;
    if (!spr->impact)
       spr->impact = calloc(1, sizeof(*spr->impact));
    struct impact_batch *batch = spr->impact;
    if (!batch)
-      return false;
+      return NULL;
    if (!color->impact) {
       if (z->impact)
-         return false;
+         return NULL;
       batch->offered = false;
       for (unsigned i = 0; i < HQ4_MAX_TEXTURES; ++i) {
          free((void *)(uintptr_t)batch->draw.textures[i].texels);
@@ -313,10 +361,27 @@ impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
     */
    if (batch->offered) {
       sp_impact_resolve(batch);
-      return false;
+      return NULL;
    }
-   if (batch->depth != z || batch->draw.frame.depth != depth || !impact_reserve(batch))
+   if (batch->depth != z || batch->draw.frame.depth != depth ||
+       !impact_reserve(batch, line_pixels ? line_pixels : 1))
+      return NULL;
+   return batch;
+}
+
+static bool
+impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
+           const float (*c)[4])
+{
+   const float *uniform = NULL;
+   int coord = -1;
+   struct impact_batch *batch = impact_begin(s, &uniform, &coord, 0);
+   if (!batch)
       return false;
+   struct softpipe_context *sp = s->softpipe;
+   const struct pipe_framebuffer_state *fb = &sp->framebuffer;
+   struct softpipe_tile_cache *color = batch->color, *z = batch->depth;
+   const struct pipe_depth_stencil_alpha_state *ds = sp->depth_stencil;
    const float (*v[3])[4] = {a, b, c};
    unsigned n = batch->draw.frame.triangles;
    struct hq4_material *mat = &batch->materials[n];
@@ -375,7 +440,71 @@ impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
       p->color = s->coef[0];
    ++batch->draw.frame.triangles;
    color->impact = z->impact = batch;
-   spr->held_rows = color;
-   softpipe_resource(zs->texture)->held_rows = z;
+   softpipe_resource(fb->cbufs[0]->texture)->held_rows = color;
+   softpipe_resource(fb->zsbuf->texture)->held_rows = z;
+   return true;
+}
+
+/* Preserve softpipe's clipped Bresenham coverage, including the omitted
+ * last endpoint. Each covered sample becomes one triangle wholly inside
+ * its pixel. This keeps the original draw order and depth test on the GE.
+ * The equivalent one-pixel span is retained for readback and fallback. */
+static bool
+impact_line_quad(struct setup_context *s, const struct quad_header *q)
+{
+   const float *uniform = NULL;
+   int coord = -1;
+   struct impact_batch *b = impact_begin(s, &uniform, &coord, util_bitcount(q->inout.mask));
+   if (!b)
+      return false;
+   struct hq4_frame *f = &b->draw.frame;
+   unsigned n = f->triangles;
+   const unsigned flags = s->softpipe->depth_stencil->depth.writemask ? 0 : HQ4_KEEP_Z;
+   for (unsigned j = 0; j < 4; ++j) {
+      if (!(q->inout.mask & (1u << j)))
+         continue;
+      int x = q->input.x0 + (j & 1);
+      int y = q->input.y0 + (j >> 1);
+      float z = row_plane(&s->posCoef, 2, x, y);
+      if ((unsigned)x >= f->width || (unsigned)y >= f->height || !(z >= 0 && z <= 1))
+         return false;
+      float w = uniform ? 1 : row_plane(&s->posCoef, 3, x, y);
+      if (!isfinite(w) || w <= 0)
+         return false;
+      struct impact_primitive *p = &b->primitives[n];
+      *p = (struct impact_primitive){
+         .major = { .sx = x, .sy = y },
+         .bottom = { .sx = x+1, .sy = y, .lines = 1 },
+         .left = true, .uniform = true,
+      };
+      p->pos.a0[2] = z;
+      for (unsigned k = 0; k < 4; k++) {
+         float v = uniform ? uniform[k] : row_plane(&s->coef[0], k, x, y) / w;
+         if (!isfinite(v))
+            return false;
+         p->color.a0[k] = v;
+      }
+      struct hq4_material *m = &b->materials[n];
+      *m = (struct hq4_material){ .flags = flags };
+      for (unsigned k = 0; k < 3; k++) {
+         struct hq4_vertex *v = &b->vertices[3*n+k];
+         float u = x + (k == 2 ? .5f : (float)k);
+         float t = y + (k == 2);
+         union fi vx = { .f = 2*u/f->width - 1 };
+         union fi vy = { .f = 1 - 2*t/f->height };
+         union fi vz = { .f = 2*z - 1 };
+         v->xyz[0] = vx.ui;
+         v->xyz[1] = vy.ui;
+         v->xyz[2] = vz.ui;
+         for (unsigned i = 0; i < 3; i++)
+            v->rgb[i] = impact_rgb(p->color.a0[i]);
+         m->alpha[k] = impact_rgb(p->color.a0[3]);
+      }
+      ++n;
+   }
+   /* Publish the entire quad together so a rejected lane is never drawn twice. */
+   if (flags)
+      f->version = HQ4_MATERIAL_VERSION;
+   f->triangles = n;
    return true;
 }

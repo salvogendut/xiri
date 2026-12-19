@@ -10,6 +10,19 @@
     if (buffers & PIPE_CLEAR_COLOR) {
        for (i = 0; i < softpipe->framebuffer.nr_cbufs; i++) {
           if (buffers & (PIPE_CLEAR_COLOR0 << i)) {
+@@ -108,8 +111,10 @@
+        util_format_is_depth_and_stencil(zsbuf->texture->format) &&
+        zs_buffers != PIPE_CLEAR_DEPTHSTENCIL) {
+       /* Clearing only depth or stencil in a combined depth-stencil buffer. */
+-      util_clear_depth_stencil(pipe, zsbuf, zs_buffers, depth, stencil,
+-                               0, 0, zsbuf->width, zsbuf->height);
++      if (zs_buffers != PIPE_CLEAR_DEPTH || depth != 1.0 ||
++          !(buffers & PIPE_CLEAR_COLOR0) || !sp_impact_clear_z24(softpipe))
++         util_clear_depth_stencil(pipe, zsbuf, zs_buffers, depth, stencil,
++                                  0, 0, zsbuf->width, zsbuf->height);
+    }
+    else if (zs_buffers) {
+       static const union pipe_color_union zero;
 --- a/gallium/drivers/softpipe/sp_flush.c
 +++ b/gallium/drivers/softpipe/sp_flush.c
 @@ -75,7 +75,7 @@
@@ -45,7 +58,16 @@
  
  
  
-@@ -867,6 +868,8 @@
+@@ -177,6 +178,8 @@
+       setup->numFragsEmitted += util_bitcount(quad->inout.mask);
+ #endif
+ 
++      if (sp->reduced_prim == PIPE_PRIM_LINES && impact_line_quad(setup, quad))
++         return;
+       sp->quad.first->run( sp->quad.first, &quad, 1 );
+    }
+ }
+@@ -867,6 +870,8 @@
  
     setup_tri_coefficients( setup );
     setup_tri_edges( setup );
@@ -132,11 +154,13 @@
           /* A depth-only clear must preserve previous color. */
 --- a/gallium/drivers/softpipe/sp_tile_cache.h
 +++ b/gallium/drivers/softpipe/sp_tile_cache.h
-@@ -34,6 +34,11 @@
+@@ -34,6 +34,13 @@
  
  
  struct softpipe_tile_cache;
 +struct impact_batch;
++struct softpipe_context;
++bool sp_impact_clear_z24(struct softpipe_context *);
 +void sp_impact_free(struct impact_batch *);
 +void sp_impact_resolve(struct impact_batch *);
 +void sp_impact_discard(struct softpipe_tile_cache *, struct softpipe_tile_cache *);
@@ -144,7 +168,7 @@
  
  
  /**
-@@ -87,6 +92,7 @@
+@@ -87,6 +94,7 @@
     void **transfer_map;
     int num_maps;
     bool rows_current;  /* mapped rows include all outstanding tile writes */
@@ -152,7 +176,7 @@
     bool row_clear, row_pending;
     struct row_visibility *visibility;
     struct softpipe_tile_cache *row_partner;
-@@ -158,7 +164,7 @@
+@@ -158,7 +166,7 @@
                     int x, int y, int layer )
  {
     union tile_address addr = tile_address( x, y, layer );
@@ -219,7 +243,7 @@
        drisw_copy_to_front(dPriv, ptex);
     }
  }
-@@ -366,6 +379,17 @@
+@@ -366,6 +379,19 @@
              screen->base.screen->resource_create(screen->base.screen, &templ);
  
        struct pipe_resource *res = drawable->textures[statts[i]];
@@ -230,7 +254,9 @@
 +         if (statts[i] == ST_ATTACHMENT_BACK_LEFT)
 +            spr->impact_back = spr->private_rows = true;
 +         if (statts[i] == ST_ATTACHMENT_DEPTH_STENCIL &&
-+             res->bind == PIPE_BIND_DEPTH_STENCIL && res->format == PIPE_FORMAT_Z32_UNORM)
++             res->bind == PIPE_BIND_DEPTH_STENCIL &&
++             (res->format == PIPE_FORMAT_Z32_UNORM ||
++              res->format == PIPE_FORMAT_Z24_UNORM_S8_UINT))
 +            spr->private_rows = true;
 +         continue;
 +      }

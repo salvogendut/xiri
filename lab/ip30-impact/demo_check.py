@@ -79,6 +79,22 @@ def rendered(name, model):
     return pixels if pixels >= threshold else 0
 
 
+def check_intro(board, delta, initial, current):
+    """Distinguish a rotating logo from a stationary first frame."""
+    if not rendered('OctaneIntro', current):
+        raise ValueError('OctaneIntro lost the logo')
+    diff = ImageChops.difference(initial, current).convert('L')
+    changed = sum(diff.histogram()[12:])
+    if changed < 1000:
+        raise ValueError('OctaneIntro did not rotate')
+    if board == 'highimpact':
+        if min(delta[key] for key in ('frames', 'blended', 'textured')) <= 0:
+            raise ValueError(f'OctaneIntro did not use High IMPACT: {delta}')
+    elif delta['textured']:
+        raise ValueError(f'unexpected textured triangles on {board}: {delta}')
+    return changed
+
+
 def check_demos(guest, out, capture, components, board, x, y):
     from desktop_check import click, move
 
@@ -103,6 +119,8 @@ def check_demos(guest, out, capture, components, board, x, y):
         if name == 'noodle':
             time.sleep(3)
             click(guest, left+262, top+776)  # Circle
+        if name == 'OctaneIntro':
+            move(guest, 1200, 820)
         deadline = time.monotonic() + 60
         while True:
             model = image()
@@ -112,7 +130,12 @@ def check_demos(guest, out, capture, components, board, x, y):
             if time.monotonic() >= deadline:
                 raise ValueError(f'{name} opened but its model did not appear')
             time.sleep(1)
-        if name in ('texture', 'Sphere'):
+        if name == 'OctaneIntro':
+            before = counters(guest)
+            time.sleep(2)
+            path = out / 'demo-OctaneIntro-rotated.png'
+            moved = image()
+        elif name in ('texture', 'Sphere'):
             move(guest, left+200, top+242)
             guest.monitor('ps2 mouse 0 0 1')
             try:
@@ -135,6 +158,8 @@ def check_demos(guest, out, capture, components, board, x, y):
         if name == 'Sphere' and delta['triangles'] < 1984:
             raise ValueError(f'Sphere did not use the geometry engine: {delta}')
         results[name] = dict(origin=[left, top], pixels=pixels, **delta)
+        if name == 'OctaneIntro':
+            results[name]['changed_pixels'] = check_intro(board, delta, model, moved)
         guest.command(f'xkill -id {demo_id} && xdpyinfo >/dev/null')
         guest.wait_for(f'! xwininfo -id {demo_id} >/dev/null 2>&1', 30)
     return results

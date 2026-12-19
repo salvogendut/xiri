@@ -42,12 +42,25 @@ for mode in stock impact; do
     before=$(counts)
     "$dir/glx-materials" || { tail -15 server.out; exit 1; }
     after=$(counts)
+    "$dir/glx-packed" || { tail -15 server.out; exit 1; }
     if [ "$mode" = stock ]; then
         test "$before" = "$after"
     fi
     if [ "$mode" = impact ]; then
         echo "$before $after" | awk '{print "IMPACT_MATERIALS", $3-$1, $4-$2}'
-        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin materials.bin; do
+        # Two complete frames in the first window and one in the second.
+        # Stencil writes, a depth-only clear and an oversized batch must fall back.
+        awk '/IMPACT swap / {
+            sub(/^.*IMPACT swap /, "")
+            if ($2==240 && $3==184) {
+                if ($4>2) accelerated++
+                if ($4==0) software++
+            }
+        } END {
+            print "IMPACT_PACKED", accelerated+0, software+0
+            if (accelerated!=3 || software!=3) exit 1
+        }' server.out
+        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin materials.bin packed.bin; do
             test -s "$file"
             cmp "../stock/$file" "$file"
             sha256 "$file"

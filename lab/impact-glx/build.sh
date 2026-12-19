@@ -61,9 +61,9 @@ cp "$tmp/glx/libglx.so.0" "$out/modules/extensions/libglx.so"
 mkdir "$out/checks"
 "$cc" --sysroot="$sdk" -std=c99 -D_NETBSD_SOURCE -O2 -Wall \
     "$lab/launch-demo.c" -o "$out/checks/launch-demo"
-for name in glx-timing glx-color glx-depth32 glx-mixed glx-rows glx-materials window-cycle; do
+for name in glx-timing glx-color glx-depth32 glx-mixed glx-rows glx-materials glx-packed window-cycle; do
     case "$name" in
-        glx-materials) src="$lab/$name.c" ;;
+        glx-materials|glx-packed) src="$lab/$name.c" ;;
         glx-rows|window-cycle) src="$lab/../newport-glx/$name.c" ;;
         *) src="$lab/../newport-xaa/$name.c" ;;
     esac
