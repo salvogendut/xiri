@@ -99,6 +99,22 @@ raster threads. See the [measurements and hashes](2026-12-19-octane-intro.json).
 Shuttle still exceeds the two-image and 8,192-triangle limits. It needs
 multiple ordered batches that keep depth across texture changes.
 
+## Next performance check
+
+The 6.5.30 result is still about 19% of the visible motion measured on
+original IRIX. Start by measuring how much time each frame spends in
+indirect GLX command processing, Mesa vertex and triangle setup, and
+IMPACT presentation. The 6.5.22 timing above makes the work before
+presentation the first place to look. Measure those stages within the
+same frames so the timings can be compared directly.
+
+Repeat the 20-second test with instrumentation off on both High IMPACT
+disks and the original IRIX 6.5.30f reference. Keep the emulator version,
+raster thread count, window position and sampling region fixed. Check
+the texture, lighting and line overlay as well as motion. Repeat the
+Maze drag on the previous and new disks to check the High IMPACT result
+below.
+
 ## Regression checks
 
 * On both boards the [packed depth probe](../../lab/impact-glx/glx-packed.c)
