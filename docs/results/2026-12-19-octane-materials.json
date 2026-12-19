@@ -1,0 +1,663 @@
+{
+  "date": "2026-12-19",
+  "model": "IP30",
+  "environment": "IRIS, R10000, 1 CPU, 512 MiB, 1280x1024",
+  "sources": {
+    "netbsd": "d02a50961c34933be1d1b2c89d91dfbc25f0f74d",
+    "iris": "6377124f275b3e419c10e844a25d565f4508fcbf",
+    "iris_upstream": "cd6fbc9be254e2b73fee14346568de28564deec2",
+    "features": [
+      "jitv2",
+      "rex-jit",
+      "gr4-jit"
+    ],
+    "timed_display": "Xvfb 1600x1200x24, IRIS_NO_IDLE=1, IRIS_MGRAS_ENGINES=2, LIBGL_ALWAYS_SOFTWARE=1, LP_NUM_THREADS=2",
+    "xsrc_tgz_sha256": "c86f9dbd98282b6c5cabb7edd2f1bcd3f8959518c00fb9ca473a674a00a8512c",
+    "iris_fork": "104298928da91c0ea3deffe81834d0dbde4042a3",
+    "xiri_checks": "7d10d5feefead34f2c474c3478998ea502b18615",
+    "xiri_graphics": "c9c7693d8a051a1dfbd1dd6563999cf00bf5b0dd",
+    "xiri_timing": "82da38a244e3d45e3b71c4cf9782614e1660eb65"
+  },
+  "tests": {
+    "xiri": 185,
+    "netbsd_platforms": 18,
+    "host_demo_profiles": [
+      28,
+      101
+    ]
+  },
+  "media_sha256": {
+    "Octane Demos 1.3 Octane2 Demos 1.0.iso": "7bed3025c3ce289749bb9c6d7977b07e96fc8d1214265c0e75382960d4bb65c1",
+    "Silicon Graphics General and Platform Demos 6.5.12 (2 of 2).iso": "44339a49e4edee6986fd3fe1405b36271e3bc7011a8c55a1a3ae738fd16b17a2",
+    "demos_octane.idb": "89066f9471dd87b9fa0da38ce2f2d8ced11e0a4d0693271ac7e21395ee61ed71",
+    "demos_octane2.idb": "856ba8c4013de8f2257775204221d3babf4350ef4600cbe23b89f871bf14ed74",
+    "demos.json": "d4b9f32604eb9fb62602354033d1e6956ef13b46fd887058ff2fcbd88e31d35e",
+    "maze.json": "e41675dc205cba832b3c9f68d48fa0fc48fac646440a4bbbce7319587e01df20"
+  },
+  "optional_disc_files": 73,
+  "texture_comparison": {
+    "box": [
+      32,
+      65,
+      450,
+      405
+    ],
+    "before": {
+      "any_rgb_difference": 0,
+      "luminance_over_17": 0
+    },
+    "after": {
+      "any_rgb_difference": 3873,
+      "luminance_over_17": 2
+    }
+  },
+  "software_control": "Same private disk, kernel and emulator, disable-impact-glx on the test overlay, fresh xdm server",
+  "timing": "Count distinct images confirmed on two consecutive host polls. Maze uses six gold bands, glxgears and texture use RGB counts in a 300x300 area. The mouse stays outside the sampled texture region.",
+  "original_irix_reference": {
+    "irix": "6.5.30",
+    "board": "IMPACTSR 1 GE, 1 RE, 4 TRAMs",
+    "visually_checked": [
+      "noodle Circle",
+      "SceneViewer jackInTheBox.iv",
+      "perfly esprit.pfb",
+      "Sphere",
+      "Shuttle",
+      "Rendo coarse view"
+    ]
+  },
+  "separate_rendo_experiment": {
+    "sources_sha256": {
+      "usr/demos/OCTANE/Rendo/bin/rendo3": "edff773ca7cfa7dc67e14b1d1fd03a68255ee69c67a21f5eda3a506ce280ac59",
+      "usr/demos/OCTANE/Rendo/data/cogniseis.small.rgb": "5d65e1448fcb6df4097acfa81021eba13e9d7738c0e36a665b63e8735d09a713",
+      "usr/demos/OCTANE/Rendo/data/cthead.test1.IV": "0e7ccb74e7343b4af228d39bd08578606400b07606d9273811c95ede1d6b1407",
+      "usr/demos/OCTANE/Rendo/data/cthead.test1.sub2.IV": "3191b724b9092cf8a13afd35e67fdd2d3d84e1d9a3ef46afb3c0bd9ee8eb895e",
+      "usr/demos/OCTANE/Rendo/data/cthead.96.tiff": "f9674e4d820facea36930b111569bedb793f452b9e81450de0c3509b3412ad1e",
+      "usr/demos/OCTANE/Rendo/data/cthead.96.sub2.tiff": "8c5b3f9336d41052c037182c832856563912b494d0b30bf1df0554e257074321",
+      "usr/lib/ifl/ifl_database": "39e0efbe6f2d41489a9c321aaa2492d1e344ea59c5c7fc622d36083eb85e0623",
+      "usr/lib32/libiflSGI.so": "f56cb6bd8c0ac2470e391fbba056e9fcce7f3506d63e4d0e6cae0090eb40261f",
+      "usr/lib32/libiflTIFF.so": "8503d5a2a06ae1f3740aa5f5eb7d07139f3083a3f3eea4ee9860f70a0ca2b56c",
+      "usr/lib32/libjpeg.so": "8f9e2f6bfbbc8f6a0a45181d864af8fdb325e0b4b6660b5e1110a39f54bd2257",
+      "usr/lib32/libtiff.so": "c939e44454fdefeabb1bda2d1af8150d16d367d25801afcdc868af3aae2818e1",
+      "usr/lib32/libxtiff.so": "e49f96b7320560b9fc4c5cab91e05ede1e0ab287c4ce3dcf35b2851d411c70bd"
+    },
+    "concurrent": true,
+    "input_seconds": 64,
+    "first_detected_seconds": 142,
+    "gold_pixels": 12053,
+    "ge_frames": 0,
+    "interactive_rotation_verified": false
+  },
+  "desktops": [
+    {
+      "irix": "6.5.22",
+      "board": "solidimpact",
+      "chd_sha256": "5cb4b981f3cc4a80a8323aea0d65eb4801e96fbf5fc4fb63baf514d4a65ba62b",
+      "parent_chd_sha256": "2188afe35db629d910f319b8b9022189f528fe1f7ca7faef113115dadee01175",
+      "vendor_count": 101,
+      "chdman_verify": "passed",
+      "default_two_workers": {
+        "three_cold_boot_checks": "passed",
+        "offline_link": "no carrier",
+        "desktop_logins": [
+          "xiritest 4Dwm",
+          "netbsdtest ctwm"
+        ],
+        "rtc": "iocrtc0",
+        "shutdown_confirmed": "desktop",
+        "shutdown_cancelled": "toolchest"
+      },
+      "single_worker": {
+        "three_cold_boot_checks": "passed",
+        "offline_link": "no carrier",
+        "desktop_logins": [
+          "xiritest 4Dwm",
+          "netbsdtest ctwm"
+        ],
+        "rtc": "iocrtc0",
+        "shutdown_confirmed": "desktop",
+        "shutdown_cancelled": "toolchest"
+      },
+      "catalog_workers": 2,
+      "catalog": {
+        "maze": {
+          "click": [
+            1068,
+            532
+          ],
+          "origin": [
+            64,
+            64
+          ],
+          "initial_triangles": 0,
+          "drag_triangles": 23400,
+          "visible": true
+        },
+        "noodle": {
+          "origin": [
+            32,
+            96
+          ],
+          "pixels": 26113,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        },
+        "SceneViewer": {
+          "origin": [
+            64,
+            128
+          ],
+          "pixels": 4592,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        },
+        "texture": {
+          "origin": [
+            96,
+            160
+          ],
+          "pixels": 6481,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        },
+        "perfly": {
+          "origin": [
+            8,
+            536
+          ],
+          "pixels": 17974,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        },
+        "Sphere": {
+          "origin": [
+            100,
+            100
+          ],
+          "pixels": 152300,
+          "frames": 11,
+          "triangles": 21824,
+          "blended": 0,
+          "textured": 0
+        },
+        "Shuttle": {
+          "origin": [
+            128,
+            192
+          ],
+          "pixels": 45411,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        },
+        "VKI": {
+          "origin": [
+            200,
+            312
+          ],
+          "pixels": 32478,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        },
+        "OctaneIntro": {
+          "origin": [
+            100,
+            100
+          ],
+          "pixels": 104091,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        }
+      },
+      "presentation": {
+        "source_alpha": true,
+        "tram": false,
+        "mapped_xrgb_sha256": [
+          "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+          "d068efc07f5c6e181ee2799ed5dbb46483babf3fdf34994ba78017ce700e7f75",
+          "979893a958444f53abbcea0b41d5a63bdf9ef475cab10df2487607d8b2605ae1",
+          "d818e384d776d30dd276d2d882ede089d1c67f3b52ddd5c0f0b8029a720e3d9c",
+          "06199ed48768dd8b75bac4a0e7d69728d525b9d2a0db51729ae69c95c207afd5",
+          "4f3cb1622744cfa83de32fa36e6b9f2b751ce96dedbc39b1e491dd3cc3597e73"
+        ]
+      },
+      "glx": {
+        "readbacks": {
+          "back.rgba": "9ef4fd8ced226346ce0b5382c25c28ee5856c0a926a7df516e178aa10a03c4c6",
+          "back.z": "ae24072a28027208abfdfb5c23698faffb7090391c642a3967d3dbfed1d37c92",
+          "screen.rgb": "299730784010124ad59881716d944588c60c18b1664a8fd74bcdf81b482780ca",
+          "z32-scenes.bin": "097a8b2b04af915c366bbcb6e25f427cbefa84dc183c40428f20fcd997445234",
+          "color-scenes.bin": "38a200e83bd745dbd52bfbd2150b51d87a89932f7418078926bfb0226991c88e",
+          "rows.bin": "f084bd95c04b9f48b6c6c833c8b8728620dcb131bfee3579bd5a9cc6a722e744",
+          "materials.bin": "609e7937be9f5b2d90df5815c7819f053c1aaf55ab721470e57b180ce2bf9d9f"
+        },
+        "stages": [
+          "second flip",
+          "third flip",
+          "patch flip",
+          "after read",
+          "covered",
+          "moved before redraw",
+          "moved flip",
+          "closed"
+        ],
+        "blended": 2,
+        "textured": 0,
+        "gears_swaps": 326,
+        "gears_triangles": 126848,
+        "window_swaps": 9,
+        "software_swaps": 2
+      },
+      "gears": {
+        "changes": 230,
+        "seconds": 8,
+        "samples": 1968,
+        "visible_fps": 28.75,
+        "trace_sha256": "5b9da9df15f816587cb853ca99bfd3adf5c2edc177e82598ac11e01a8d9fb243"
+      },
+      "maze": {
+        "changes": 656,
+        "seconds": 30,
+        "visible_fps": 21.866666666666667,
+        "samples": 5199,
+        "median_us": 8081.0,
+        "maximum_us": 9599,
+        "trace_sha256": "d8c1469d46bd8f412592f11aa1873513a090eb9905ddea240e55e5d3fd8630d1",
+        "ge_frames": 659,
+        "ge_triangles": 771030
+      },
+      "texture": {
+        "board": "solidimpact",
+        "origin": [
+          32,
+          32
+        ],
+        "frames": 0,
+        "triangles": 0,
+        "blended": 0,
+        "textured": 0,
+        "events": 780,
+        "changes": 121,
+        "seconds": 12,
+        "samples": 2945,
+        "visible_fps": 10.083333333333334,
+        "trace_sha256": "4091116af122a381c31bda5211e14530ed40d292c87d70ffcef7383fa0cf08e0"
+      },
+      "stock_maze": {
+        "changes": 19,
+        "seconds": 30,
+        "visible_fps": 0.6333333333333333,
+        "samples": 5207,
+        "median_us": 8063.5,
+        "maximum_us": 9565,
+        "trace_sha256": "ef3eb5e060fe68ab94401da11200133366775d4528f73026f00b5519e5669020",
+        "ge_frames": 0,
+        "ge_triangles": 0
+      },
+      "stock_texture": {
+        "board": "solidimpact",
+        "origin": [
+          32,
+          32
+        ],
+        "frames": 0,
+        "triangles": 0,
+        "blended": 0,
+        "textured": 0,
+        "events": 780,
+        "changes": 49,
+        "seconds": 12,
+        "samples": 2944,
+        "visible_fps": 4.083333333333333,
+        "trace_sha256": "13594f13e46944b1edaf82aaa979240c44f145eb530a8ad7100e3889be8c5148"
+      },
+      "swapped_texture": {
+        "board": "highimpact",
+        "origin": [
+          32,
+          32
+        ],
+        "frames": 284,
+        "triangles": 88040,
+        "blended": 0,
+        "textured": 88040,
+        "events": 780,
+        "changes": 247,
+        "seconds": 12,
+        "samples": 2947,
+        "visible_fps": 20.583333333333332,
+        "trace_sha256": "79230805f8943d11b20f5d82086ab4b90776ab7201c12c6e8c36b7ad17717ada"
+      }
+    },
+    {
+      "irix": "6.5.30",
+      "board": "highimpact",
+      "chd_sha256": "443e2d105b73213cc97b9998ceddb2110a1f144235aeef72dd66e90df54f4603",
+      "parent_chd_sha256": "9caa6a3450de571bcb4c45e59d77f69a631b0667de6e0f08925bd11c66395301",
+      "vendor_count": 101,
+      "chdman_verify": "passed",
+      "default_two_workers": {
+        "three_cold_boot_checks": "passed",
+        "offline_link": "no carrier",
+        "desktop_logins": [
+          "xiritest 4Dwm",
+          "netbsdtest ctwm"
+        ],
+        "rtc": "iocrtc0",
+        "shutdown_confirmed": "toolchest",
+        "shutdown_cancelled": "desktop"
+      },
+      "single_worker": {
+        "three_cold_boot_checks": "passed",
+        "offline_link": "no carrier",
+        "desktop_logins": [
+          "xiritest 4Dwm",
+          "netbsdtest ctwm"
+        ],
+        "rtc": "iocrtc0",
+        "shutdown_confirmed": "toolchest",
+        "shutdown_cancelled": "desktop"
+      },
+      "catalog_workers": 2,
+      "catalog": {
+        "maze": {
+          "click": [
+            1068,
+            532
+          ],
+          "origin": [
+            64,
+            64
+          ],
+          "initial_triangles": 0,
+          "drag_triangles": 24570,
+          "visible": true
+        },
+        "noodle": {
+          "origin": [
+            32,
+            96
+          ],
+          "pixels": 26113,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        },
+        "SceneViewer": {
+          "origin": [
+            64,
+            128
+          ],
+          "pixels": 4592,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        },
+        "texture": {
+          "origin": [
+            96,
+            160
+          ],
+          "pixels": 6481,
+          "frames": 10,
+          "triangles": 3100,
+          "blended": 0,
+          "textured": 3100
+        },
+        "perfly": {
+          "origin": [
+            8,
+            536
+          ],
+          "pixels": 17974,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        },
+        "Sphere": {
+          "origin": [
+            100,
+            100
+          ],
+          "pixels": 152300,
+          "frames": 11,
+          "triangles": 21824,
+          "blended": 0,
+          "textured": 0
+        },
+        "Shuttle": {
+          "origin": [
+            128,
+            192
+          ],
+          "pixels": 45411,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        },
+        "VKI": {
+          "origin": [
+            200,
+            312
+          ],
+          "pixels": 32478,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        },
+        "OctaneIntro": {
+          "origin": [
+            100,
+            100
+          ],
+          "pixels": 108322,
+          "frames": 0,
+          "triangles": 0,
+          "blended": 0,
+          "textured": 0
+        }
+      },
+      "presentation": {
+        "source_alpha": true,
+        "tram": true,
+        "mapped_xrgb_sha256": [
+          "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+          "d068efc07f5c6e181ee2799ed5dbb46483babf3fdf34994ba78017ce700e7f75",
+          "979893a958444f53abbcea0b41d5a63bdf9ef475cab10df2487607d8b2605ae1",
+          "d818e384d776d30dd276d2d882ede089d1c67f3b52ddd5c0f0b8029a720e3d9c",
+          "06199ed48768dd8b75bac4a0e7d69728d525b9d2a0db51729ae69c95c207afd5",
+          "6fa1bb7dd97822888f1f71595b4aced62b2ba7a2433b914a7f9f8b45bcfd2aaf",
+          "4f3cb1622744cfa83de32fa36e6b9f2b751ce96dedbc39b1e491dd3cc3597e73"
+        ]
+      },
+      "glx": {
+        "readbacks": {
+          "back.rgba": "9ef4fd8ced226346ce0b5382c25c28ee5856c0a926a7df516e178aa10a03c4c6",
+          "back.z": "ae24072a28027208abfdfb5c23698faffb7090391c642a3967d3dbfed1d37c92",
+          "screen.rgb": "299730784010124ad59881716d944588c60c18b1664a8fd74bcdf81b482780ca",
+          "z32-scenes.bin": "097a8b2b04af915c366bbcb6e25f427cbefa84dc183c40428f20fcd997445234",
+          "color-scenes.bin": "38a200e83bd745dbd52bfbd2150b51d87a89932f7418078926bfb0226991c88e",
+          "rows.bin": "f084bd95c04b9f48b6c6c833c8b8728620dcb131bfee3579bd5a9cc6a722e744",
+          "materials.bin": "609e7937be9f5b2d90df5815c7819f053c1aaf55ab721470e57b180ce2bf9d9f"
+        },
+        "stages": [
+          "second flip",
+          "third flip",
+          "patch flip",
+          "after read",
+          "covered",
+          "moved before redraw",
+          "moved flip",
+          "closed"
+        ],
+        "blended": 4,
+        "textured": 10,
+        "gears_swaps": 315,
+        "gears_triangles": 122796,
+        "window_swaps": 9,
+        "software_swaps": 2
+      },
+      "gears": {
+        "changes": 235,
+        "seconds": 8,
+        "samples": 1963,
+        "visible_fps": 29.375,
+        "trace_sha256": "36b15d98575867af84cbfb9adab7edcf77d49283826849c12e6bdd61cc847045"
+      },
+      "maze": {
+        "changes": 627,
+        "seconds": 30,
+        "visible_fps": 20.9,
+        "samples": 5202,
+        "median_us": 8074,
+        "maximum_us": 9540,
+        "trace_sha256": "5ee818d30a9f7b8bf62bc725d64c4f6829721687b0e0e412bc3af54f00af4dbb",
+        "ge_frames": 630,
+        "ge_triangles": 737100
+      },
+      "texture": {
+        "board": "highimpact",
+        "origin": [
+          32,
+          32
+        ],
+        "frames": 300,
+        "triangles": 93000,
+        "blended": 0,
+        "textured": 93000,
+        "events": 780,
+        "changes": 262,
+        "seconds": 12,
+        "samples": 2946,
+        "visible_fps": 21.833333333333332,
+        "trace_sha256": "e8972a8e714121f4123c5bff1932e510312e46d6191c523f741dc754372d94c5"
+      },
+      "stock_maze": {
+        "changes": 17,
+        "seconds": 30,
+        "visible_fps": 0.5666666666666667,
+        "samples": 5195,
+        "median_us": 8086.0,
+        "maximum_us": 9623,
+        "trace_sha256": "e6692ee3a1a3cd591f0d9e2907068d69b808327ad38fb5b7aa8c7c89af25bc07",
+        "ge_frames": 0,
+        "ge_triangles": 0
+      },
+      "stock_texture": {
+        "board": "highimpact",
+        "origin": [
+          32,
+          32
+        ],
+        "frames": 0,
+        "triangles": 0,
+        "blended": 0,
+        "textured": 0,
+        "events": 780,
+        "changes": 51,
+        "seconds": 12,
+        "samples": 2942,
+        "visible_fps": 4.25,
+        "trace_sha256": "da0c72c08f30e2d6478987f86d474afe5af08b89e7d29803fd0f501b7133aba7"
+      },
+      "swapped_texture": {
+        "board": "solidimpact",
+        "origin": [
+          32,
+          32
+        ],
+        "frames": 0,
+        "triangles": 0,
+        "blended": 0,
+        "textured": 0,
+        "events": 780,
+        "changes": 119,
+        "seconds": 12,
+        "samples": 2951,
+        "visible_fps": 9.916666666666666,
+        "trace_sha256": "50ed74e40ca613f1d6bbca8340fe0be498083bcc208da0ab2924aef17d462f6c"
+      }
+    }
+  ],
+  "native_sha256": {
+    "kernel": "2a98a3385cc4c2bb3e290007a7a2c3eeb90fda3647ce3a5cd247cbcc9fdd02a6",
+    "module": "e70ee37aef5074c7d4a9aaca4da2471a4169202adee839816532505d27ff95a9",
+    "loader": "ffe580b679c18fe1da12ba22f64af2dd9f46e64b2f97e1e5b3a8ad121ebc370a",
+    "iris": "e768a45c86468e23abbb8c6296b20d0b7646c5ba4e86ffbbba92669dc7b67da5",
+    "iris-ci": "6045cd75b3bd4d64c1c027ff1a1e408aea70a961f664ab1b447587e865532e3d",
+    "Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+    "libglx.so.0": "8f7b74aa4e364e2dfc9e6bfd51dd7e653029d992d46ff098ce94cebd2665f617",
+    "impact/swrast_dri.so": "fe5c4c2f4b781affa5aa26e3a283c0dde4f268af2fd763a554598b0de1ce3349",
+    "impact/wsfb_drv.so": "839ae23406c776698bc35667a860cc3645b54a34390f1a0a2a30cc38199a3b94",
+    "impact/libglx.so": "b3ed4ec82875e2459c419a8e15a7d55522e97e6675b02255fe97ee6835a5d74c",
+    "impact/launch-demo": "829b65d2be95375ded8a99b19fba2d93a5e42891219ae2620b144ae515a01b9d"
+  },
+  "sgi_elfmap": {
+    "uid": 1234,
+    "abi": [
+      "n32",
+      "o32"
+    ],
+    "tests_per_abi": [
+      "partial",
+      "performer",
+      "max-rw",
+      "too-big",
+      "file",
+      "gap",
+      "badspan",
+      "overflow",
+      "no-bss-text",
+      "new-zero",
+      "small-gap-budget",
+      "max-file"
+    ],
+    "passes_per_desktop": 24
+  },
+  "concurrent_lookup_check": {
+    "guests": 4,
+    "irix": "6.5.22",
+    "board": "highimpact",
+    "stock": false,
+    "chd_sha256": "5cb4b981f3cc4a80a8323aea0d65eb4801e96fbf5fc4fb63baf514d4a65ba62b",
+    "origin": [
+      32,
+      32
+    ],
+    "frames": 177,
+    "triangles": 54870,
+    "blended": 0,
+    "textured": 54870,
+    "events": 780,
+    "changes": 154,
+    "seconds": 12,
+    "samples": 2937,
+    "visible_fps": 12.833333333333334,
+    "default_board": "solidimpact",
+    "trace_sha256": "bf941f44bcf526dd71a726ec7e2037664a07447673746c98c1ca08d79bc2b61b"
+  },
+  "screenshots_sha256": {
+    "2026-12-19-octane-perfly.png": "8ee14f34cb304d2a80cefbc33fa691a52f292736a1f7aed40147a8e7fbe6caa0",
+    "2026-12-19-octane-noodle.png": "dfc2c1d4759325e2053fe3854d372bf564aa3208fe307faebb4b94a55a8695c1",
+    "2026-12-19-octane-texture.png": "8cedd4efb06e1820bb410daa59aa0b3c39574df300b78bfdffda80ae4a2ef131",
+    "2026-12-19-octane-sphere.png": "6d0cef9854b6724fb8e0622c8efd557b9728b52a5e660c3837e19999703a79ca",
+    "2026-12-19-octane-rendo.png": "384a77bb046a7d14b31b886faed132fbce9a60c1203410f64301fb029ab84cfb"
+  }
+}

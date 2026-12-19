@@ -30,7 +30,8 @@ def installed_components(baseline, run):
     return added
 
 
-def write_configuration(dest, release, board, *, session=False, impact_iris=None, maze=False):
+def write_configuration(dest, release, board, *, session=False, impact_iris=None,
+                        maze=False, demos=False, octane=False):
     port = 20722 if release == '6.5.22' else 20730
     (dest/'iris.toml').write_text(f'''nvram = "nvram.bin"
 banks = [512, 0, 0, 0]
@@ -80,6 +81,24 @@ Set XIRI_IRIS to choose another emulator. To restore software rendering, create
 Open Icon Catalog -> Demos -> maze or type /emul/irix/usr/demos/Inventor/maze
 in winterm. Keep the board uncovered and drag it with the left button.
 '''
+    if demos:
+        controls += '''
+The Demos page also has noodle (try Circle), SceneViewer (Jack in the Box),
+texture (drag the model) and perfly (the red Esprit). To start one in
+winterm, type its exact name after /emul/irix/usr/demos/xiri/.
+
+Keep the window fully visible. To accelerate the texture demo on High
+IMPACT for one boot, run
+./run-iris.sh --device impact@slot_a,model=high
+
+For comparison, Solid IMPACT draws the texture demo in software.
+./run-iris.sh --device impact@slot_a,model=solid
+'''
+    if octane:
+        controls += '''
+The optional Octane disc adds OctaneIntro, Shuttle, Sphere and VKI.
+Shuttle can take several seconds to draw.
+'''
     (dest/'README.txt').write_text(f'''Xiri for Octane R10000, IRIX {release}, {board}.
 
 Run ./run-iris.sh to boot from SCSI disk 1. If IRIS is paused, press Ctrl-P.
@@ -123,7 +142,9 @@ def main():
     write_configuration(dest, args.release, run["board"],
                         session='session-guard' in components,
                         impact_iris=components['iris'] if accelerated else None,
-                        maze='inventor/usr/demos/Inventor/maze' in components)
+                        maze='inventor/usr/demos/Inventor/maze' in components,
+                        demos='impact/launch-demo' in components,
+                        octane='demos/usr/demos/OCTANE2/Sphere/sphere_demo' in components)
     record = dict(model='ip30', irix=args.release, board=run['board'],
                   parent_chd_sha256=parent_hash, chd_sha256=sha256(image),
                   components=components)

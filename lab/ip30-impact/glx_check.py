@@ -37,7 +37,11 @@ def gears_visible(image):
 
 
 def visible_gears(path):
-    """Count only RGB gear images that survive at least two host polls."""
+    return visible_rgb(path, seconds=8, minimum=250)
+
+
+def visible_rgb(path, *, seconds, minimum):
+    """Count only RGB images that survive at least two host polls."""
     lines = path.read_text().splitlines()
     if not lines or lines[0] != 'us hash red green blue':
         raise ValueError('expected an observe-window --gears trace')
@@ -47,25 +51,25 @@ def visible_gears(path):
         stamp, digest, *channels = line.split()
         t = int(stamp)
         if t < 0 or t <= last_time or not re.fullmatch('[a-f0-9]{16}', digest):
-            raise ValueError('invalid gears sample')
+            raise ValueError('invalid scanout sample')
         last_time = t
-        if t >= 8_000_000:
+        if t >= seconds*1_000_000:
             break
         # The observer samples every second pixel along each axis.
         counts = list(map(int, channels))
-        if len(counts) != 3 or min(counts) < 250 or sum(counts) > 150**2:
-            raise ValueError(f'partial or missing RGB gears at {t} us')
+        if len(counts) != 3 or min(counts) < minimum or sum(counts) > 150**2:
+            raise ValueError(f'partial or missing RGB model at {t} us')
         if digest == previous and stable != digest:
             changes += stable is not None
             stable = digest
         samples += 1
         previous = digest
-    if not changes or last_time < 8_000_000:
-        raise ValueError('need eight seconds of moving gears')
-    return dict(changes=changes, seconds=8, samples=samples, visible_fps=changes/8)
+    if not changes or last_time < seconds*1_000_000:
+        raise ValueError(f'need {seconds} seconds of visible motion')
+    return dict(changes=changes, seconds=seconds, samples=samples, visible_fps=changes/seconds)
 
 
-def check(lab, ci, out, observer=None):
+def check(lab, ci, out, observer=None, board=None):
     start = lab.offset
 
     def wait(pattern):
@@ -89,10 +93,17 @@ def check(lab, ci, out, observer=None):
             time.sleep(.10)
         raise ValueError(f'unexpected IMPACT display at {name}')
 
+    materials = wait(r'IMPACT_MATERIALS (\d+) (\d+)')
+    blended, textured = map(int, materials.groups())
+    # The third window combines texturing and blending. Solid IMPACT
+    # declines that entire frame and only blends in the first window.
+    expected_counts = (4, 10) if board == 'highimpact' else (2, 0)
+    if (blended, textured) != expected_counts:
+        raise ValueError(f'{board} drew {blended} blended and {textured} textured triangles')
     wait('IMPACT_READBACK_PASS')
     digests = dict(re.findall(r'SHA256 \(([^)]+)\) = ([a-f0-9]{64})',
                               lab.serial_text()[start:lab.offset]))
-    if len(digests) != 6:
+    if len(digests) != 7 or 'materials.bin' not in digests:
         raise ValueError('missing GLX readback checksums')
     for stage in STAGES:
         wait('Newport window test: ' + stage)
@@ -112,6 +123,7 @@ def check(lab, ci, out, observer=None):
                            check=True, timeout=15)
         motion['visible_gears'] = visible_gears(trace)
     counts = wait(r'IMPACT_GLX_PASS (\d+) (\d+) (\d+) (\d+)')
-    return dict(readbacks=digests, stages=STAGES, gears_swaps=int(counts[1]),
+    return dict(readbacks=digests, stages=STAGES, blended=blended, textured=textured,
+                gears_swaps=int(counts[1]),
                 gears_triangles=int(counts[2]), window_swaps=int(counts[3]),
                 software_swaps=int(counts[4]), **motion)

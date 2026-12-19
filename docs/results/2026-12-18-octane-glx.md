@@ -1,5 +1,8 @@
 # Octane IMPACT 3D in 4Dwm
 
+The [December 19 update](2026-12-19-octane-materials.md) adds texture
+mapping, source-alpha blending and eight more Icon Catalog entries.
+
 Both emulated Octanes ran the original SGI Inventor Maze above the 20 FPS
 target. The board stayed gold while moving. Maze uses SGI's own client
 libraries. The server now sends eligible 3D frames to the emulated IMPACT

@@ -191,7 +191,7 @@ def exercise(lab, out, record, phase, size, previous, require_dma):
     if first:
         if 'cdromd' in record['components']:
             from desktop_check import check_desktop
-            result['desktop'] = check_desktop(guest, out, record['components'])
+            result['desktop'] = check_desktop(guest, out, record['components'], record['board'])
         # A distinct time set by NetBSD must survive a fresh IRIS process
         # without an rtc_offset override or network time synchronization.
         now = int(time.time()) + SAVED_OFFSET
@@ -216,7 +216,7 @@ def exercise(lab, out, record, phase, size, previous, require_dma):
     return result
 
 
-def run(probe, bundle, work, record, result, size, require_dma):
+def copy_bundle(bundle, work):
     config = (bundle/'iris.toml').read_text()
     config = re.sub(r'^(?:monitor_port|serial_port_[ab]|serial_log).*?\n', '', config, flags=re.M)
     # CI runs offscreen. The separate headless option unplugs the PS/2 keyboard.
@@ -227,6 +227,11 @@ def run(probe, bundle, work, record, result, size, require_dma):
         raise ValueError('expected an Octane bundle with a private SCSI overlay')
     for path in ('nvram.bin', 'flash.bin', 'netbsd-xiri.chd'):
         subprocess.run(['cp', '--reflink=auto', '--', bundle/path, work/path], check=True)
+    return config
+
+
+def run(probe, bundle, work, record, result, size, require_dma):
+    config = copy_bundle(bundle, work)
     previous = None
     for phase in ('seed', 'online', 'offline'):
         print(f'{phase}: {record["irix"]} {record["board"]}', flush=True)
@@ -256,6 +261,21 @@ def run(probe, bundle, work, record, result, size, require_dma):
         print(f'{phase}: passed, IRIS stopped', flush=True)
 
 
+def verified_profile(bundle, emulator):
+    record = json.loads((bundle/'installation.json').read_text())
+    probe = load_probe()
+    probe.TOOLBOX = []
+    probe.IRIS = emulator.resolve()/'iris'
+    probe.CI = emulator.resolve()/'iris-ci'
+    inputs = {path: sha256(bundle/path) for path in
+              ('iris.toml', 'flash.bin', 'nvram.bin', 'netbsd-xiri.chd')}
+    if (record['chd_sha256'] != inputs['netbsd-xiri.chd'] or
+            record['components'].get('iris') != sha256(probe.IRIS) or
+            record['components'].get('iris-ci') != sha256(probe.CI)):
+        raise ValueError('use the recorded installation disk and IRIS binaries')
+    return probe, record, inputs
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('emulator', 'bundle', 'output'):
@@ -267,17 +287,7 @@ def main():
     if not 1 <= args.size_mib <= 128:
         parser.error('choose a transfer size between 1 and 128 MiB')
     work, bundle = args.output.resolve(), args.bundle.resolve()
-    record = json.loads((bundle/'installation.json').read_text())
-    probe = load_probe()
-    probe.TOOLBOX = []
-    probe.IRIS = args.emulator.resolve()/'iris'
-    probe.CI = args.emulator.resolve()/'iris-ci'
-    inputs = {path: sha256(bundle/path) for path in
-              ('iris.toml', 'flash.bin', 'nvram.bin', 'netbsd-xiri.chd')}
-    if (record['chd_sha256'] != inputs['netbsd-xiri.chd'] or
-            record['components'].get('iris') != sha256(probe.IRIS) or
-            record['components'].get('iris-ci') != sha256(probe.CI)):
-        raise ValueError('use the recorded installation disk and IRIS binaries')
+    probe, record, inputs = verified_profile(bundle, args.emulator)
     work.mkdir(parents=True, exist_ok=False)
     os.environ.pop('IRIS_CHD_DIFF_DIR', None)
     signal.signal(signal.SIGTERM, signal.default_int_handler)

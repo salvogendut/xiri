@@ -6,7 +6,8 @@ the server side of indirect GLX. The renderer submits eligible triangles
 through the emulated Octane's HQ4 interface. This is specific to the
 single-CPU IRIS Octane and its Solid and High IMPACT models.
 
-[Results, test disks and limitations](../../docs/results/2026-12-18-octane-glx.md)
+[SGI demos, textures and blending](../../docs/results/2026-12-19-octane-materials.md)
+ · [Original Maze results](../../docs/results/2026-12-18-octane-glx.md)
  · [Triangle and depth diagnostic](../../docs/results/2026-12-18-octane-geometry.md)
 
 ## Build
@@ -77,32 +78,77 @@ moving gears. It then runs the ordinary Xorg input test and returns to
 the framed console. For a separate 2D regression, substitute
 `--uploads dma` for `--present --impact-glx "$work/glx"`.
 
+The [material test](glx-materials.c) checks blending without depth writes,
+two textures in one frame, and a textured overlay followed by opaque
+geometry. It pairs 256×256 and 2×2 textures with repeating projective
+coordinates and verifies fallback when the sampler switches to clamping.
+Each test uses a new drawable because CPU readback can end
+private buffer ownership. Compare both XGetImage samples and the full
+back-buffer colour and depth readback. The seven output files must
+match stock Mesa. Expect the driver counters to increase by four blended
+and ten textured triangles on High IMPACT, two blended and zero textured
+on Solid IMPACT. An identical image alone does not establish acceleration.
+
 For a visible rate as well as a motion test, add
 `--gears-observer "$work/observe"` to the GLX check. Run it on a private
 X display as in the login check below. The host samples the 300×300 gears
 window, checks for all three colours and counts changes that persist for
 two polls over eight seconds. Keep the emulator at 1:1 scale.
 
+## Stage owner-supplied demos
+
+The optional [demo profile](demos.json) expands the existing [Maze
+profile](maze.json). Use the host [Instigator](https://github.com/salvogendut/prismatic)
+executable and a new directory per release. Supply the original IRIX 6.5
+Foundation 1 disc, matching overlay discs and optionally **Octane Demos
+1.3 / Octane2 Demos 1.0**. Its distribution directory is `install`.
+**General and Platform Demos 6.5.12, disc 2** also works for
+`OCTANE_DEMOS`. We verified the same 73 files on both discs.
+
+```sh
+python3 lab/impact-glx/stage-demos.py --release 6.5.22 --instigator "$INSTIGATOR" \
+    --foundation1 "$FOUNDATION1" --overlay1 "$OV22_1" --overlay2 "$OV22_2" \
+    --overlay3 "$OV22_3" --octane "$OCTANE_DEMOS" --output "$work/vendor22"
+python3 lab/impact-glx/stage-demos.py --release 6.5.30 --instigator "$INSTIGATOR" \
+    --foundation1 "$FOUNDATION1" --overlay1 "$OV30_1" --overlay3 "$OV30_3" \
+    --octane "$OCTANE_DEMOS" --output "$work/vendor30"
+```
+
+Inventor moves from Overlay 2 to Overlay 3 in 6.5.30. The staging tool
+selects the runtime products and checks every file against the profile.
+Omit `--octane` to stage just Maze, Noodle, SceneViewer with two example
+scenes and Performer. Both releases use 28 files in this case. With the
+Octane disc they use 101 files each. The lab installs catalog links
+and a native [launcher](launch-demo.c) that sets the working directory
+and runs each SGI executable as the desktop user. The SGI executables,
+data, fonts and license file stay on private media.
+
 ## Make a private test disk
 
-Use an already qualified reference with its `qualification.json` beside
-the base CHD. The workflow below upgrades a private regression disk.
+Start with the [HQ4 DMA reference](../../docs/results/2026-12-18-octane-uploads.md)
+for the matching release. Keep its `qualification.json` beside the base
+CHD. The lab expects the original Xorg pair and refuses to overwrite an
+earlier IMPACT GLX installation. It upgrades a separate copy.
 The [XiriBSD installer](../../docs/XIRI-INSTALLATION.md) still targets
 Indy. The private overlay and its owner-supplied software stay local.
 
-Set `RELEASE` to `6.5.22` or `6.5.30`, `LOADER` to the matching
-`ip30boot` and `VENDOR` to the root containing the owner's demo files
-listed in [maze.json](maze.json). Use that release's own installed
-[Inventor demo](../../docs/results/2026-12-13-inventor-maze.md) and font
-library. The packaging step checks each digest and keeps the existing
-desktop copies of Motif and the SGI widget library. Omit `--inventor`
-for a driver-only install and omit `--maze-observer` for that login test.
+Set `RELEASE` to `6.5.22` or `6.5.30` and `LOADER` to the matching
+`ip30boot`. These paths assume the private reference disks on the lab
+workstation. Use a new work directory for each release. The packaging
+step checks each digest and keeps the existing desktop copies of Motif
+and the SGI widget library.
 
 ```sh
+case "$RELEASE" in
+    6.5.22) BOARD=solidimpact; VENDOR="$work/vendor22" ;;
+    6.5.30) BOARD=highimpact; VENDOR="$work/vendor30" ;;
+    *) exit 1 ;;
+esac
+PARENT="$PWD/.work/native/xiri-ip30-hq4-$RELEASE-20261218"
 python3 "$lab/disk.py" install --board "$BOARD" --emulator "$IRIS_BIN" \
     --firmware "$SERIAL_FW" --kernel "$work/tftp/netbsd" \
     --module "$work/kernel/module/compat_irix_o32.kmod" --loader "$LOADER" \
-    --disk "$PARENT/netbsd-xiri.chd" --impact-glx "$work/glx" --inventor "$VENDOR" \
+    --disk "$PARENT/netbsd-xiri.chd" --impact-glx "$work/glx" --demos "$VENDOR" \
     --output "$work/install"
 python3 "$lab/package-disk.py" "$work/install" "$work/desktop" --release "$RELEASE"
 xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' \
@@ -113,6 +159,12 @@ xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' \
     --maze-observer "$work/observe" --measure-redraw --output "$work/login"
 python3 lab/newport-glx/check-scanout.py --observer "$work/login/observed"
 ```
+
+For the earlier [Maze-only profile](maze.json), use `--inventor "$VENDOR"`
+in place of `--demos "$VENDOR"` with that release's
+[Inventor files](../../docs/results/2026-12-13-inventor-maze.md). Omit
+both options for a driver-only install and omit `--maze-observer` and
+the observer check for that login test.
 
 The xdm check uses a private, unscaled X display without a host window
 manager. For the published timings we used `LIBGL_ALWAYS_SOFTWARE=1`
@@ -143,16 +195,55 @@ It also exercises Clock, CD-ROM, Qix, menu shutdown, the serial port, disk
 persistence, RTC, Ethernet, 4Dwm and ctwm. Keep the resulting `result.json`
 as the disk's `qualification.json` only after all three boots pass.
 
+On a disk made with `--demos`, [the catalog check](../ip30-impact/demo_check.py)
+also launches each additional demo, locates its model in the window and
+records the change in the kernel's geometry counters. It clicks **Circle**
+in Noodle and rotates the texture model. The same test requires textured
+triangles on High IMPACT and software rendering on Solid IMPACT. Run it
+on a fresh overlay so the catalog order and window layout match the profile.
+See the [results and screenshots](../../docs/results/2026-12-19-octane-materials.md).
+
+## Measure textured motion
+
+Use the same isolated X display settings as the Maze check. The observer
+samples a 300×300 interior rectangle of the original SGI viewer. It counts
+only colour images that persist for two polls. The pointer travels outside
+the rectangle. The test records the visible rate separately from the
+driver's triangle counts.
+
+```sh
+xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' \
+    python3 "$lab/measure-texture.py" --bundle "$work/desktop" \
+    --emulator "$IRIS_BIN" --observer "$work/observe" --output "$work/texture"
+```
+
+Add `--stock` and choose a new output directory to compare the same disk
+with the stock X server modules. The stock run and either run on Solid
+IMPACT require the GE counters to stay still during rotation. On High
+IMPACT with the private modules, the textured triangle counter must advance.
+To hold the disk and IRIX release constant while changing the board,
+run the same test with `--board highimpact` or `--board solidimpact`
+and a fresh output directory. IRIS uses the selected model in slot A
+for this boot. The result records the original and selected boards.
+
 ## Rendering and fallback
 
-* [impact-mesa.h](impact-mesa.h) records complete opaque, depth-tested
-  triangle frames after softpipe vertex setup. Only private 32-bit
-  colour and Z32 attachments with a full clear and simple colour shader
-  qualify. The batch limit is 8,192 triangles.
+* [impact-mesa.h](impact-mesa.h) records complete, depth-tested triangle
+  frames after softpipe vertex setup. Private 32-bit colour and Z32
+  attachments must start with a full clear. The limit is 8,192 triangles.
+  Simple opaque frames retain the version 1 interface. Version 2 supports
+  source-alpha blending with inverse source alpha and optional depth writes.
+* [impact-texture.h](impact-texture.h) matches specific fixed-function
+  shader instructions for REPLACE and MODULATE. High IMPACT can use up
+  to two level-zero images per frame. Each dimension must be a power of
+  two from 2 through 256. S and T repeat with identical nearest or linear
+  filters. Solid IMPACT declines any frame that needs texture memory.
+  Alpha testing, mipmapping and volume textures stay in software.
 * Mesa keeps the original edge and interpolation data until both buffers
-  are cleared. A read, partial update, texture operation or declined swap
-  can resolve the deferred pixels using software. Mesa can reuse an
-  unchanged frame for a repeated swap.
+  are cleared. It snapshots texels so replacing or deleting a texture
+  cannot change an earlier draw. A read, partial update, unsupported draw
+  or declined swap can resolve the deferred pixels using software.
+  Mesa can reuse an unchanged frame for a repeated swap.
 * [The GLX loader](impact-xorg.patch) supplies a private extension to
   [the matching driver](impact-mesa.patch). The [wsfb callback](impact-present.c)
   requires the active screen, a complete window clip and a direct genfb

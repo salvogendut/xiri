@@ -83,6 +83,14 @@ Only the opt-in `XIRI_IP30_HQ4_DMA` configuration uses the test code.
 
 ## IRIS upstream updates
 
+For the December 19 [Octane demos and materials](results/2026-12-19-octane-materials.md)
+we fetched [upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2).
+The fork's [`xiri` tip `10429892`](https://github.com/salvogendut/iris/commit/104298928da91c0ea3deffe81834d0dbde4042a3)
+already contained it. Both that merge and the pinned GR4 JIT build at
+`6377124f` have tree `b6b8fea5`. We used that build on Solid and High
+IMPACT and on a disposable original IRIX 6.5.30 Octane. No emulator
+change or upstream merge was needed.
+
 For the December 18 [Octane 3D work](results/2026-12-18-octane-glx.md)
 we fetched [upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2)
 again. The fork at `4f4f3697` already included that revision. There were

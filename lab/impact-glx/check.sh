@@ -15,6 +15,10 @@ stop() {
     if [ -n "$server" ]; then kill "$server" 2>/dev/null || true; wait "$server" || true; server=; fi
 }
 trap stop EXIT
+counts() {
+    vmstat -ev | awk '/^hq4fb0 GE blended / {b=$4} /^hq4fb0 GE textured / {t=$4}
+        END {if (b=="" || t=="") exit 1; print b,t}'
+}
 for mode in stock impact; do
     mkdir "$mode"
     cd "$work/$mode"
@@ -35,8 +39,15 @@ for mode in stock impact; do
     for test in glx-mixed glx-color glx-depth32 glx-rows; do
         "$dir/$test"
     done
+    before=$(counts)
+    "$dir/glx-materials" || { tail -15 server.out; exit 1; }
+    after=$(counts)
+    if [ "$mode" = stock ]; then
+        test "$before" = "$after"
+    fi
     if [ "$mode" = impact ]; then
-        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin; do
+        echo "$before $after" | awk '{print "IMPACT_MATERIALS", $3-$1, $4-$2}'
+        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin materials.bin; do
             test -s "$file"
             cmp "../stock/$file" "$file"
             sha256 "$file"

@@ -4,6 +4,8 @@ from importlib.util import find_spec
 import json
 from pathlib import Path
 import runpy
+from shutil import which
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -36,7 +38,7 @@ class GraphicsMediaTests(unittest.TestCase):
                                              for f in MEDIA['SERVER']})
         server.start()
         self.addCleanup(server.stop)
-        for name in (*MEDIA['MODULES'], 'checks/glx-timing'):
+        for name in (*MEDIA['MODULES'], 'checks/glx-timing', 'checks/launch-demo'):
             path = self.bundle/name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(name.encode())
@@ -45,6 +47,25 @@ class GraphicsMediaTests(unittest.TestCase):
 
     def prepare(self, **kw):
         return MEDIA['prepare_graphics'](self.disk, 'solidimpact', self.bundle, **kw)
+
+    @unittest.skipUnless(which('true') and which('false'), 'needs POSIX true and false')
+    def test_staging_failure_identifies_the_disc_and_removes_partial_output(self):
+        output = self.root/'vendor'
+        before = set(self.root.iterdir())
+        for program, message in [('false', 'Instigator exit 1'), ('true', 'iconv_comp')]:
+            with self.subTest(program=program):
+                result = subprocess.run(
+                    [sys.executable, LAB.parent/'impact-glx/stage-demos.py',
+                     '--release', '6.5.30', '--instigator', which(program),
+                     '--foundation1', self.disk, '--overlay1', self.disk,
+                     '--overlay3', self.disk, '--output', output],
+                    text=True, capture_output=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('foundation1', result.stderr)
+                self.assertIn(self.disk.name, result.stderr)
+                self.assertIn(message, result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+                self.assertEqual(set(self.root.iterdir()), before)
 
     def test_native_overlay_has_no_vendor_files(self):
         (self.bundle/'other').write_bytes(b'not a module')
@@ -101,6 +122,61 @@ class GraphicsMediaTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.prepare(inventor=demo)
 
+    def test_disc_layout_and_distinct_performer_libraries(self):
+        layers = MEDIA['demo_layers']
+        earlier = layers('6.5.22', False)
+        later = layers('6.5.30', True)
+        self.assertNotIn('octane', earlier)
+        self.assertNotIn('overlay2', later)
+        self.assertIn('usr/lib32/libpf.so.7', earlier['overlay3'])
+        self.assertNotIn('usr/lib32/libpf.so.9', earlier['overlay3'])
+        self.assertIn('usr/lib32/libpf.so.9', later['overlay3'])
+        self.assertNotIn('usr/lib32/libpf.so.7', later['overlay3'])
+        for group in (earlier['overlay2'], later['overlay3']):
+            self.assertIn('usr/demos/Inventor/maze', group)
+            self.assertIn('usr/demos/Inventor/SceneViewer', group)
+        for layer in (earlier, later):
+            names = [name for files in layer.values() for name in files]
+            self.assertEqual(len(names), len(set(names)))
+            for name in names:
+                self.assertRegex(name, r'^usr/[A-Za-z0-9._/-]+$')
+                self.assertNotIn('..', Path(name).parts)
+            for files in layer.values():
+                for digest in files.values():
+                    self.assertRegex(digest, r'^[0-9a-f]{64}$')
+
+    def test_optional_disc_must_be_complete_and_match_the_profile(self):
+        vendor = self.root/'vendor'
+        profiles = json.loads((MEDIA['LAB']/'maze.json').read_text())
+        profile = json.loads((MEDIA['LAB']/'demos.json').read_text())
+
+        def fixture(name):
+            path = vendor/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(name.encode())
+            return MEDIA['sha256'](path)
+
+        for group in [profiles['6.5.22'], *profile.values()]:
+            for name in group:
+                group[name] = fixture(name)
+        (self.root/'maze.json').write_text(json.dumps(profiles))
+        (self.root/'demos.json').write_text(json.dumps(profile))
+        extra = 'usr/demos/OCTANE/unrelated'
+        fixture(extra)
+        with patch.dict(MEDIA['prepare_graphics'].__globals__, LAB=self.root):
+            files = self.prepare(demos=vendor)
+            self.assertIn('impact/launch-demo', files)
+            self.assertNotIn('demos/' + extra, files)
+            self.assertNotIn('demos/usr/lib32/libpf.so.9', files)
+            self.assertIn('demos/usr/lib32/libpf.so.7', files)
+            sphere = vendor/'usr/demos/OCTANE2/Sphere/sphere_demo'
+            sphere.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'sphere_demo'):
+                self.prepare(demos=vendor)
+            sphere.unlink()
+            with self.assertRaisesRegex(ValueError, 'sphere_demo'):
+                self.prepare(demos=vendor)
+
 
 class MazeEvidenceTests(unittest.TestCase):
     def setUp(self):
@@ -127,6 +203,68 @@ class MazeEvidenceTests(unittest.TestCase):
 
 @unittest.skipUnless(find_spec('PIL'), 'Scanout checks use Pillow')
 class GraphicsDisplayTests(unittest.TestCase):
+    def test_demo_lookup_retries_transient_incomplete_and_hidden_windows(self):
+        lookup = runpy.run_path(str(LAB/'demo_check.py'))['demo_window']
+        guest = Mock()
+        mapped = ('xwininfo: Window id: 0x160001d "OpenGL Performer [pipe 0]"\n'
+                  '  Absolute upper-left X:  8\n  Absolute upper-left Y:  536\n'
+                  '  Map State: IsViewable\n')
+        guest.read_text.side_effect = [
+            '',  # A temporary window disappeared during the tree query.
+            mapped.replace('IsViewable', 'IsUnMapped'),
+            mapped.replace('OpenGL Performer', 'Unrelated'),
+            mapped.replace('upper-left Y', 'upper-left X'),
+            mapped,
+        ]
+        with patch('time.sleep'):
+            self.assertEqual(lookup(guest, 'perfly'), ('0x160001d', 8, 536))
+        self.assertEqual(guest.read_text.call_count, 5)
+        with self.assertRaisesRegex(TimeoutError, 'perfly'):
+            lookup(guest, 'perfly', timeout=0)
+
+    def test_texture_input_stays_outside_observed_region_and_checks_replies(self):
+        with patch.object(sys, 'path', [str(LAB), str(ROOT/'scripts'), *sys.path]):
+            drag = runpy.run_path(str(LAB/'measure-texture.py'))['drag']
+        lab = Mock()
+        lab.monitor.getsockopt.return_value = 0
+        ack = 'PS/2: mouse 4 0 buttons 1 (1 packets)\r\n> '
+        for replies, valid in (([ack*7, ack*17], True), ([ack*23, 'failed'], False)):
+            lab.monitor.reset_mock()
+            lab.monitor_reply.side_effect = replies
+            with patch('time.sleep'), patch('time.monotonic', side_effect=[0]*25 + [1]):
+                if valid:
+                    self.assertEqual(drag(lab, rate=24, seconds=1), 24)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'PS/2'):
+                        drag(lab, rate=24, seconds=1)
+            self.assertEqual(lab.monitor.setsockopt.call_args.args[-1], 0)
+            x = 380
+            for call in lab.monitor.sendall.call_args_list:
+                x += int(call.args[0].split()[2])
+                self.assertTrue(360 < x < 450)
+            self.assertEqual(x, 380)
+
+    def test_demos_follow_catalog_order_and_wrap(self):
+        catalog = runpy.run_path(str(LAB/'demo_check.py'))['catalog']
+        self.assertEqual(catalog([]), {'maze': (96, 82)})
+        components = ['impact/launch-demo']
+        standard = catalog(components)
+        self.assertEqual(list(standard), ['SceneViewer', 'maze', 'noodle', 'perfly', 'texture'])
+        components.append('demos/usr/demos/OCTANE2/Sphere/sphere_demo')
+        extended = catalog(components)
+        self.assertEqual(extended['maze'], (696, 82))
+        self.assertEqual(extended['perfly'], (156, 160))
+        self.assertEqual(extended['texture'], (276, 160))
+
+    def test_noodle_waits_for_the_cylinder(self):
+        from PIL import Image
+        rendered = runpy.run_path(str(LAB/'demo_check.py'))['rendered']
+        model = Image.new('RGB', (160, 160), (206,)*3)
+        self.assertEqual(rendered('noodle', model), 0)
+        for x in range(160):
+            model.paste((210-abs(x-80),)*3, (x, 0, x+1, 160))
+        self.assertEqual(rendered('noodle', model), 160*160)
+
     def test_clipped_and_moved_windows(self):
         check = runpy.run_path(str(LAB/'glx_check.py'))
         expected = check['expected']

@@ -47,6 +47,70 @@ capture(const uint32_t *fb, const struct hq4_frame *f, int n)
 		errx(1, "no acknowledgement");
 }
 
+static void
+materials(int fd, uint32_t *fb, const struct hq4_frame *f)
+{
+	struct hq4_material m[2] = {
+		{ .flags = HQ4_KEEP_Z, .alpha = {ONE, ONE, ONE} },
+		{ .flags = HQ4_SRC_ALPHA, .alpha = {HALF, HALF, HALF} },
+	};
+	struct hq4_material_frame p = { .frame = *f, .materials = (uintptr_t)m };
+	uint32_t image[16], other[8];
+	struct hq4_texture *t = p.textures;
+#define BAD(code) do { \
+	if (ioctl(fd, HQ4IO_MATERIALS, &p) != -1 || errno != (code)) \
+		errx(1, "bad material at line %d, errno %d", __LINE__, errno); \
+} while (0)
+	BAD(EINVAL);
+	p.frame.version = HQ4_MATERIAL_VERSION;
+	p.materials = 0; BAD(EFAULT); p.materials = (uintptr_t)m;
+	m[1].flags |= 4; BAD(EINVAL); m[1].flags = HQ4_SRC_ALPHA;
+	m[1].alpha[0] = 0x7fc00000; BAD(EINVAL); m[1].alpha[0] = HALF;
+	m[0].texture = HQ4_MAX_TEXTURES + 1; BAD(EINVAL); m[0].texture = 0;
+	if (ioctl(fd, HQ4IO_MATERIALS, &p))
+		err(1, "source alpha");
+	capture(fb, f, 4);
+
+	for (unsigned i = 0; i < 16; ++i)
+		image[i] = ((i % 4) << 30) | ((i / 4) << 22) | 0xa5ff;
+	for (unsigned i = 0; i < 8; ++i)
+		other[i] = 0xff8040ff;
+	for (unsigned i = 0; i < 2; i++) {
+		m[i].flags = 0;
+		m[i].texture = i + 1;
+		for (unsigned k = 0; k < 3; k++) {
+			for (unsigned j = 0; j < 3; j++)
+				scene[3*i+k].rgb[j] = ONE;
+			m[i].stq[k][0] = 0x3f200000; /* 0.625 */
+			m[i].stq[k][1] = 0x3ec00000; /* 0.375 */
+			m[i].stq[k][2] = ONE;
+		}
+	}
+	BAD(EINVAL);	/* missing textures */
+	t[0] = (struct hq4_texture){(uintptr_t)image, 3, 4, HQ4_FILTER_NEAREST};
+	BAD(EINVAL);
+	t[0].width = HQ4_MAX_SIDE * 2; BAD(EINVAL); t[0].width = 4;
+	t[0].filter = 2; BAD(EINVAL); t[0].filter = HQ4_FILTER_NEAREST;
+	t[1] = (struct hq4_texture){(uintptr_t)other, 2, 4, HQ4_FILTER_LINEAR};
+	if (ioctl(fd, HQ4IO_MATERIALS, &p)) {
+		if (errno != EOPNOTSUPP)
+			err(1, "texture upload");
+		puts("HQ4_TRAM 0");
+	} else {
+		puts("HQ4_TRAM 1");
+		capture(fb, f, 5);
+		m[0].stq[0][2] = 0; BAD(EINVAL); m[0].stq[0][2] = ONE;
+		m[1].stq[2][1] = 0xff800000; BAD(EINVAL);
+		m[1].stq[2][1] = 0;
+		t[1].texels = 1; BAD(EFAULT);
+	}
+#undef BAD
+	/* No texture or blend state can leak into the next legacy frame. */
+	if (ioctl(fd, HQ4IO_PRESENT, f))
+		err(1, "legacy frame");
+	capture(fb, f, 6);
+}
+
 int
 main(void)
 {
@@ -69,9 +133,13 @@ main(void)
 	if (child == -1)
 		err(1, "fork");
 	if (child == 0) {
+		struct hq4_material_frame p = { .frame = f };
+		p.frame.version = HQ4_MATERIAL_VERSION;
 		if (setuid(1234))
 			err(1, "setuid");
 		REJECT(EPERM);
+		if (ioctl(fd, HQ4IO_MATERIALS, &p) != -1 || errno != EPERM)
+			errx(1, "unprivileged material submission");
 		_exit(0);
 	}
 	int status;
@@ -123,6 +191,7 @@ main(void)
 	printf("PRESENT_MS %ld\n", (long)((t1.tv_sec - t0.tv_sec) * 1000 +
 	    (t1.tv_usec - t0.tv_usec) / 1000));
 	capture(fb, &f, 3);
+	materials(fd, fb, &f);
 	mode = WSDISPLAYIO_MODE_EMUL;
 	if (munmap(fb, SIZE) || ioctl(fd, WSDISPLAYIO_SMODE, &mode))
 		err(1, "restore");

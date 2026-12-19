@@ -28,7 +28,7 @@ def prepare(out, netbsd=None, graphics=None):
     return media
 
 
-def run(lab, ci, out, *, uploads=None, present=False, glx=False, observer=None):
+def run(lab, ci, out, *, uploads=None, present=False, glx=False, observer=None, board=None):
     serial = lab.serial_text()
     for pattern in (r'pckbd0 at iockbc0', r'pms0 at iockbc0',
                     r'wskbd0 at pckbd0: console keyboard', r'wsmouse0 at pms0'):
@@ -47,10 +47,10 @@ def run(lab, ci, out, *, uploads=None, present=False, glx=False, observer=None):
         results['uploads'] = check_uploads(lab, ci, out, uploads)
     if present:
         from present import check_present
-        results['present'] = check_present(lab, ci, out)
+        results['present'] = check_present(lab, ci, out, board)
     if glx:
         import glx_check
-        results['impact_glx'] = glx_check.check(lab, ci, out, observer)
+        results['impact_glx'] = glx_check.check(lab, ci, out, observer, board)
     phase = lab.wait(r'XIRI_START_XORG|\nOCTANE_X_RC=\d+|panic:', 240)[0]
     if phase != 'XIRI_START_XORG':
         raise ValueError(f'guest framebuffer preflight failed: {phase}')

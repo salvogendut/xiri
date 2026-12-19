@@ -105,6 +105,27 @@ class OctaneIOTests(unittest.TestCase):
             self.assertNotEqual(refusal.returncode, 0)
             self.assertIn('Matching IMPACT build missing', refusal.stderr)
 
+    def test_demo_launchers_forward_the_board_choice_for_one_boot(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            emulator = root/'iris'
+            emulator.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            emulator.chmod(0o755)
+            for release, board in [('6.5.22', 'solidimpact'), ('6.5.30', 'highimpact')]:
+                package.write_configuration(root, release, board, impact_iris=io.sha256(emulator),
+                                            maze=True, demos=True, octane=True)
+                config = (root/'iris.toml').read_text()
+                self.assertIn(f'board = "{board}"', config)
+                readme = (root/'README.txt').read_text()
+                self.assertIn('Sphere', readme)
+                for model in ('high', 'solid'):
+                    device = 'impact@slot_a,model=' + model
+                    self.assertIn('./run-iris.sh --device ' + device, readme)
+                    args = subprocess.check_output([root/'run-iris.sh', '--device', device],
+                                                   env={'XIRI_IRIS': str(emulator)}, text=True)
+                    self.assertEqual(args.splitlines(), ['--config', 'iris.toml', '--device', device])
+                    self.assertEqual((root/'iris.toml').read_text(), config)
+
     def test_two_raster_threads_are_specific_to_impact_and_overridable(self):
         with TemporaryDirectory() as work:
             root = Path(work)

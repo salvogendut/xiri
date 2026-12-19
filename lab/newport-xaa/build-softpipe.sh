@@ -93,7 +93,7 @@ if "$rows"; then
 fi
 if "$impact"; then
     hq4="$script_dir/../impact-glx"
-    cp "$hq4/impact-loader.h" "$hq4/impact-mesa.h" \
+    cp "$hq4/impact-loader.h" "$hq4/impact-mesa.h" "$hq4/impact-texture.h" \
         "$NETBSDSRCDIR/sys/arch/sgimips/dev/hq4io.h" "$gallium/include/"
     (cd "$gallium/.." && GIT_CEILING_DIRECTORIES="$stage" git apply "$hq4/impact-mesa.patch")
 fi

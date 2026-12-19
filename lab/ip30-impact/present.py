@@ -8,7 +8,7 @@ import time
 from PIL import Image
 
 
-def check_present(lab, ci, out):
+def check_present(lab, ci, out, board):
     start = lab.offset
 
     def wait(pattern):
@@ -20,8 +20,13 @@ def check_present(lab, ci, out):
     wait('IP30_FP_DELAY_PASS')
     wait('HQ4_REJECT_PASS')
     cases = []
-    for i, (x, y, w, h) in enumerate(((117, 203, 413, 239), (117, 203, 413, 239),
-                                       (867, 785, 413, 239), (0, 0, 896, 696))):
+    tram = board == 'highimpact'
+    windows = [(117, 203, 413, 239)] * 2 + [(867, 785, 413, 239)] + [(0, 0, 896, 696)] * 4
+    for i, (x, y, w, h) in enumerate(windows):
+        if i == 5:
+            wait(f'HQ4_TRAM {int(tram)}')
+            if not tram:
+                continue
         match = wait(fr'FRAME {i} ([0-9a-f]{{8}}) ([0-9a-f]{{8}}) ([0-9a-f]{{8}}) ([0-9a-f]{{64}})')
         path = out / f'present-{i}.png'
         deadline = time.monotonic() + 5
@@ -48,6 +53,14 @@ def check_present(lab, ci, out):
             samples[0, 0] = (241, 173, 72)
         if i == 2:
             samples[323, 322] = near
+        if i >= 4:
+            centre, bottom = {
+                4: ((127, 0, 127), (127, 127, 0)),
+                5: ((128, 64, 165), (255, 128, 64)),
+                6: ((255, 255, 255), (255, 255, 255)),
+            }[i]
+            samples[x+w//2, y+h//2] = centre
+            samples[x+w//2, y+h-1] = bottom
         for position, expected in samples.items():
             if rgb.getpixel(position) != expected:
                 raise ValueError(f'frame {i} at {position}: {rgb.getpixel(position)} != {expected}')
@@ -55,4 +68,5 @@ def check_present(lab, ci, out):
         lab.send('continue')
     wait('HQ4_PRESENT_PASS')
     elapsed = int(re.search(r'PRESENT_MS (\d+)', lab.serial_text()[start:])[1])
-    return dict(mapped_xrgb_sha256=cases, repeated_frames=30, milliseconds=elapsed)
+    return dict(mapped_xrgb_sha256=cases, repeated_frames=30, milliseconds=elapsed,
+                source_alpha=True, tram=tram)
