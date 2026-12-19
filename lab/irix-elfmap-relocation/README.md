@@ -93,6 +93,31 @@ request relocates and the test exits 11.
 
 
 Qualification: [576 checks and original xclock windows](../../docs/results/2026-10-31-irix-elfmap-relocation.md).
+
+## Large writable segments in Performer
+
+The [Octane demos](../../docs/results/2026-12-19-octane-materials.md)
+use a newer mapper. The 6.5.30 `libpf.so.9` segment contains about 2 MiB
+of initialized data and just over 32 MiB of BSS. The old `oversized`
+case has four initialized bytes and a memory size of 16 MiB plus one
+byte. It now succeeds. The historical manifests above retain their
+original expectations.
+
+Generate the relocation probes as above, then build a separate archive
+using those two executables and the header from `elfmap-partial`.
+
+```sh
+python3 lab/irix-elfmap-relocation/build-bss.py .work/bss.tgz
+```
+
+Copy the archive to a disposable XiriBSD guest with the matching module
+loaded. From a normal account, extract it into an empty directory on
+an executable filesystem with 64 MiB free and run `sh check.sh`.
+Expect 12 results per ABI and `ALL_PASS`. The probe executes the mapped
+text, checks every initialized byte and reads every byte of the zero
+tail. Invalid inputs must return `ENOEXEC`. Cases cover both size limits,
+file bytes versus zero fill, excessive gaps, address overflow and an
+invalid zero tail on executable text.
 The checked runs include both NetBSD kernel ABIs, eight original clock windows,
 and six separately repeated resource-limit cases. Timekeeping was open at
 this checkpoint; the later [time lab](../irix-time/README.md) now qualifies
