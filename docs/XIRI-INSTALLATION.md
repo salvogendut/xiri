@@ -412,10 +412,13 @@ testing.
 
 The emulated Octane/R10000 boots its IP30 kernel and brings up full-screen
 xdm and 4Dwm on Solid IMPACT and High IMPACT. Its disk layout requires the
-ELF64 `ip30boot` loader. The [private Octane disks](results/2026-12-18-octane-glx.md)
+ELF64 `ip30boot` loader. The [private Octane disks](results/2026-12-19-octane-materials.md)
 use IMPACT for eligible indirect GLX windows and [HQ4 DMA](results/2026-12-18-octane-uploads.md)
 for larger mixed-colour updates. To try 3D, boot either disk with its
 matching IRIS launcher and open **Icon Catalog → Demos → maze**.
+Try **texture** on High IMPACT to rotate a textured model. Solid IMPACT
+draws this scene in software. The [lab instructions](../lab/impact-glx/README.md)
+cover staging the additional SGI demos from the owner's discs.
 Both images retain
 [SGI Clock, Screen Saver and shutdown](results/2026-12-18-octane-session.md)
 and an empty CD-ROM drive at external SCSI ID 6.

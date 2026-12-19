@@ -4,6 +4,14 @@ For the current installation and launch commands, see the [image guide](XIRI-IMA
 The [roadmap](ROADMAP.md) tracks outstanding work and the [results directory](results/)
 holds measurements and screenshots for individual builds.
 
+## December 19, 2026
+
+The [Octane demo tests](results/2026-12-19-octane-materials.md) exercise
+nine entries in Icon Catalog on each private desktop. Both boards handle
+source-alpha blending. High IMPACT also draws the textured Inventor
+model. Supporting Performer 3.2 required space for the large zero-filled
+data segment in its IRIX library.
+
 ## December 18, 2026
 
 The [Octane baseline](results/2026-12-18-octane-serial.md) reproduced dropped

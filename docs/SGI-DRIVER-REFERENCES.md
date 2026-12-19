@@ -42,12 +42,21 @@ same visible pixels on all three paths.
 
 ### Geometry in the emulator
 
-For Octane 3D use the [GE11 pixel test](results/2026-12-18-octane-geometry.md)
-and [window presentation checks](results/2026-12-18-octane-glx.md).
+For Octane 3D use the [GE11 pixel test](results/2026-12-18-octane-geometry.md),
+[window presentation checks](results/2026-12-18-octane-glx.md)
+and [SGI texture and blending tests](results/2026-12-19-octane-materials.md).
 They exercise the [IRIS MGRAS implementation](https://github.com/salvogendut/iris/tree/6377124f275b3e419c10e844a25d565f4508fcbf/src/dev/mgras)
-through the [NetBSD HQ4 driver](https://github.com/salvogendut/NetBSD-xiri/blob/9323f44b2153d5a63475b156276517cdbf4904d2/xiri/platforms/ip30/HQ4-GL).
+through the [NetBSD HQ4 driver](https://github.com/salvogendut/NetBSD-xiri/blob/d02a50961c34933be1d1b2c89d91dfbc25f0f74d/xiri/platforms/ip30/HQ4-GL).
 IRIS interprets geometry commands directly. The Linux framebuffer work
 above covers 2D operations. Physical GE firmware startup remains untested.
+
+For texture uploads, compare [IRIS's HQ4 pixel state translation](https://github.com/techomancer/iris/blob/cd6fbc9be254e2b73fee14346568de28564deec2/src/dev/mgras/hq4.rs#L419-L433)
+with [`hq4_ge_upload`](https://github.com/salvogendut/NetBSD-xiri/blob/d02a50961c34933be1d1b2c89d91dfbc25f0f74d/sys/arch/sgimips/dev/hq4_render.c#L112-L139).
+The HQ4 blocks for transfer bounds, destination and element size are
+at `0xe34`, `0xe3d` and `0xe43`. These offsets are `0x8c` words above
+their Indigo2 HQ3 equivalents. Using the HQ3 addresses on the emulated
+Octane left the texture black. Keep this adjustment local to the
+affected state blocks.
 
 ### Next comparisons
 
