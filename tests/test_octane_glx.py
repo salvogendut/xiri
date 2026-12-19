@@ -4,6 +4,8 @@ from importlib.util import find_spec
 import json
 from pathlib import Path
 import runpy
+from shutil import which
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -45,6 +47,25 @@ class GraphicsMediaTests(unittest.TestCase):
 
     def prepare(self, **kw):
         return MEDIA['prepare_graphics'](self.disk, 'solidimpact', self.bundle, **kw)
+
+    @unittest.skipUnless(which('true') and which('false'), 'needs POSIX true and false')
+    def test_staging_failure_identifies_the_disc_and_removes_partial_output(self):
+        output = self.root/'vendor'
+        before = set(self.root.iterdir())
+        for program, message in [('false', 'Instigator exit 1'), ('true', 'iconv_comp')]:
+            with self.subTest(program=program):
+                result = subprocess.run(
+                    [sys.executable, LAB.parent/'impact-glx/stage-demos.py',
+                     '--release', '6.5.30', '--instigator', which(program),
+                     '--foundation1', self.disk, '--overlay1', self.disk,
+                     '--overlay3', self.disk, '--output', output],
+                    text=True, capture_output=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('foundation1', result.stderr)
+                self.assertIn(self.disk.name, result.stderr)
+                self.assertIn(message, result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+                self.assertEqual(set(self.root.iterdir()), before)
 
     def test_native_overlay_has_no_vendor_files(self):
         (self.bundle/'other').write_bytes(b'not a module')

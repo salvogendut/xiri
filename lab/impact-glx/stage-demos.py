@@ -46,9 +46,20 @@ def main():
                     cmd.extend(['--subsystem', subsystem])
             for name in files:
                 cmd.extend(['--path', name])
-            subprocess.run([*cmd, image.resolve(), root], check=True)
+            # A failed Octane extraction can otherwise echo 73 paths
+            # and hide the diagnostic that identifies the wrong disc.
+            try:
+                subprocess.run([*cmd, image.resolve(), root], check=True)
+            except subprocess.CalledProcessError as exc:
+                parser.exit(1, f'{layer}: extraction from {image} failed '
+                               f'(Instigator exit {exc.returncode})\n')
+            except OSError as exc:
+                parser.exit(1, f'cannot run Instigator: {exc}\n')
             for name, digest in files.items():
-                source = checked(root/layer, name, digest)
+                try:
+                    source = checked(root/layer, name, digest)
+                except ValueError as exc:
+                    parser.exit(1, f'{args.release} {layer} ({image}): {exc}\n')
                 target = dest/name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, target)
