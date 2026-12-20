@@ -132,12 +132,18 @@ def check(lab, ci, out, observer=None, board=None):
     packed = wait(r'IMPACT_PACKED (\d+) (\d+)')
     if packed.groups() != ('3', '3'):
         raise ValueError(f'wrong packed depth paths: {packed.groups()}')
+    lit, retained = map(int, wait(r'IMPACT_OBJECTS (\d+) (\d+)').groups())
+    # Two untextured meshes and 64 of the 128 subpixel triangles run
+    # everywhere. High adds six textured meshes with one complete reuse.
+    expected_objects = (8 * 216 + 64, 1) if board == 'highimpact' else (2 * 216 + 64, 0)
+    if (lit, retained) != expected_objects:
+        raise ValueError(f'{board} drew {lit} lit triangles, retained {retained} sets')
     wait('IMPACT_READBACK_PASS')
     digests = dict(re.findall(r'SHA256 \(([^)]+)\) = ([a-f0-9]{64})',
                               lab.serial_text()[start:lab.offset]))
     if set(digests) != {'back.rgba', 'back.z', 'screen.rgb', 'z32-scenes.bin',
                         'color-scenes.bin', 'rows.bin', 'materials.bin', 'packed.bin',
-                        'motion.bin'}:
+                        'motion.bin', 'objects.bin'}:
         raise ValueError('missing GLX readback checksums')
     for label, powers in [('DEFAULT', (1, 1, 1)), ('CUSTOM', (1.7, 1.2, 2)), ('RESET', (1, 1, 1))]:
         wait('IMPACT_GAMMA_' + label)
@@ -161,6 +167,7 @@ def check(lab, ci, out, observer=None, board=None):
         motion['visible_gears'] = visible_gears(trace)
     counts = wait(r'IMPACT_GLX_PASS (\d+) (\d+) (\d+) (\d+)')
     return dict(readbacks=digests, stages=STAGES, blended=blended, textured=textured,
+                lit_triangles=lit, retained_sets=retained,
                 gamma_entries=256, lighting_programs=6,
                 packed_swaps=int(packed[1]), packed_software=int(packed[2]),
                 gears_swaps=int(counts[1]),

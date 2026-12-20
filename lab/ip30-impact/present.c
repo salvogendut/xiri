@@ -309,6 +309,66 @@ materials(int fd, uint32_t *fb, const struct hq4_frame *f)
 	capture(fb, f, 6);
 }
 
+/* The first triangle is now an object. Leave the far one projected.
+ * With identity transforms and a blue directional light the entire
+ * display must match the next, legacy submission exactly. */
+static void
+lighting(int fd, uint32_t *fb, const struct hq4_frame *f)
+{
+	struct hq4_vertex v[6];
+	struct hq4_material m[2] = { 0 };
+	struct hq4_lighting l = { .shininess = ONE };
+	struct hq4_lit_scene p = {
+		.scene.frame = *f, .scene.materials = (uintptr_t)m,
+		.lighting = (uintptr_t)&l, .count = 1,
+	};
+	p.scene.frame.version = HQ4_LIT_VERSION;
+	p.scene.frame.vertices = (uintptr_t)v;
+	memcpy(v, scene, sizeof(v));
+	for (unsigned i = 0; i < 4; i++)
+		l.view[i * 5] = l.projection[i * 5] = ONE;
+	l.source[0].position[2] = l.source[1].position[2] = ONE;
+	l.source[0].diffuse[2] = ONE;
+	m[0].flags = HQ4_LIT;
+	m[0].texture = 1;
+	for (unsigned i = 0; i < 3; i++) {
+		memcpy(v[i].rgb, v[i].xyz, sizeof(v[i].rgb));
+		v[i].xyz[0] = v[i].xyz[2] = 0;
+		m[0].stq[i][2] = ONE;
+		m[0].alpha[i] = m[1].alpha[i] = ONE;
+	}
+#define BAD_LIGHT(code) do { \
+	if (ioctl(fd, HQ4IO_LIT, &p) != -1 || errno != (code)) \
+		errx(1, "bad light at line %d, errno %d", __LINE__, errno); \
+} while (0)
+	p.scene.frame.version = HQ4_SCENE_VERSION;
+	BAD_LIGHT(EINVAL);
+	if (ioctl(fd, HQ4IO_SCENE, &p.scene) != -1 || errno != EINVAL)
+		errx(1, "version 3 accepted a lighting record");
+	p.scene.frame.version = HQ4_LIT_VERSION;
+	p.count = 0; BAD_LIGHT(EINVAL);
+	p.count = HQ4_MAX_LIGHTING + 1; BAD_LIGHT(EINVAL); p.count = 1;
+	p.reserved = 1; BAD_LIGHT(EINVAL); p.reserved = 0;
+	p.lighting = 1; BAD_LIGHT(EFAULT); p.lighting = (uintptr_t)&l;
+	m[0].texture = 0; BAD_LIGHT(EINVAL);
+	m[0].texture = 2; BAD_LIGHT(EINVAL); m[0].texture = 1;
+	m[0].flags |= HQ4_SRC_ALPHA; BAD_LIGHT(EINVAL); m[0].flags = HQ4_LIT;
+	m[0].alpha[0] = HALF; BAD_LIGHT(EINVAL); m[0].alpha[0] = ONE;
+	m[0].stq[1][1] = 0x7f800000; BAD_LIGHT(EINVAL); m[0].stq[1][1] = 0;
+	v[0].rgb[0] = 0x7fc00000; BAD_LIGHT(EINVAL); v[0].rgb[0] = NEG|HALF;
+	v[2].xyz[1] = ONE + 1; BAD_LIGHT(EINVAL); v[2].xyz[1] = HALF;
+	v[4].rgb[1] = ONE + 1; BAD_LIGHT(EINVAL); v[4].rgb[1] = 0;
+	l.view[1] = 0xff800000; BAD_LIGHT(EINVAL); l.view[1] = 0;
+	l.projection[2] = 0x47800001; BAD_LIGHT(EINVAL); l.projection[2] = 0;
+	l.source[1].ambient[0] = NEG|ONE; BAD_LIGHT(EINVAL);
+	l.source[1].ambient[0] = 0;
+	l.shininess = 0x43000001; BAD_LIGHT(EINVAL); l.shininess = ONE;
+#undef BAD_LIGHT
+	if (ioctl(fd, HQ4IO_LIT, &p) || p.generation)
+		err(1, "lit object without textures");
+	capture(fb, f, 16);
+}
+
 int
 main(void)
 {
@@ -342,6 +402,10 @@ main(void)
 		q.frame.version = HQ4_SCENE_VERSION;
 		if (ioctl(fd, HQ4IO_SCENE, &q) != -1 || errno != EPERM)
 			errx(1, "unprivileged scene submission");
+		struct hq4_lit_scene lit = { .scene.frame = f };
+		lit.scene.frame.version = HQ4_LIT_VERSION;
+		if (ioctl(fd, HQ4IO_LIT, &lit) != -1 || errno != EPERM)
+			errx(1, "unprivileged lighting submission");
 		_exit(0);
 	}
 	int status;
@@ -362,6 +426,7 @@ main(void)
 		fb[i] = 0x21354b;
 	usleep(500000);
 	puts("HQ4_REJECT_PASS");
+	lighting(fd, fb, &f);
 	if (ioctl(fd, HQ4IO_PRESENT, &f))
 		err(1, "first swap");
 	capture(fb, &f, 0);

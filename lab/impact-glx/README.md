@@ -6,7 +6,8 @@ the server side of indirect GLX. The renderer submits eligible triangles
 through the emulated Octane's HQ4 interface. This is specific to the
 single-CPU IRIS Octane and its Solid and High IMPACT models.
 
-[Shuttle and OctaneIntro timings and test disks](../../docs/results/2026-12-20-octane-motion.md)
+[Shuttle and OctaneIntro timings and test disks](../../docs/results/2026-12-20-octane-raster.md)
+ · [Strip grouping and clear costs](../../docs/results/2026-12-20-octane-motion.md)
  · [Scene submission and gamma](../../docs/results/2026-12-20-octane-pipeline.md)
  · [GLX dispatch timings](../../docs/results/2026-12-20-octane-dispatch.md)
  · [OctaneIntro and packed depth](../../docs/results/2026-12-19-octane-intro.md)
@@ -90,7 +91,7 @@ geometry. It pairs 256×256 and 2×2 textures with repeating projective
 coordinates and verifies fallback when the sampler switches to clamping.
 Each test uses a new drawable because CPU readback can end
 private buffer ownership. Compare both XGetImage samples and the full
-back-buffer colour and depth readback. The nine output files must
+back-buffer colour and depth readback. The ten output files must
 match stock Mesa. Expect the driver counters to increase by six blended
 and 18 textured triangles on High IMPACT, two blended and zero textured
 on Solid IMPACT. The check requires the private GLX decoder, packed
@@ -99,7 +100,21 @@ a split triangle list to run. The list includes clipping after the first
 4,095 vertices and uses blending to reveal accidental double drawing.
 The motion case checks winding and culling, two-sided lighting, clipped
 tails and separate strips with shared positions and different texture
-coordinates. The log must show the new draw paths actually ran.
+coordinates. It repeats the display lists as live GLX commands. The
+quad test uses adjacent faces with different normals and texture seams.
+Out-of-range coordinates in the middle of a strip and on the second
+triangle of a quad force a return to the ordinary path. The log must
+show that strip restart and shared strip and quad setup ran.
+
+The object test changes the lighting between draws, deletes a display
+list, switches drawables and changes texture data and filtering. It
+compares displayed samples with the CPU reference and checks a full
+software readback in `objects.bin`. A separate mesh has 128 triangles.
+Exactly 64 cover a sample centre, some just 1/32 pixel wide. Read the
+displayed image first, since reading the back buffer gives up private
+storage. Expect 496 lit triangles on Solid and 1,792 on High including
+these 64. High must retain one complete texture set across swaps.
+A displaced set must reload.
 
 The [native presentation test](../ip30-impact/present.c) checks every
 displayed pixel against the mapped framebuffer. On High IMPACT it packs
@@ -108,7 +123,8 @@ address, and moves 30 images twice by changing an earlier image's format.
 Expect 99 loads and 65 reuses for the complete test. On Solid IMPACT both
 counters must stay at zero. Both boards also move a triangle off a
 reused black page and write to the window through the 2D driver.
-Inspect all 16 High or 10 Solid captures for stale image data.
+The host compares 17 High or 11 Solid captures with the XRGB mapping,
+including the same triangle drawn with and without board lighting.
 
 [glx-packed](glx-packed.c) also compares the displayed pixels and the
 entire colour, depth and stencil buffers of a 24-bit depth visual.
@@ -309,20 +325,37 @@ For a pixel comparison, replace `--octane-scenes` with
 board, gamma, emulator and mouse settings the same. Compare
 `scenes.Shuttle.pose_rgb_sha256` in the two `result.json` files.
 The first entry covers the stationary model. The next 12 cover a
-button press and relative movements with the button held. At least
-ten views must be distinct. This test pauses for each pose and gives
-no timing result.
+button press and relative movements with the button held. Each move
+must produce a changed image and two successive captures must agree.
+At least ten views must be distinct. When comparing board and Mesa
+lighting, measure the per-channel differences across the full window
+as well. Use separate continuous runs for timing.
+
+Run the [comparison](../ip30-impact/compare-shuttle.py) with the two
+output directories. It checks the stored model hashes against the PNGs
+and compares a 515×426 rectangle from the client origin in each view.
+It requires exact agreement by default. Add `--allow-rounding` only
+when comparing lighting implementations that differ by at most one
+RGB level. Both modes report the number of differing pixels per view.
+
+```sh
+python3 "$lab/compare-shuttle.py" "$work/control-poses" "$work/candidate-poses"
+```
 
 ## Rendering and fallback
 
 * [The private GLX decoder](impact-dispatch.h) handles native-order
-  Normal3fv, TexCoord2fv and Vertex3fv with exact payload lengths after
+  Begin, End, Normal3fv, TexCoord2fv and Vertex3fv with exact lengths after
   Xorg has checked the request, context and remaining bytes. Swapped
   clients, other commands and length mismatches use Xorg's regular
   decoder. [Packed runs](impact-run.h) can submit either order of the
   normal and texture coordinate preceding each position. The
   [Mesa entry point](impact-vbo.h) checks the active attributes and
   leaves buffer wraps and changes of state to the ordinary VBO code.
+  Version 2 of the private vertex stream also accepts an adjacent
+  `End` and `Begin(GL_TRIANGLE_STRIP)` after a packed run. Each strip
+  gets its own primitive record. A change of dispatch, a three-vertex
+  strip or a full primitive buffer returns control to Mesa.
   The private module binds its own GLX tables with
   `-Bsymbolic` because the server executable exports copies of them.
   The [guest check](check.sh) requires a first-use message under
@@ -334,7 +367,26 @@ no timing result.
   takes the software path. Simple opaque frames retain the version 1
   interface. Version 2 supports source-alpha blending with inverse source
   alpha and optional depth writes. Both accept up to 8,192 triangles.
-  Larger frames use version 3 with up to 32,768 triangles.
+  Larger frames use version 3 with up to 32,768 triangles. Version 4
+  keeps those limits and adds up to 128 lighting states per frame.
+* [Object coordinates and lighting](impact-object.h) go to GE11 through
+  `HQ4IO_LIT` for eligible opaque, smooth, untextured meshes. Each light
+  state includes one directional and one positional source. Mesa checks
+  the projection, handles culling and supplies projected heights for
+  selecting depth strips. The board transforms vertices and normals
+  and computes the colours. The kernel uses a full clear and readback
+  for these frames. It never uses the height hints to exclude pixels
+  from the X server's copy. Mesa keeps the original shader parameters
+  and triangle order for software replay, including obscured windows.
+  A [coverage check](impact-words.h) skips a lit triangle only if the
+  projected bounds miss all sample centres along at least one axis.
+  It requires matching matrix products and allows for board rounding.
+* Unclipped, smoothly shaded textured strips and quads can share
+  setup and a storage reservation. Each new strip resets winding and
+  vertex reuse. If a triangle fails, softpipe resumes at that triangle.
+  Within one positional-light draw, identical positions and normals
+  can share projection and colour. Each vertex keeps its own texture
+  coordinates, including at a seam.
 * A Z24S8 batch can include simple untextured, unblended one-pixel lines. Mesa
   clips them and selects the pixels. Each covered pixel uses one triangle
   from the same budget. This keeps the geometry and the line overlay in
@@ -391,9 +443,12 @@ no timing result.
   requires the active screen, a complete window clip and a direct genfb
   mapping. It uses X damage handling for the software cursor. Covered or
   redirected windows use ordinary Xorg clipping.
-* NetBSD checks the texture page layout before drawing. It retains a
-  private copy of the last textured frame's images until the next frame
-  or display mode change. Reuse requires matching pages, dimensions,
+* NetBSD checks the texture page layout before drawing. The version 4
+  ioctl returns a generation for the complete resident set. Mesa
+  compares the source bytes with its saved copy before asking for
+  reuse. Under the board lock, NetBSD validates the generation and
+  image descriptors. A miss goes through normal copy and layout checks.
+  Reusing individual images requires matching pages, dimensions,
   format and every byte. Sampling state is still set at each bind.
   Adjacent textured triangles share vertices only when their positions,
   colours, alpha, projective coordinates and strip winding agree.

@@ -432,7 +432,8 @@ faces(FILE *out)
  * coordinates. Include short and odd runs, a change of state, a buffer
  * wrap, opposite winding and an out-of-view endpoint. */
 static void
-strips(FILE *out)
+strips(FILE *out, Display *d, XVisualInfo *v, GLXContext ctx, Window *win,
+       Colormap map)
 {
     const GLubyte data[] = {
         255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255
@@ -459,29 +460,269 @@ strips(FILE *out)
     /* A non-rigid transform requires the normal matrix. */
     glScalef(.95f, .95f, .8f);
     glViewport(0, 0, W, H);
-    for (int pass = 0; pass < 3; ++pass) {
+    for (int pass = 0; pass < 6; ++pass) {
+        if (pass)
+            *win = drawable(d, v, ctx, map, *win);
         glShadeModel(pass == 2 ? GL_FLAT : GL_SMOOTH);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glNewList(list, GL_COMPILE);
+        /* Repeat with live GLX commands. An excessive texture coordinate
+         * forces a mid-group fallback. A three-vertex strip takes the
+         * ordinary VBO primitive conversion path. */
+        const int live = pass >= 3;
+        if (!live)
+            glNewList(list, GL_COMPILE);
         for (int i = 0; i < 84; ++i) {
             glBegin(GL_TRIANGLE_STRIP);
-            for (int j = 0; j < 26 - (i & 1); ++j) {
+            int count = pass == 5 && i == 16 ? 3 : 26 - (i & 1);
+            for (int j = 0; j < count; ++j) {
                 const int side = (j & 1) ^ ((i >> 2) & 1);
                 GLfloat x = (j/2 - 6) / 6.f;
                 if (pass == 1 && i == 38 && j == 25)
                     x = 1.25f;
                 glNormal3f(.6f, 0, j % 4 < 2 ? .8f : .6f);
-                glTexCoord2f((j/2) / 8.f, side * .75f);
+                GLfloat u = pass == 4 && i == 22 && j == 17 ?
+                            65537.f : (j/2) / 8.f;
+                glTexCoord2f(u, side * .75f);
                 glVertex3f(x, (i + side - 42) / 42.f, 0);
             }
             glEnd();
         }
-        glEndList();
-        glCallList(list);
+        if (!live) {
+            glEndList();
+            glCallList(list);
+        }
+        readback(out);
+    }
+    /* Repeated positions on adjacent quads have the same normal except
+     * across a crease. Each face has its own texture coordinates. Force
+     * a rejection on the second triangle partway through the last run. */
+    const GLfloat pos[] = { .1f, 0, 1.5f, 1 };
+    const GLfloat xy[4][2] = { {0, 0}, {1, 0}, {1, 1}, {0, 1} };
+    for (int pass = 0; pass < 3; ++pass) {
+        *win = drawable(d, v, ctx, map, *win);
+        if (pass)
+            glLightfv(GL_LIGHT1, GL_POSITION, pos);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glBegin(GL_QUADS);
+        for (int i = 0; i < 192; ++i) {
+            for (int j = 0; j < 4; ++j) {
+                GLfloat x = xy[j][0], y = xy[j][1];
+                glTexCoord2f(pass == 2 && i == 79 && j == 2 ? 65537.f : x, y);
+                glNormal3f(.6f, 0, i & 4 ? .8f : .4f);
+                glVertex3f((i%16 + x - 8) / 8.f, (i/16 + y - 6) / 6.f, 0);
+            }
+        }
+        glEnd();
         readback(out);
     }
     glDeleteLists(list, 1);
     glDeleteTextures(1, &id);
+}
+
+/* More than one lighting batch. Exercise both windings on quads
+ * and use a non-axis-aligned normal for the highlights. */
+static GLuint
+object_list(GLboolean both)
+{
+    GLuint id = glGenLists(1);
+    if (!id)
+        exit(1);
+    glNewList(id, GL_COMPILE);
+    glBegin(both ? GL_QUADS : GL_TRIANGLES);
+    for (unsigned y = 0; y < 9; ++y) {
+        for (unsigned x = 0; x < 12; ++x) {
+            static const unsigned corner[][2] = {{0,0},{1,0},{1,1},{0,1}};
+            static const unsigned order[6] = {0,1,3,1,2,3};
+            for (unsigned j = 0; j < (both ? 4u : 6u); ++j) {
+                unsigned k = both ? j : order[j];
+                if (both && (x & 1))
+                    k = 3 - k;
+                glNormal3f(.125f * corner[k][0], .25f * corner[k][1],
+                           both && (x & 1) ? -1 : 1);
+                glVertex3f((x + corner[k][0] - 6.f) / 8,
+                           (y + corner[k][1] - 4.5f) / 6, 0);
+            }
+        }
+    }
+    glEnd();
+    glEndList();
+    return id;
+}
+
+static void
+object_draw(GLuint id, GLboolean both, unsigned angle)
+{
+    const GLfloat lamp[] = {.1f, 0, 1.5f, 1}, diffuse[] = {.3f, .9f, .5f, 1};
+    const GLfloat white[] = {1,1,1,1};
+    glDisable(GL_TEXTURE_2D);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_NORMALIZE);
+    glEnable(GL_LIGHT0);
+    glEnable(GL_LIGHT1);
+    glEnable(GL_DEPTH_TEST);
+    if (both)
+        glDisable(GL_CULL_FACE);
+    else
+        glEnable(GL_CULL_FACE);
+    glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, both);
+    glLightfv(GL_LIGHT1, GL_DIFFUSE, diffuse);
+    glLightfv(GL_LIGHT1, GL_SPECULAR, white);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, diffuse);
+    glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 23);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    glLightfv(GL_LIGHT1, GL_POSITION, lamp);
+    glRotatef(angle, 0, 1, 0);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glCallList(id);
+    glLoadIdentity();
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_LIGHTING);
+}
+
+/* The first two rows miss all centres along Y or X. The other rows
+ * cover one centre per triangle, including a strip just 1/32 pixel wide.
+ * A missing or extra submission changes the kernel's lit count. Verify
+ * the visible pixels as well as deferred colour and depth. */
+static void
+centres(Display *d, Window win, FILE *out)
+{
+    GLuint id = glGenLists(1);
+    if (!id)
+        exit(1);
+    glNewList(id, GL_COMPILE);
+    glBegin(GL_TRIANGLES);
+    for (unsigned i = 0; i < 4; ++i) {
+        for (unsigned j = 0; j < 32; ++j) {
+            const GLfloat x = 4.5f + 8*j, y = 40.5f + 32*i;
+            const GLfloat centre = i == 1 ? x - .25f : x;
+            const GLfloat half = i == 1 ? .125f : i == 3 ? 1.f/64 : .375f;
+            for (unsigned k = 0; k < 3; ++k) {
+                const GLfloat u = centre + (k == 0 ? -half : k == 1 ? half : 0);
+                const GLfloat v = y + (k == 2 ? (i ? .375f : -.125f) : -.375f);
+                glNormal3f(0, 0, 1);
+                glVertex3f(u * (2.f/W) - 1, v * (2.f/H) - 1, 0);
+            }
+        }
+    }
+    glEnd();
+    glEndList();
+
+    /* Reading the back buffer revokes private storage on this drawable. */
+    object_draw(id, GL_FALSE, 0);
+    glXSwapBuffers(d, win);
+    glFinish();
+    XImage *img = XGetImage(d, win, 0, 0, W, H, AllPlanes, ZPixmap);
+    if (!img || glGetError())
+        exit(1);
+    for (int y = 0; y < H; ++y) {
+        for (int x = 0; x < W; ++x) {
+            int occupied = (XGetPixel(img, x, H-1-y) & 0x00ffffff) != 0;
+            if (occupied != ((y == 104 || y == 136) && x % 8 == 4)) {
+                fprintf(stderr, "bad IMPACT sample at %d,%d\n", x, y);
+                exit(1);
+            }
+        }
+    }
+    XDestroyImage(img);
+    object_draw(id, GL_FALSE, 0);
+    readback(out);
+    glDeleteLists(id, 1);
+}
+
+static int
+objects(Display *d, XVisualInfo *v, GLXContext ctx, Window win, Colormap map)
+{
+    FILE *f = fopen("objects.bin", "wb");
+    if (!f)
+        return 1;
+    centres(d, win, f);
+    win = drawable(d, v, ctx, map, win);
+    static GLubyte reference[2][W][4];
+    /* Force deferred Mesa replay with the list deleted and a different
+     * model-view matrix and light. Check both colour and depth. */
+    const GLuint single = object_list(GL_FALSE), both = object_list(GL_TRUE);
+    for (unsigned i = 0; i < 2; ++i) {
+        object_draw(i ? both : single, i, 19);
+        glDeleteLists(i ? both : single, 1);
+        glRotatef(22, 0, 0, 1);
+        glLightf(GL_LIGHT1, GL_LINEAR_ATTENUATION, .25f);
+        readback(f);
+        glReadPixels(0, 82, W, 1, GL_RGBA, GL_UNSIGNED_BYTE, reference[i]);
+        glLightf(GL_LIGHT1, GL_LINEAR_ATTENUATION, 0);
+    }
+    ctx = new_context(d, v, ctx);
+    win = drawable(d, v, ctx, map, win);
+    glViewport(0, 0, W, H);
+    /* Solid IMPACT can draw both of these without texture RAM. Compare
+     * interior pixels from several faces against the software read. */
+    GLuint list = object_list(GL_FALSE);
+    const GLuint double_sided = object_list(GL_TRUE);
+    for (unsigned i = 0; i < 2; ++i) {
+        object_draw(i ? double_sided : list, i, 19);
+        glXSwapBuffers(d, win);
+        glFinish();
+        XImage *img = XGetImage(d, win, 0, 0, W, H, AllPlanes, ZPixmap);
+        if (!img || glGetError())
+            return 1;
+        for (int x = 45; x <= 212; x += 15) {
+            GLubyte *rgb = reference[i][x];
+            if (!(rgb[0] | rgb[1] | rgb[2]))
+                return 1;
+            sample(img, x, 82, rgb[0], rgb[1], rgb[2]);
+        }
+        XDestroyImage(img);
+    }
+    glDeleteLists(double_sided, 1);
+    /* Reuse slot zero, replace texels, change filters, then displace
+     * the texture through a second drawable under another context. */
+    const GLubyte red[] = {255,0,0,255,255,0,0,255,255,0,0,255,255,0,0,255};
+    const GLubyte green[] = {0,255,0,255,0,255,0,255,0,255,0,255,0,255,0,255};
+    GLuint id;
+    glGenTextures(1, &id);
+    for (unsigned j = 0; j < 5; j++) {
+        if (j == 4) {
+            GLXContext alt = new_context(d, v, NULL);
+            Window second = drawable(d, v, alt, map, None);
+            XMoveWindow(d, second, 502, 91);
+            XSync(d, False);
+            glViewport(0, 0, W, H);
+            GLuint tmp = object_list(GL_TRUE);
+            object_draw(tmp, GL_TRUE, 12);
+            texture(1, GL_LINEAR, 2, 2, red);
+            glEnable(GL_TEXTURE_2D);
+            quad(.8f, 1.f, -.8f);
+            glXSwapBuffers(d, second);
+            glFinish();
+            if (!glXMakeCurrent(d, win, ctx))
+                return 1;
+            glXDestroyContext(d, alt);
+            XDestroyWindow(d, second);
+            XSync(d, False);
+        }
+        if (j == 0 || j == 2)
+            texture(id, GL_NEAREST, 2, 2, j ? green : red);
+        if (j == 3) {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        }
+        object_draw(list, GL_FALSE, 20 + j);
+        glColor4ub(255,255,255,255);
+        glEnable(GL_TEXTURE_2D);
+        quad(.8f, 1.f, -.8f);
+        glXSwapBuffers(d, win);
+        glFinish();
+        XImage *img = XGetImage(d, win, 0, 0, W, H, AllPlanes, ZPixmap);
+        if (!img || glGetError())
+            return 1;
+        sample(img, 240, 96, j < 2 ? 255 : 0, j < 2 ? 0 : 255, 0);
+        if ((XGetPixel(img, 101, 82) & 0x00ffffff) == 0)
+            return 1;
+        XDestroyImage(img);
+    }
+    glDeleteLists(list, 1);
+    glDeleteTextures(1, &id);
+    return fclose(f) != 0;
 }
 
 int
@@ -498,6 +739,10 @@ main(void)
     Colormap map = XCreateColormap(d, root, v->visual, AllocNone);
     GLXContext ctx = new_context(d, v, NULL);
     Window win = drawable(d, v, ctx, map, None);
+    if (getenv("XIRI_OBJECT_PROBE")) {
+        glViewport(0, 0, W, H);
+        return objects(d, v, ctx, win, map);
+    }
     FILE *out = fopen("materials.bin", "wb");
     if (!out)
         return 1;
@@ -697,7 +942,7 @@ main(void)
     faces(motion);
     ctx = new_context(d, v, ctx);
     win = drawable(d, v, ctx, map, win);
-    strips(motion);
+    strips(motion, d, v, ctx, &win, map);
     if (fclose(motion))
         return 1;
     glXMakeCurrent(d, None, NULL);

@@ -44,8 +44,14 @@ SCENES = {
 
 def counters(guest):
     text = guest.read_text('vmstat -ev | grep "^hq4fb0 GE "')
-    return {name: int(re.search(r'GE ' + name + r'\s+(\d+)', text)[1])
-            for name in ('frames', 'triangles', 'blended', 'textured')}
+    values = {name: int(re.search(r'GE ' + name + r'\s+(\d+)', text)[1])
+              for name in ('frames', 'triangles', 'blended', 'textured')}
+    # Keep the older scene-only kernels available for comparisons.
+    for name in ('lit', 'retained'):
+        match = re.search(r'GE ' + name + r'\s+(\d+)', text)
+        if match:
+            values[name] = int(match[1])
+    return values
 
 
 def demo_window(guest, name, timeout=100):

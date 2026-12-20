@@ -127,7 +127,20 @@ def shuttle_poses(guest, snapshot, ox, oy):
             if dx or dy:
                 guest.monitor(f'ps2 mouse {dx} {dy} 1')
             time.sleep(1.7)
-            images.append(digest(f'pose-{i:02}'))
+            # The first drag can still be building the display list.
+            # Require a change after each move and confirm it with a
+            # second capture. The initial button press need not move.
+            previous = None
+            for attempt in range(26):
+                if attempt:
+                    time.sleep(.2)
+                current = digest(f'pose-{i:02}')
+                if current == previous and (not (dx or dy) or current != images[-1]):
+                    break
+                previous = current
+            else:
+                raise ValueError(f'no distinct stable Shuttle pose at step {i}')
+            images.append(current)
     finally:
         guest.monitor('ps2 mouse 0 0 0')
     if len(set(images)) < 10:
@@ -245,6 +258,8 @@ def check_scene_counters(result, require_ge):
             raise ValueError(f'{name} submitted textures without TRAM: {delta}')
         if require_ge and any(delta[k] <= 0 for k in ('frames', 'triangles', 'blended', 'textured')):
             raise ValueError(f'{name} did not use the High IMPACT scene path: {delta}')
+        if require_ge and name == 'Shuttle' and 'lit' in delta and delta['lit'] <= 0:
+            raise ValueError(f'Shuttle did not use GE lighting: {delta}')
 
 
 def main():

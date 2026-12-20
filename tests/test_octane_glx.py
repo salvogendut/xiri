@@ -333,6 +333,12 @@ class GraphicsDisplayTests(unittest.TestCase):
         scenes = {name: dict(ge=ge.copy()) for name in ('Shuttle', 'OctaneIntro')}
         result = dict(board='highimpact', scenes=scenes)
         check(result, True)
+        for scene in scenes.values():
+            scene['ge'].update(lit=0, retained=0)
+        with self.assertRaisesRegex(ValueError, 'GE lighting'):
+            check(result, True)
+        scenes['Shuttle']['ge']['lit'] = 999
+        check(result, True)
         for key in ge:
             scenes['Shuttle']['ge'][key] = 0
             with self.assertRaisesRegex(ValueError, 'Shuttle'):
@@ -345,6 +351,51 @@ class GraphicsDisplayTests(unittest.TestCase):
         for scene in scenes.values():
             scene['ge']['textured'] = 0
         check(result, False)
+
+    def test_lighting_counters_preserve_earlier_scene_profiles(self):
+        counters = self.timing()['counters']
+        guest = Mock()
+        values = dict(frames=2, triangles=24000, blended=12, textured=1722)
+        for extra in ({}, dict(lit=21000, retained=1)):
+            expected = {**values, **extra}
+            guest.read_text.return_value = ''.join(
+                f'hq4fb0 GE {k}    {v}   0 misc\n' for k, v in expected.items())
+            self.assertEqual(counters(guest), expected)
+
+    def test_shuttle_comparison_checks_the_controls_and_saved_model(self):
+        from PIL import Image
+        compare = runpy.run_path(str(LAB/'compare-shuttle.py'))['compare']
+        with TemporaryDirectory() as work:
+            left, right = Path(work)/'left', Path(work)/'right'
+            scene = dict(origin=[0, 0], region=[75, 42], pose_rgb_sha256=[],
+                         steps=[[i, 0] for i in range(12)])
+            record = dict(irix='6.5.30', board='highimpact', scenes={'Shuttle': scene})
+            left.mkdir()
+            right.mkdir()
+            for i, label in enumerate(['rest'] + [f'pose-{i:02}' for i in range(12)]):
+                frame = Image.new('RGB', (516, 426), (i, i, i))
+                model = frame.crop((75, 42, 375, 342))
+                scene['pose_rgb_sha256'].append(hashlib.sha256(model.tobytes()).hexdigest())
+                frame.save(left/f'Shuttle-{label}.png')
+                frame.putpixel((515, 0), (255, 0, 0))  # outside the comparison area
+                if label == 'rest':
+                    frame.putpixel((0, 0), (1, 0, 1))
+                    frame.putpixel((514, 425), (2, 0, 0))
+                frame.save(right/f'Shuttle-{label}.png')
+            for folder in (left, right):
+                (folder/'result.json').write_text(json.dumps(record))
+            result = compare(left, right)
+            self.assertEqual(result['compared_pixels'], 2852070)
+            self.assertEqual(result['different_pixels'], [2] + [0]*12)
+            self.assertEqual(result['larger_than_one'], [1] + [0]*12)
+            self.assertEqual(result['maximum_channel_differences'], [2] + [0]*12)
+            frame.save(right/'Shuttle-rest.png')
+            with self.assertRaisesRegex(ValueError, 'saved digest'):
+                compare(left, right)
+            scene['steps'][0][0] = 100
+            (right/'result.json').write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, 'mouse steps'):
+                compare(left, right)
 
     def test_shuttle_poses_hash_only_the_model_and_release_the_mouse(self):
         from PIL import Image
@@ -372,6 +423,30 @@ class GraphicsDisplayTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 poses(guest, broken, 50, 50)
             guest.monitor.assert_called_with('ps2 mouse 0 0 0')
+
+    def test_shuttle_poses_retry_stale_and_partial_redraws(self):
+        from PIL import Image
+
+        guest = Mock()
+        poses = self.timing()['shuttle_poses']
+        frame = Image.new('RGB', (300, 300))
+        # Two captures of the old pose, one partial image, then a pair
+        # with the new model. Only the final pair should be reported.
+        first_move = iter([0, 0, 123, 1, 1])
+
+        def capture(label):
+            number = 0 if label == 'rest' else int(label[-2:])
+            if number == 1:
+                number = next(first_move)
+            frame.putpixel((0, 0), (number, 0, 0))
+            return frame
+
+        with patch('time.sleep'):
+            result = poses(guest, capture, 0, 0)
+        expected = hashlib.sha256(b'\x01' + bytes(300*300*3 - 1)).hexdigest()
+        self.assertEqual(result['pose_rgb_sha256'][2], expected)
+        self.assertIsNone(next(first_move, None))
+        guest.monitor.assert_called_with('ps2 mouse 0 0 0')
 
     def test_scene_motion_requires_visible_models_and_an_interior_change(self):
         from PIL import Image

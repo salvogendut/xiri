@@ -3,7 +3,7 @@
  * planes for every hardware triangle. A read, clipped swap or mixed
  * draw can still reconstruct them after all GL state has changed.
  */
-#include "hq4io.h"
+#include "impact-object.h"
 #include "impact-texture.h"
 #include "impact-words.h"
 
@@ -22,16 +22,26 @@ struct impact_pending {
       struct {
          float v[3][3][4]; /* sorted vertex, position/color/STQ, component */
          float oneoverarea;
+         uint8_t order[3]; /* sorted slot -> original vertex for relighting */
          bool uniform;
       } tri;
    };
 };
 
 struct impact_batch {
-   struct hq4_scene draw;
+   struct hq4_lit_scene draw;
+   struct {
+      struct hq4_lighting state[HQ4_MAX_LIGHTING];
+      float shader[HQ4_MAX_LIGHTING][IMPACT_LIGHT_VECTORS][4];
+   } *objects;
    struct hq4_material *materials;
    struct pipe_resource *source[HQ4_SCENE_TEXTURES];
    unsigned stamp[HQ4_SCENE_TEXTURES];
+   struct {
+      uint8_t *pixels;
+      unsigned width, height;
+      enum pipe_format format;
+   } snapshot[HQ4_SCENE_TEXTURES];
    struct hq4_vertex *vertices;
    struct impact_pending *primitives;
    unsigned capacity, texels;
@@ -122,7 +132,7 @@ impact_snapshot(struct impact_batch *b, const struct softpipe_context *sp)
    unsigned filter = sp->samplers[PIPE_SHADER_FRAGMENT][0]->min_img_filter ==
                      PIPE_TEX_FILTER_LINEAR ? HQ4_FILTER_LINEAR : HQ4_FILTER_NEAREST;
    for (unsigned i = 0; i < HQ4_SCENE_TEXTURES; ++i) {
-      struct hq4_texture *t = &b->draw.textures[i];
+      struct hq4_texture *t = &b->draw.scene.textures[i];
       if (b->source[i] == view->texture && b->stamp[i] == tex->timestamp &&
           t->filter == filter)
          return i + 1;
@@ -131,15 +141,40 @@ impact_snapshot(struct impact_batch *b, const struct softpipe_context *sp)
       unsigned w = tex->base.width0, h = tex->base.height0;
       if (w*h > HQ4_SCENE_TEXELS - b->texels)
          return 0;
-      uint8_t *pixels = malloc(4*w*h);
-      if (!pixels)
-         return 0;
-      /* RGBA bytes are 0xRRGGBBAA words on this big-endian target. */
+      /* Reuse a conversion only after comparing every source byte.
+       * Keep the copy behind the expanded image. Neither a recycled
+       * resource pointer nor an unchanged timestamp proves equality
+       * across swaps. A different filter needs no pixel conversion. */
       const uint8_t *base = (const uint8_t *)tex->data + tex->level_offset[0];
-      if (view->format != PIPE_FORMAT_B4G4R4X4_UNORM ||
-          !impact_rgb444(b, (uint32_t *)pixels, base, tex->stride[0], w, h))
-         util_format_read_4ub(view->format, pixels, 4*w, base, tex->stride[0],
-                              0, 0, w, h);
+      const unsigned bytes = 4*w*h;
+      const unsigned row = util_format_get_stride(view->format, w);
+      unsigned raw = row == tex->stride[0] ? row * h : 0;
+      uint8_t *pixels = b->snapshot[i].pixels;
+      bool same = pixels && raw && b->snapshot[i].width == w &&
+                  b->snapshot[i].height == h && b->snapshot[i].format == view->format &&
+                  !memcmp(pixels + bytes, base, raw);
+      if (!same) {
+         b->draw.generation = 0;
+         pixels = realloc(pixels, bytes + raw);
+         if (!pixels && raw) {
+            /* The comparison copy is optional. */
+            raw = 0;
+            pixels = realloc(b->snapshot[i].pixels, bytes);
+         }
+         if (!pixels)
+            return 0;
+         b->snapshot[i].pixels = pixels;
+         b->snapshot[i].format = view->format;
+         b->snapshot[i].width = raw ? w : 0;
+         b->snapshot[i].height = h;
+         if (raw)
+            memcpy(pixels + bytes, base, raw);
+         /* RGBA bytes are 0xRRGGBBAA words on this big-endian target. */
+         if (view->format != PIPE_FORMAT_B4G4R4X4_UNORM ||
+             !impact_rgb444(b, (uint32_t *)pixels, base, tex->stride[0], w, h))
+            util_format_read_4ub(view->format, pixels, 4*w, base, tex->stride[0],
+                                 0, 0, w, h);
+      }
       pipe_resource_reference(&b->source[i], view->texture);
       b->stamp[i] = tex->timestamp;
       b->texels += w*h;
@@ -155,9 +190,10 @@ sp_impact_free(struct impact_batch *b)
    if (b) {
       for (unsigned i = 0; i < HQ4_SCENE_TEXTURES; ++i) {
          pipe_resource_reference(&b->source[i], NULL);
-         free((void *)(uintptr_t)b->draw.textures[i].texels);
+         free(b->snapshot[i].pixels);
       }
       free(b->rgb444);
+      free(b->objects);
       free(b->materials);
       free(b->vertices);
       free(b->primitives);
@@ -168,8 +204,15 @@ sp_impact_free(struct impact_batch *b)
 static void
 impact_unlink(struct impact_batch *b)
 {
-   for (unsigned i = 0; i < HQ4_SCENE_TEXTURES; ++i)
+   for (unsigned i = 0; i < HQ4_SCENE_TEXTURES; ++i) {
       pipe_resource_reference(&b->source[i], NULL);
+      /* Retain only the slots used by this frame. A read may still
+       * need their immutable pixels to replay the scene below. */
+      if (!b->draw.scene.textures[i].texels) {
+         free(b->snapshot[i].pixels);
+         b->snapshot[i].pixels = NULL;
+      }
+   }
    b->color->impact = b->depth->impact = NULL;
    softpipe_resource(b->color->transfer[0]->resource)->held_rows = NULL;
    softpipe_resource(b->depth->transfer[0]->resource)->held_rows = NULL;
@@ -182,14 +225,14 @@ sp_impact_discard(struct softpipe_tile_cache *c, struct softpipe_tile_cache *z)
       impact_unlink(c->impact);
 }
 
-const struct hq4_frame *
+struct hq4_frame *
 sp_impact_frame(struct softpipe_tile_cache *c)
 {
    if (!c || !c->impact || c->impact->color != c)
       return NULL;
    struct impact_batch *b = c->impact;
-   struct hq4_frame *f = &b->draw.frame;
-   const struct hq4_texture *t = b->draw.textures;
+   struct hq4_frame *f = &b->draw.scene.frame;
+   const struct hq4_texture *t = b->draw.scene.textures;
    /* Keep the established ioctls for small frames. The loader will fall
     * back to swrast if either the DDX or kernel declines a larger one. */
    if (f->triangles > HQ4_MAX_TRIANGLES || t[HQ4_MAX_TEXTURES].texels)
@@ -197,6 +240,8 @@ sp_impact_frame(struct softpipe_tile_cache *c)
    for (unsigned i = 0; i < HQ4_MAX_TEXTURES; ++i)
       if (t[i].width > HQ4_MAX_SIDE || t[i].height > HQ4_MAX_SIDE)
          f->version = HQ4_SCENE_VERSION;
+   if (b->draw.count)
+      f->version = HQ4_LIT_VERSION;
    b->offered = true;
    return f;
 }
@@ -247,7 +292,7 @@ impact_half(const struct impact_batch *b, const struct impact_primitive *p,
    const struct edge *r = p->left ? side : major;
    for (int dy = 0; dy < side->lines; ++dy) {
       int y = (int)side->sy + dy;
-      if ((unsigned)y >= b->draw.frame.height)
+      if ((unsigned)y >= b->draw.scene.frame.height)
          continue;
       int start = (int)(l->sx + dy * l->dxdy);
       int end = (int)(r->sx + dy * r->dxdy);
@@ -255,14 +300,14 @@ impact_half(const struct impact_batch *b, const struct impact_primitive *p,
                                     y * b->color->transfer[0]->stride);
       uint32_t *depth = (uint32_t *)((uint8_t *)b->depth->transfer_map[0] +
                                     y * b->depth->transfer[0]->stride);
-      for (int x = MAX2(0, start); x < MIN2((int)b->draw.frame.width, end); ++x) {
+      for (int x = MAX2(0, start); x < MIN2((int)b->draw.scene.frame.width, end); ++x) {
          float fz = row_plane(&p->pos, 2, x, y);
          /* Match sp_quad_depth_test's binary32 conversion for Z24.
           * Bound the interpolant before converting, including NaN. */
          uint32_t z = mask == UINT32_MAX ? z32_from_float(fz) :
                       fz > 0 ? (uint32_t)(MIN2(fz, 1.0f) * (float)mask) : 0;
          uint32_t prior = depth[x] & mask;
-         if (z > prior || (z == prior && b->draw.frame.depth == HQ4_DEPTH_LESS))
+         if (z > prior || (z == prior && b->draw.scene.frame.depth == HQ4_DEPTH_LESS))
             continue;
          if (!(m->flags & HQ4_KEEP_Z))
             depth[x] = (depth[x] & ~mask) | z;
@@ -274,7 +319,7 @@ impact_half(const struct impact_batch *b, const struct impact_primitive *p,
             float q = row_plane(&p->coord, 3, x, y);
             float u = row_plane(&p->coord, 0, x, y) / q;
             float v = row_plane(&p->coord, 1, x, y) / q;
-            impact_modulate(&b->draw.textures[m->texture-1],
+            impact_modulate(&b->draw.scene.textures[m->texture-1],
                             isfinite(u) ? u : 0, isfinite(v) ? v : 0, rgba);
          }
          if (m->flags & HQ4_SRC_ALPHA) {
@@ -339,9 +384,17 @@ sp_impact_resolve(struct impact_batch *b)
    impact_unlink(b);
    sp_flush_tile_cache(b->color);
    sp_flush_tile_cache(b->depth);
-   for (unsigned i = 0; i < b->draw.frame.triangles; ++i) {
-      const struct hq4_material *m = &b->materials[i];
-      const struct impact_pending *saved = &b->primitives[i];
+   for (unsigned i = 0; i < b->draw.scene.frame.triangles; ++i) {
+      struct hq4_material *m = &b->materials[i];
+      struct impact_pending *saved = &b->primitives[i];
+      if (m->flags == HQ4_LIT) {
+         for (unsigned j = 0; j < 3; j++) {
+            const unsigned k = saved->tri.order[j];
+            impact_relight(b->objects->shader[m->texture - 1],
+                           b->vertices[3 * i + k].rgb, m->stq[k], saved->tri.v[j]);
+         }
+         m->texture = m->flags = 0;
+      }
       struct impact_primitive tri;
       const struct impact_primitive *p = &saved->point;
       if (!saved->pixel) {
@@ -357,12 +410,14 @@ sp_impact_resolve(struct impact_batch *b)
 static bool
 impact_reserve(struct impact_batch *b, unsigned count)
 {
-   /* Each call appends one triangle or up to four covered line pixels. */
-   if (b->draw.frame.triangles + count <= b->capacity)
+   /* Reserve a whole group before emitting its first triangle. */
+   if (b->draw.scene.frame.triangles + count <= b->capacity)
       return true;
-   if (b->capacity >= HQ4_SCENE_TRIANGLES)
+   if (count > HQ4_SCENE_TRIANGLES - b->draw.scene.frame.triangles)
       return false;
    unsigned n = b->capacity ? 2 * b->capacity : 128;
+   while (n < b->draw.scene.frame.triangles + count)
+      n *= 2;
    void *p = realloc(b->primitives, n * sizeof(*b->primitives));
    if (!p)
       return false;
@@ -371,12 +426,12 @@ impact_reserve(struct impact_batch *b, unsigned count)
    if (!v)
       return false;
    b->vertices = v;
-   b->draw.frame.vertices = (uintptr_t)v;
+   b->draw.scene.frame.vertices = (uintptr_t)v;
    void *m = realloc(b->materials, n * sizeof(*b->materials));
    if (!m)
       return false;
    b->materials = m;
-   b->draw.materials = (uintptr_t)m;
+   b->draw.scene.materials = (uintptr_t)m;
    b->capacity = n;
    return true;
 }
@@ -444,20 +499,18 @@ impact_begin(struct setup_context *s, const float **uniform, int *coord,
       if (z->impact)
          return NULL;
       batch->offered = false;
+      batch->draw.count = 0;
       batch->texels = 0;
-      for (unsigned i = 0; i < HQ4_SCENE_TEXTURES; ++i) {
-         free((void *)(uintptr_t)batch->draw.textures[i].texels);
-         batch->draw.textures[i] = (struct hq4_texture){0};
-      }
+      memset(batch->draw.scene.textures, 0, sizeof(batch->draw.scene.textures));
       batch->color = color;
       batch->depth = z;
-      batch->draw.frame.version = HQ4_FRAME_VERSION;
-      batch->draw.frame.triangles = 0;
-      batch->draw.frame.width = fb->width;
-      batch->draw.frame.height = fb->height;
-      batch->draw.frame.depth = depth;
+      batch->draw.scene.frame.version = HQ4_FRAME_VERSION;
+      batch->draw.scene.frame.triangles = 0;
+      batch->draw.scene.frame.width = fb->width;
+      batch->draw.scene.frame.height = fb->height;
+      batch->draw.scene.frame.depth = depth;
       for (unsigned j = 0; j < 3; j++)
-         batch->draw.frame.clear[j] = impact_rgb(color->clear_color.f[j]);
+         batch->draw.scene.frame.clear[j] = impact_rgb(color->clear_color.f[j]);
    }
    /* A repeated swap can reuse a frame. A subsequent partial draw
     * must instead extend the original Mesa image, including its depth.
@@ -466,7 +519,7 @@ impact_begin(struct setup_context *s, const float **uniform, int *coord,
       sp_impact_resolve(batch);
       return NULL;
    }
-   if (batch->depth != z || batch->draw.frame.depth != depth ||
+   if (batch->depth != z || batch->draw.scene.frame.depth != depth ||
        !impact_reserve(batch, line_pixels ? line_pixels : 1))
       return NULL;
    return batch;
@@ -474,7 +527,7 @@ impact_begin(struct setup_context *s, const float **uniform, int *coord,
 
 /* reuse is zero for a fresh triangle, one for an odd continuation
  * and two for an even one. Only the strip walker can prove reuse. */
-static bool
+static ALWAYS_INLINE bool
 impact_append(struct setup_context *s, struct impact_batch *batch,
               const float *uniform, int coord, unsigned reuse,
               const float (*a)[4], const float (*b)[4], const float (*c)[4])
@@ -486,7 +539,7 @@ impact_append(struct setup_context *s, struct impact_batch *batch,
    unsigned color_src = sp->setup_info.attrib[0].src_index;
    unsigned tex_src = coord < 0 ? 0 : sp->setup_info.attrib[coord].src_index;
    const float (*v[3])[4] = {a, b, c};
-   unsigned n = batch->draw.frame.triangles;
+   unsigned n = batch->draw.scene.frame.triangles;
    struct hq4_material *mat = &batch->materials[n];
    mat->flags = (sp->blend->rt[0].blend_enable ? HQ4_SRC_ALPHA : 0) |
                 (ds->depth.writemask ? 0 : HQ4_KEEP_Z);
@@ -541,7 +594,7 @@ impact_append(struct setup_context *s, struct impact_batch *batch,
          return false;
    }
    if (mat->flags || mat->texture)
-      batch->draw.frame.version = HQ4_MATERIAL_VERSION;
+      batch->draw.scene.frame.version = HQ4_MATERIAL_VERSION;
    struct impact_pending *saved = &batch->primitives[n];
    const float (*sorted[3])[4] = {s->vmin, s->vmid, s->vmax};
    saved->pixel = false;
@@ -557,7 +610,7 @@ impact_append(struct setup_context *s, struct impact_batch *batch,
    }
    if (uniform)
       COPY_4V(saved->tri.v[0][1], uniform);
-   ++batch->draw.frame.triangles;
+   ++batch->draw.scene.frame.triangles;
    if (n == 0) {
       color->impact = z->impact = batch;
       softpipe_resource(fb->cbufs[0]->texture)->held_rows = color;
@@ -580,10 +633,47 @@ impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
 
 static float calc_det(const float (*)[4], const float (*)[4], const float (*)[4]);
 
-/* Consume a prefix of one unindexed smooth draw. The draw state
- * is constant for this one call. Keep Mesa's own winding, culling and
- * edge setup. A gap (e.g. a culled triangle) needs three fresh vertices.
- * On any refusal resume ordinary setup at the first unconsumed triangle. */
+/* Walk one array or a series of independent strips. Each restart resets
+ * winding and vertex reuse. A prepared group has already reserved space
+ * for the whole call. A rejected triangle and its suffix still have to
+ * go through the ordinary draw path, exactly once. */
+static ALWAYS_INLINE unsigned
+impact_array(struct setup_context *s, const void *base, unsigned stride,
+             unsigned count, bool strip, struct impact_batch *ready, int coord)
+{
+   const unsigned cull = s->cull_face;
+   const bool ccw = s->softpipe->rasterizer->front_ccw;
+   struct impact_batch *batch = ready;
+   const float *uniform = NULL;
+   unsigned last = 0;
+   const uint8_t *input = base;
+   const unsigned step = strip ? 1 : 3;
+   for (unsigned i = 2; i < count; i += step, input += step * stride) {
+      const bool flip = strip && (i & 1);
+      const float (*a)[4] = (const float (*)[4])(input + flip * stride);
+      const float (*b)[4] = (const float (*)[4])(input + !flip * stride);
+      const float (*c)[4] = (const float (*)[4])(input + 2 * stride);
+      const float det = calc_det(a, b, c);
+      const unsigned face = ((det < 0) ^ ccw) ? PIPE_FACE_BACK : PIPE_FACE_FRONT;
+      if ((face & cull) || !setup_sort_vertices(s, det, a, b, c))
+         continue;
+      if (!ready) {
+         if (!batch) {
+            batch = impact_begin(s, &uniform, &coord, 0);
+            if (!batch || uniform || (strip && coord < 0))
+               return i;
+         } else if (!impact_reserve(batch, 1)) {
+            return i;
+         }
+      }
+      unsigned reuse = strip && last == i - 1 ? (flip ? 1 : 2) : 0;
+      if (!impact_append(s, batch, NULL, coord, reuse, a, b, c))
+         return i;
+      last = i;
+   }
+   return count;
+}
+
 unsigned
 sp_setup_impact_array(struct setup_context *s, const void *base,
                       unsigned stride, unsigned count, bool strip)
@@ -595,33 +685,67 @@ sp_setup_impact_array(struct setup_context *s, const void *base,
        !sp->framebuffer.cbufs[0] || !sp->framebuffer.cbufs[0]->texture ||
        !softpipe_resource(sp->framebuffer.cbufs[0]->texture)->impact_back)
       return 2;
+   return impact_array(s, base, stride, count, strip, NULL, -1);
+}
 
-   struct impact_batch *batch = NULL;
+/* The draw module has validated the full strip or quad run, transformed all
+ * vertices and checked clipping. Only smooth position / colour / texture
+ * groups can share setup. Keep the ordinary last-vertex convention. */
+bool
+sp_impact_groups(struct setup_context *s, const float (*p)[4],
+                 const uint16_t *lengths, unsigned runs, unsigned total)
+{
+   if (!s)
+      return false;
+   struct softpipe_context *sp = s->softpipe;
+   if (sp->no_rast || sp->rasterizer->rasterizer_discard ||
+       sp->rasterizer->flatshade || sp->rasterizer->flatshade_first ||
+       sp->vertex_info.size != 12 ||
+       sp->setup_info.attrib[0].interp != SP_INTERP_PERSPECTIVE ||
+       sp->setup_info.attrib[0].src_index != 1)
+      return false;
+
    const float *uniform = NULL;
    int coord = -1;
-   unsigned last = 0;
-   const uint8_t *input = base;
-   const unsigned step = strip ? 1 : 3;
-   for (unsigned i = 2; i < count; i += step, input += step * stride) {
-      const bool flip = strip && (i & 1);
-      const float (*a)[4] = (const float (*)[4])(input + flip * stride);
-      const float (*b)[4] = (const float (*)[4])(input + !flip * stride);
-      const float (*c)[4] = (const float (*)[4])(input + 2 * stride);
-      if (!setup_sort_vertices(s, calc_det(a, b, c), a, b, c))
-         continue;
-      if (!batch) {
-         batch = impact_begin(s, &uniform, &coord, 0);
-         if (!batch || uniform || (strip && coord < 0))
-            return i;
-      } else if (!impact_reserve(batch, 1)) {
-         return i;
+   struct impact_batch *batch = impact_begin(s, &uniform, &coord, 0);
+   if (!batch || uniform || coord < 0 ||
+       sp->setup_info.attrib[coord].src_index != 2 || !impact_reserve(batch, total))
+      return false;
+
+   if (!lengths) {
+      /* Complete, unindexed quads. Follow sp_vbuf_draw_arrays and
+       * keep vertex 3 last for triangles (0,1,3) and (1,2,3). */
+      for (unsigned i = 0; i < total; i += 4, p += 12) {
+         for (unsigned k = 0; k < 2; ++k) {
+            const float (*a)[4] = p + 3 * k;
+            const float (*b)[4] = a + 3;
+            const float (*c)[4] = p + 9;
+            if (batch) {
+               if (!setup_sort_vertices(s, calc_det(a, b, c), a, b, c))
+                  continue;
+               if (impact_append(s, batch, NULL, coord, 0, a, b, c))
+                  continue;
+               batch = NULL;
+            }
+            sp_setup_tri(s, a, b, c);
+         }
       }
-      unsigned reuse = strip && last == i - 1 ? (flip ? 1 : 2) : 0;
-      if (!impact_append(s, batch, NULL, coord, reuse, a, b, c))
-         return i;
-      last = i;
+      return true;
    }
-   return count;
+   for (unsigned j = 0; j < runs; ++j) {
+      unsigned n = lengths[j];
+      unsigned i = batch ? impact_array(s, p, 3 * sizeof(*p), n, true,
+                                        batch, coord) : 2;
+      if (i < n) {
+         /* A software draw can resolve and detach the pending batch. */
+         batch = NULL;
+         for (; i < n; ++i)
+            sp_setup_tri(s, p + 3 * (i - 2 + (i & 1)),
+                         p + 3 * (i - 1 - (i & 1)), p + 3 * i);
+      }
+      p += 3 * n;
+   }
+   return true;
 }
 
 /* Preserve softpipe's clipped Bresenham coverage, including the omitted
@@ -636,7 +760,7 @@ impact_line_quad(struct setup_context *s, const struct quad_header *q)
    struct impact_batch *b = impact_begin(s, &uniform, &coord, util_bitcount(q->inout.mask));
    if (!b)
       return false;
-   struct hq4_frame *f = &b->draw.frame;
+   struct hq4_frame *f = &b->draw.scene.frame;
    unsigned n = f->triangles;
    const unsigned flags = s->softpipe->depth_stencil->depth.writemask ? 0 : HQ4_KEEP_Z;
    for (unsigned j = 0; j < 4; ++j) {
@@ -686,5 +810,130 @@ impact_line_quad(struct setup_context *s, const struct quad_header *q)
    if (flags)
       f->version = HQ4_MATERIAL_VERSION;
    f->triangles = n;
+   return true;
+}
+
+/* Only predict coverage for a matrix product identical to the one
+ * GE11 uses. The calculation is column-major, in binary32, with
+ * separate multiply and add. */
+static inline bool
+impact_same_product(const float (*c)[4], const struct hq4_lighting *l)
+{
+   float p[4][4];
+   memcpy(p, l->projection, sizeof(p));
+   for (unsigned i = 0; i < 4; i++) {
+      const float *v = c[i+16];
+      for (unsigned j = 0; j < 4; j++) {
+         float t = p[0][j] * v[0];
+         t += p[1][j] * v[1];
+         t += p[2][j] * v[2];
+         t += p[3][j] * v[3];
+         if (t != c[i][j])
+            return false;
+      }
+   }
+   return true;
+}
+
+/* Queue independent XYZ+normal triangles or the two triangles of each
+ * smooth quad. Only projected screen positions survive for Mesa replay.
+ * Retain the shader and the original vertex data until unlink. */
+bool
+sp_impact_objects(struct setup_context *s, const struct hq4_lighting *l,
+                  const float (*c)[4], const float *base, unsigned p,
+                  const float (*pos)[4], unsigned count, bool both,
+                  const uint16_t *idx)
+{
+   struct softpipe_context *sp = s->softpipe;
+   const struct pipe_framebuffer_state *fb = &sp->framebuffer;
+   const struct pipe_viewport_state *vp = sp->viewports;
+   const struct pipe_rasterizer_state *rs = sp->rasterizer;
+   const float *uniform = NULL;
+   int coord = -1;
+   if (sp->no_rast || !rs || !sp->depth_stencil || !sp->blend ||
+       rs->rasterizer_discard || rs->flatshade ||
+       !sp->depth_stencil->depth.writemask || sp->blend->rt[0].blend_enable ||
+       sp->setup_info.attrib[0].interp != SP_INTERP_PERSPECTIVE ||
+       sp->setup_info.attrib[0].src_index != 1 ||
+       vp->scale[0] != fb->width * 0.5f || vp->scale[1] != fb->height * -0.5f ||
+       vp->translate[0] != fb->width * 0.5f || vp->translate[1] != fb->height * 0.5f ||
+       vp->scale[2] != 0.5f || vp->translate[2] != 0.5f)
+      return false;
+   struct impact_batch *b = impact_begin(s, &uniform, &coord, 0);
+   const bool quads = both && !idx;
+   const bool test_samples = fb->width <= 1280 && fb->height <= 1024 &&
+                             impact_same_product(c, l);
+   const unsigned tris = count / (quads ? 2 : 3);
+   if (!b || uniform || coord >= 0 || !impact_reserve(b, tris))
+      return false;
+   if (!b->objects) {
+      b->objects = malloc(sizeof(*b->objects));
+      if (!b->objects)
+         return false;
+      b->draw.lighting = (uintptr_t)b->objects->state;
+   }
+   unsigned index = b->draw.count;
+   const size_t size = sizeof(b->objects->shader[0]);
+   if (!index || memcmp(b->objects->shader[index - 1], c, size) ||
+       memcmp(&b->objects->state[index - 1], l, sizeof(*l))) {
+      if (index >= HQ4_MAX_LIGHTING)
+         return false;
+      b->objects->state[index] = *l;
+      memcpy(b->objects->shader[index], c, size);
+      index++;
+   }
+   const bool reverse = rs->front_ccw ^ (rs->cull_face == PIPE_FACE_FRONT);
+   const unsigned first = b->draw.scene.frame.triangles;
+   const float scale = 2.0f / fb->height;
+   for (unsigned t = 0; t < tris; ++t) {
+      /* Softpipe's quads use the (0,1,3), (1,2,3) diagonal. */
+      const unsigned j = quads ? (t / 2) * 4 + (t & 1) : 3 * t;
+      const float (*v[3])[4] = {
+         pos + (idx ? idx[j] : j),
+         pos + (idx ? idx[j + 1] : j + 1),
+         pos + (idx ? idx[j + 2] : j + 2 + (quads && !(t & 1)))
+      };
+      const float det = calc_det(v[0], v[1], v[2]);
+      if (!both && (det < 0) != reverse)
+         continue;
+      if (test_samples &&
+          (impact_unsampled((*v[0])[1], (*v[1])[1], (*v[2])[1]) ||
+           impact_unsampled((*v[0])[0], (*v[1])[0], (*v[2])[0])) &&
+          (*v[0])[3] <= 65536 && (*v[1])[3] <= 65536 && (*v[2])[3] <= 65536)
+         continue;
+      if (!setup_sort_vertices(s, det, v[0], v[1], v[2]))
+         continue;
+      const bool flip = both && (rs->front_ccw ? det > 0 : det < 0);
+      const unsigned n = b->draw.scene.frame.triangles++;
+      struct hq4_material *m = &b->materials[n];
+      m->flags = HQ4_LIT;
+      m->texture = index;
+      struct impact_pending *saved = &b->primitives[n];
+      saved->pixel = false;
+      saved->tri.oneoverarea = s->oneoverarea;
+      saved->tri.uniform = false;
+      const float (*sorted[3])[4] = { s->vmin, s->vmid, s->vmax };
+      for (unsigned k = 0; k < 3; ++k) {
+         /* The packed record is either position, normal or the reverse. */
+         const float *src = base + 6 * (v[k] - pos);
+         struct hq4_vertex *obj = &b->vertices[3 * n + k];
+         obj->xyz[0] = obj->xyz[2] = 0;
+         obj->xyz[1] = fui(CLAMP(1.0f - scale * (*v[k])[1], -1.0f, 1.0f));
+         memcpy(obj->rgb, src + p, sizeof(obj->rgb));
+         for (unsigned d = 0; d < 3; d++)
+            m->stq[k][d] = fui(src[3 - p + d]) ^ (flip ? 0x80000000u : 0);
+         m->alpha[k] = fui(1.0f);
+         COPY_4V(saved->tri.v[k][0], sorted[k][0]);
+         saved->tri.order[k] = sorted[k] == v[0] ? 0 : sorted[k] == v[1] ? 1 : 2;
+      }
+   }
+   if (first != b->draw.scene.frame.triangles) {
+      b->draw.count = index;
+      if (!first) {
+         b->color->impact = b->depth->impact = b;
+         softpipe_resource(fb->cbufs[0]->texture)->held_rows = b->color;
+         softpipe_resource(fb->zsbuf->texture)->held_rows = b->depth;
+      }
+   }
    return true;
 }

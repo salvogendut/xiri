@@ -23,7 +23,8 @@ def check_present(lab, ci, out, board):
     tram = board == 'highimpact'
     windows = [(117, 203, 413, 239)] * 2 + [(867, 785, 413, 239)] + [(0, 0, 896, 696)] * 4
     windows += [(867, 785, 413, 239)] * 9
-    order = [*range(9), 14, 15]
+    windows.append(windows[0])
+    order = [16, *range(9), 14, 15]
     if tram:
         order.extend(range(9, 14))
     for i in order:
@@ -66,7 +67,9 @@ def check_present(lab, ci, out, board):
             }[i]
             samples[x+w//2, y+h//2] = centre
             samples[x+w//2, y+h-1] = bottom
-        if i >= 7:
+        if i == 0 and observed != cases[0]:
+            raise ValueError('GE lighting changed the reference triangle or its depth')
+        if 7 <= i <= 15:
             black, white = (0, 0, 0), (255, 255, 255)
             samples[x, y] = samples[x+w-1, y+h-1] = black
             samples[x+w//2, y+h-1] = black
@@ -96,8 +99,9 @@ def check_present(lab, ci, out, board):
     # all 32 repeat, 31 survive a single edit and 1 survives each move.
     loads = 36 + 1 + 31 * 2 if tram else 0
     reused = 32 + 31 + 1 * 2 if tram else 0
+    wait(r'hq4fb0 GE lit +1 +.*')
     wait(fr'hq4fb0 GE loads +{loads} +.*')
     wait(fr'hq4fb0 GE reused +{reused} +.*')
     elapsed = int(re.search(r'PRESENT_MS (\d+)', lab.serial_text()[start:])[1])
     return dict(mapped_xrgb_sha256=cases, repeated_frames=30, milliseconds=elapsed,
-                source_alpha=True, tram=tram, loaded_images=loads, reused_images=reused)
+                lit_triangles=1, source_alpha=True, tram=tram, loaded_images=loads, reused_images=reused)

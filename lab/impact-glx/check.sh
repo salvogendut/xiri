@@ -19,6 +19,10 @@ counts() {
     vmstat -ev | awk '/^hq4fb0 GE blended / {b=$4} /^hq4fb0 GE textured / {t=$4}
         END {if (b=="" || t=="") exit 1; print b,t}'
 }
+object_counts() {
+    vmstat -ev | awk '/^hq4fb0 GE lit / {l=$4} /^hq4fb0 GE retained / {r=$4}
+        END {if (l=="" || r=="") exit 1; print l,r}'
+}
 for mode in stock impact; do
     mkdir "$mode"
     cd "$work/$mode"
@@ -43,8 +47,12 @@ for mode in stock impact; do
     "$dir/glx-materials" || { tail -15 server.out; exit 1; }
     after=$(counts)
     "$dir/glx-packed" || { tail -15 server.out; exit 1; }
+    lit_before=$(object_counts)
+    XIRI_OBJECT_PROBE=1 "$dir/glx-materials" || { tail -15 server.out; exit 1; }
+    lit_after=$(object_counts)
     if [ "$mode" = stock ]; then
         test "$before" = "$after"
+        test "$lit_before" = "$lit_after"
     fi
     if [ "$mode" = impact ]; then
         # A stock Xorg can otherwise shadow the private module's decoder
@@ -68,7 +76,9 @@ for mode in stock impact; do
             }
         done
         echo IMPACT_LIGHTING_PASS
-        for path in 'cull ' 'face batch 0 ' 'face batch 1 ' 'strip group '; do
+        for path in 'cull ' 'face batch 0 ' 'face batch 1 ' 'strip group ' \
+                    'strip restart active' 'shared strip setup active' \
+                    'shared quad setup active'; do
             grep -q "IMPACT GLX $path" server.out || {
                 echo "Missing IMPACT GLX $path"
                 grep 'IMPACT GLX' server.out
@@ -99,7 +109,8 @@ for mode in stock impact; do
             print "IMPACT_PACKED", accelerated+0, software+0
             if (accelerated!=3 || software!=3) exit 1
         }' server.out
-        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin materials.bin packed.bin motion.bin; do
+        echo "$lit_before $lit_after" | awk '{print "IMPACT_OBJECTS", $3-$1, $4-$2}'
+        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin materials.bin packed.bin motion.bin objects.bin; do
             test -s "$file"
             cmp "../stock/$file" "$file"
             sha256 "$file"
