@@ -145,6 +145,26 @@ transform_dot(const float *a, const float *b)
    return a[2] * b[2] + t;
 }
 
+/* Keep LIT's diffuse test, base and exponent bounds. A shininess of
+ * one needs only the base. With all specular coefficients zero the
+ * product is signed zero as long as the factor is finite. For positive
+ * exponents up to 128, 1.5 is a conservative upper bound on the base. */
+static inline float
+transform_specular(float diffuse, float halfway, float power, const float *rgb)
+{
+   if (!(diffuse > 0.0f))
+      return 0.0f;
+   const float base = MAX2(halfway, 0.0f);
+   if (power == 1.0f)
+      return base;
+   if (power == 0.0f)
+      return 1.0f;
+   if (power > 0.0f && base <= 1.5f && rgb[0] == 0.0f &&
+       rgb[1] == 0.0f && rgb[2] == 0.0f)
+      return 0.0f;
+   return powf(base, MAX2(MIN2(power, 128.0f), -128.0f));
+}
+
 /* Mirror micro_mul/mad, exec_dp3, exec_lit and the final color clamp in
  * this build, including the original alpha and the order of the additions.
  */
@@ -156,15 +176,14 @@ transform_light(const float *normal, const float (*c)[4], unsigned lights,
     * six constant vectors for each directional light. */
    float inv = 1.0f / sqrtf(fabsf(transform_dot(normal, normal)));
    float n[3] = { normal[0] * inv, normal[1] * inv, normal[2] * inv };
-   float power = MIN2(c[0][0], 128.0f);
+   float power = c[0][0];
    unsigned k;
    COPY_4V(out, c[1]);
    for (unsigned j = 0; j < lights; ++j) {
       const float (*light)[4] = c + 2 + 6*j;
       float diffuse = transform_dot(n, light[0]);
       float halfway = transform_dot(n, light[2]);
-      float specular = diffuse > 0.0f ?
-         powf(MAX2(halfway, 0.0f), MAX2(power, -128.0f)) : 0.0f;
+      float specular = transform_specular(diffuse, halfway, power, light[5]);
       for (k = 0; k < 3; ++k) {
          float t = light[3][k] + out[k];
          t = MAX2(diffuse, 0.0f) * light[4][k] + t;

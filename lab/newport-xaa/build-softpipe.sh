@@ -95,6 +95,7 @@ if "$impact"; then
     hq4="$script_dir/../impact-glx"
     (cd "$gallium/.." && sha256sum -c "$hq4/mesa-inputs.sha256")
     cp "$hq4/impact-loader.h" "$hq4/impact-mesa.h" "$hq4/impact-texture.h" \
+        "$hq4/impact-words.h" \
         "$hq4/impact-vbo.h" "$hq4/impact-light.h" "$hq4/impact-polygons.h" \
         "$NETBSDSRCDIR/sys/arch/sgimips/dev/hq4io.h" "$gallium/include/"
     (cd "$gallium/.." && GIT_CEILING_DIRECTORIES="$stage" git apply "$hq4/impact-mesa.patch")

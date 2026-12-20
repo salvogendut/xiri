@@ -536,7 +536,7 @@
     if (!input || !r->draw_arrays)
        return false;
     draw_do_flush(draw, DRAW_FLUSH_BACKEND);
-@@ -108,44 +111,50 @@
+@@ -108,44 +111,51 @@
     const struct pipe_vertex_element *e = draw->pt.vertex_element;
     const unsigned step = draw->pt.vertex_buffer[0].stride / sizeof(float);
     bool complete = true;
@@ -590,7 +590,8 @@
 -         break;
 +         if (slots >= 2) {
 +            const float *n = input + e[1].src_offset / sizeof(float);
-+            if (!last || memcmp(last, n, 12)) {
++            if (!last || fui(last[0]) != fui(n[0]) || fui(last[1]) != fui(n[1]) ||
++                fui(last[2]) != fui(n[2])) {
 +               transform_color(evs->kind, n, constants, draw->rasterizer->clamp_vertex_color, lit);
 +               last = n;
 +            }
@@ -623,7 +624,7 @@
     }
     if (complete && evs->audit) {
        /* Run the ordinary path as well. Compare the packed output after
-@@ -189,5 +198,6 @@
+@@ -189,5 +199,6 @@
     evs->expected_count = 0;
     unsigned n = ++evs->checked_batches;
     if (!(n & (n - 1)))

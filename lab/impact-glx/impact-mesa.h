@@ -5,6 +5,7 @@
  */
 #include "hq4io.h"
 #include "impact-texture.h"
+#include "impact-words.h"
 
 struct impact_primitive {
    struct edge major, bottom, top;
@@ -34,6 +35,7 @@ struct impact_batch {
    struct hq4_vertex *vertices;
    struct impact_pending *primitives;
    unsigned capacity, texels;
+   uint32_t *rgb444;
    bool offered;
    struct softpipe_tile_cache *color, *depth;
 };
@@ -85,6 +87,30 @@ impact_blend(const struct pipe_rt_blend_state *rt)
            rt->alpha_dst_factor == PIPE_BLENDFACTOR_INV_SRC_ALPHA);
 }
 
+/* A big-endian B4G4R4X4 texel is 0xXRGB. Expand the twelve colour
+ * bits to 0xRRGGBBFF once per back buffer. Fall back to the regular
+ * converter for small or unaligned images and on allocation failure. */
+static bool
+impact_rgb444(struct impact_batch *b, uint32_t *dst, const uint8_t *base,
+              unsigned stride, unsigned w, unsigned h)
+{
+   if (w * h < 4096 || (((uintptr_t)base | stride) & 1))
+      return false;
+   if (!b->rgb444) {
+      b->rgb444 = malloc(4096 * sizeof(*b->rgb444));
+      if (!b->rgb444)
+         return false;
+      for (unsigned j = 0; j < 4096; ++j)
+         b->rgb444[j] = impact_expand_rgb444(j);
+   }
+   for (unsigned y = 0; y < h; ++y) {
+      const uint16_t *src = (const uint16_t *)(base + y * stride);
+      for (unsigned x = 0; x < w; ++x)
+         *dst++ = b->rgb444[src[x] & 4095];
+   }
+   return true;
+}
+
 /* Keep an immutable image for fallback, even if the client replaces or
  * deletes the texture before a swap or read. Hold a resource reference
  * until unlink so recycling a pointer cannot alias a different texture. */
@@ -109,9 +135,11 @@ impact_snapshot(struct impact_batch *b, const struct softpipe_context *sp)
       if (!pixels)
          return 0;
       /* RGBA bytes are 0xRRGGBBAA words on this big-endian target. */
-      util_format_read_4ub(view->format, pixels, 4*w,
-                           (const uint8_t *)tex->data + tex->level_offset[0],
-                           tex->stride[0], 0, 0, w, h);
+      const uint8_t *base = (const uint8_t *)tex->data + tex->level_offset[0];
+      if (view->format != PIPE_FORMAT_B4G4R4X4_UNORM ||
+          !impact_rgb444(b, (uint32_t *)pixels, base, tex->stride[0], w, h))
+         util_format_read_4ub(view->format, pixels, 4*w, base, tex->stride[0],
+                              0, 0, w, h);
       pipe_resource_reference(&b->source[i], view->texture);
       b->stamp[i] = tex->timestamp;
       b->texels += w*h;
@@ -129,6 +157,7 @@ sp_impact_free(struct impact_batch *b)
          pipe_resource_reference(&b->source[i], NULL);
          free((void *)(uintptr_t)b->draw.textures[i].texels);
       }
+      free(b->rgb444);
       free(b->materials);
       free(b->vertices);
       free(b->primitives);
@@ -454,6 +483,8 @@ impact_append(struct setup_context *s, struct impact_batch *batch,
    const struct pipe_framebuffer_state *fb = &sp->framebuffer;
    struct softpipe_tile_cache *color = batch->color, *z = batch->depth;
    const struct pipe_depth_stencil_alpha_state *ds = sp->depth_stencil;
+   unsigned color_src = sp->setup_info.attrib[0].src_index;
+   unsigned tex_src = coord < 0 ? 0 : sp->setup_info.attrib[coord].src_index;
    const float (*v[3])[4] = {a, b, c};
    unsigned n = batch->draw.frame.triangles;
    struct hq4_material *mat = &batch->materials[n];
@@ -471,9 +502,9 @@ impact_append(struct setup_context *s, struct impact_batch *batch,
          continue;
       }
       const float *pos = v[i][0];
-      const float *rgb = uniform ? uniform : v[i][sp->setup_info.attrib[0].src_index];
+      const float *rgb = uniform ? uniform : v[i][color_src];
       if (coord >= 0) {
-         const float *tc = v[i][sp->setup_info.attrib[coord].src_index];
+         const float *tc = v[i][tex_src];
          union fi u = { .f = tc[0]*pos[3] }, t = { .f = tc[1]*pos[3] };
          union fi q = { .f = tc[3]*pos[3] };
          if (!(q.f >= 1.0f/65536 && q.f <= 65536 && fabsf(u.f) <= 65536 &&
@@ -483,17 +514,23 @@ impact_append(struct setup_context *s, struct impact_batch *batch,
          mat->stq[i][1] = t.ui;
          mat->stq[i][2] = q.ui;
       }
-      if (!isfinite(rgb[3]))
+      /* The GE takes binary32 words. Values in [0,1] already have
+       * the required encoding. Preserve the existing rejection of
+       * non-finite colours and the clipping tolerance at +/-1. */
+      uint32_t color[4];
+      for (unsigned k = 0; k < 4; ++k)
+         color[k] = fui(rgb[k]);
+      if (!impact_rgba_words(color))
          return false;
-      mat->alpha[i] = impact_rgb(rgb[3]);
-      float xyz[3] = {2 * pos[0] / fb->width - 1, 1 - 2 * pos[1] / fb->height,
-                      2 * pos[2] - 1};
+      mat->alpha[i] = color[3];
+      uint32_t xyz[3] = { fui(2 * pos[0] / fb->width - 1),
+                          fui(1 - 2 * pos[1] / fb->height),
+                          fui(2 * pos[2] - 1) };
       for (unsigned j = 0; j < 3; j++) {
-         if (!(xyz[j] >= -1.00001f && xyz[j] <= 1.00001f) || !isfinite(rgb[j]))
+         if (!impact_clip_word(&xyz[j], fui(1.00001f)))
             return false;
-         union fi f = { .f = CLAMP(xyz[j], -1, 1) };
-         out->xyz[j] = f.ui;
-         out->rgb[j] = impact_rgb(rgb[j]);
+         out->xyz[j] = xyz[j];
+         out->rgb[j] = color[j];
       }
    }
    /* Acquire a reference only after all fallible vertex checks. A rejected
@@ -514,16 +551,18 @@ impact_append(struct setup_context *s, struct impact_batch *batch,
       float (*dst)[4] = saved->tri.v[i];
       COPY_4V(dst[0], sorted[i][0]);
       if (!uniform)
-         COPY_4V(dst[1], sorted[i][sp->setup_info.attrib[0].src_index]);
+         COPY_4V(dst[1], sorted[i][color_src]);
       if (coord >= 0)
-         COPY_4V(dst[2], sorted[i][sp->setup_info.attrib[coord].src_index]);
+         COPY_4V(dst[2], sorted[i][tex_src]);
    }
    if (uniform)
       COPY_4V(saved->tri.v[0][1], uniform);
    ++batch->draw.frame.triangles;
-   color->impact = z->impact = batch;
-   softpipe_resource(fb->cbufs[0]->texture)->held_rows = color;
-   softpipe_resource(fb->zsbuf->texture)->held_rows = z;
+   if (n == 0) {
+      color->impact = z->impact = batch;
+      softpipe_resource(fb->cbufs[0]->texture)->held_rows = color;
+      softpipe_resource(fb->zsbuf->texture)->held_rows = z;
+   }
    return true;
 }
 

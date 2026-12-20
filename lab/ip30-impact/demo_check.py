@@ -30,8 +30,11 @@ SCENES = {
                lambda r, g, b: r > 50 and r > 2*g and r > 2*b),
     'Sphere': ('Gouraud, Amb', (24, 22, 486, 488), 90000,
                lambda r, g, b: b > 110 and b > 1.3*r and b > 1.3*g),
+    # One pixel of the teal case reads (8, 74, 82) on a linear display
+    # and (33, 123, 131) through the IRIX 6.5.30f Xsgi gamma ramp.
     'Shuttle': ('./shuttle', (94, 54, 432, 352), 18000,
-                lambda r, g, b: g > 42 and b > 42 and r < 20),
+                lambda r, g, b: (g > 42 and b > 42 and r < 20) or
+                (r < 55 and g > 100 and b > 112 and b > g > 2*r)),
     'VKI': ('Pthreads Viewer', (45, 204, 573, 347), 8000,
             lambda r, g, b: r > 175 and g > 175 and b > 235),
     'OctaneIntro': ('Octane"', (160, 136, 786, 588), 12000,

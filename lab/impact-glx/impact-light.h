@@ -167,13 +167,7 @@ point_normalize(float *v)
 static inline void
 point_add(float *out, const float (*light)[4], float power, float x, float y)
 {
-   /* For 0 <= power <= 128 and 0 <= base <= 1.5, the specular
-    * factor is finite and nonnegative. Preserve the signed zero in
-    * the product when all three specular coefficients are zero. */
-   float spec = 0.0f;
-   if (x > 0.0f && !(power >= 0.0f && y <= 1.5f && isfinite(y) &&
-                     light[2][0] == 0.0f && light[2][1] == 0.0f && light[2][2] == 0.0f))
-      spec = powf(MAX2(y, 0.0f), MAX2(MIN2(power, 128.0f), -128.0f));
+   float spec = transform_specular(x, y, power, light[2]);
    for (unsigned k = 0; k < 3; ++k) {
       float t = light[0][k] + out[k];
       t = MAX2(x, 0.0f) * light[1][k] + t;

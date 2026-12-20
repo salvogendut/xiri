@@ -18,14 +18,20 @@ with patch.object(sys, 'path', [str(ROOT/'scripts'), *sys.path]):
     MEDIA = runpy.run_path(str(LAB/'graphics_media.py'))
 
 
-@unittest.skipUnless(which('cc'), 'GLX dispatch check needs a host C compiler')
+@unittest.skipUnless(which('cc'), 'GLX checks need a host C compiler')
 class VectorDispatchTests(unittest.TestCase):
-    def test_exact_native_lengths_and_swapped_fallback(self):
+    def run_check(self, name):
         with TemporaryDirectory() as work:
-            program = Path(work) / 'check-dispatch'
+            program = Path(work) / name
             subprocess.run(['cc', '-std=c99', '-O2', '-Wall', '-Wextra', '-Werror',
-                            ROOT/'lab/impact-glx/check-dispatch.c', '-o', program], check=True)
+                            ROOT/f'lab/impact-glx/{name}.c', '-o', program], check=True)
             subprocess.run([program], check=True)
+
+    def test_exact_native_lengths_and_swapped_fallback(self):
+        self.run_check('check-dispatch')
+
+    def test_impact_color_packing_and_clip_boundaries(self):
+        self.run_check('check-words')
 
 
 class GraphicsMediaTests(unittest.TestCase):
@@ -319,8 +325,9 @@ class GraphicsDisplayTests(unittest.TestCase):
         check = self.timing()['check_motion']
         for name, origin, colour, box in (
                 ('Shuttle', (32, 32), (8, 93, 97), (140, 110, 180, 150)),
+                ('Shuttle', (32, 32), (33, 123, 131), (140, 110, 180, 150)),
                 ('OctaneIntro', (100, 100), (150, 100, 100), (500, 400, 540, 440))):
-            with self.subTest(name=name):
+            with self.subTest(name=name, colour=colour):
                 first = Image.new('RGB', (1280, 1024), colour)
                 last = first.copy()
                 last.paste('white', (0, 0, 1280, 32))
