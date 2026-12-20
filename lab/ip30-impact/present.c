@@ -78,6 +78,8 @@ large_scene(int fd, uint32_t *fb)
 		    ((i % 16) << 24 | (i / 16) << 16 | (15 - i % 16) << 8) * 17 + 255;
 		for (unsigned j = 0; j < w*h; j++)
 			pixels[off++] = c;
+		if (i == 31)
+			pixels[off - w*h + 64*w + 64] = 0xc13e87ff;
 		for (unsigned j = 0; j < 2; j++) {
 			unsigned t = 2*i + j;
 			m[t].texture = i + 1;
@@ -91,7 +93,10 @@ large_scene(int fd, uint32_t *fb)
 					{ ONE, ONE, ONE }
 				};
 				m[t].alpha[k] = ONE;
-				m[t].stq[k][0] = m[t].stq[k][1] = HALF;
+				/* Aim at the texel centre, away from a nearest
+				 * sampling boundary, for the single-texel edit. */
+				m[t].stq[k][0] = m[t].stq[k][1] =
+				    i == 31 ? 0x3f010000 : HALF;
 				m[t].stq[k][2] = ONE;
 			}
 		}
@@ -123,10 +128,34 @@ large_scene(int fd, uint32_t *fb)
 	BAD_SCENE(E2BIG);
 	for (unsigned i = 0; i < 32; i++)
 		*(uint32_t *)(uintptr_t)p.textures[i].texels ^= 1;
-#undef BAD_SCENE
 	if (ioctl(fd, HQ4IO_SCENE, &p))
 		err(1, "large scene");
 	capture(fb, &p.frame, 10);
+
+	/* A failed copy near the end must leave the entire old layout
+	 * usable. Repeat the scene, then change just the sampled texel
+	 * of the last image without changing its address or dimensions. */
+	uint64_t last = p.textures[31].texels;
+	p.textures[31].texels = 1;
+	BAD_SCENE(EFAULT);
+	p.textures[31].texels = last;
+#undef BAD_SCENE
+	if (ioctl(fd, HQ4IO_SCENE, &p))
+		err(1, "repeated scene");
+	uint32_t *texels = (uint32_t *)(uintptr_t)last;
+	texels[64 * 128 + 64] = 0x1af347ff;
+	if (ioctl(fd, HQ4IO_SCENE, &p))
+		err(1, "changed texel");
+	capture(fb, &p.frame, 11);
+
+	/* Expanding the second image to RGBA8 moves every following
+	 * image. Only the first slot can stay resident in either direction. */
+	for (int i = 12; i <= 13; i++) {
+		*(uint32_t *)(uintptr_t)p.textures[1].texels ^= 1;
+		if (ioctl(fd, HQ4IO_SCENE, &p))
+			err(1, "relocated scene");
+		capture(fb, &p.frame, i);
+	}
 	free(pixels);
 }
 
