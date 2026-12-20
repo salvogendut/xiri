@@ -33,6 +33,9 @@ class VectorDispatchTests(unittest.TestCase):
     def test_impact_color_packing_and_clip_boundaries(self):
         self.run_check('check-words')
 
+    def test_strip_restart_boundaries_and_fallback(self):
+        self.run_check('check-strips')
+
 
 class GraphicsMediaTests(unittest.TestCase):
     def setUp(self):
@@ -342,6 +345,33 @@ class GraphicsDisplayTests(unittest.TestCase):
         for scene in scenes.values():
             scene['ge']['textured'] = 0
         check(result, False)
+
+    def test_shuttle_poses_hash_only_the_model_and_release_the_mouse(self):
+        from PIL import Image
+        poses = self.timing()['shuttle_poses']
+        guest = Mock()
+        frame = Image.new('RGB', (350, 350))
+        with patch('time.sleep'):
+            def sample(label):
+                frame.putpixel((49, 49), (len(label), 0, 0))
+                if label.startswith('pose'):
+                    frame.putpixel((50, 50), (int(label[-2:]), 0, 0))
+                return frame
+
+            result = poses(guest, sample, 50, 50)
+            hashes = result['pose_rgb_sha256']
+            self.assertEqual(len(hashes), 13)
+            self.assertEqual(hashes[0], hashlib.sha256(bytes(300*300*3)).hexdigest())
+            self.assertEqual(hashes[0], hashes[1])
+            self.assertEqual(len(set(hashes)), 12)
+            guest.monitor.assert_called_with('ps2 mouse 0 0 0')
+            with self.assertRaisesRegex(ValueError, 'distinct'):
+                poses(guest, lambda label: frame, 50, 50)
+            broken = Mock(side_effect=[frame, OSError('capture failed')])
+            guest.reset_mock()
+            with self.assertRaises(OSError):
+                poses(guest, broken, 50, 50)
+            guest.monitor.assert_called_with('ps2 mouse 0 0 0')
 
     def test_scene_motion_requires_visible_models_and_an_interior_change(self):
         from PIL import Image

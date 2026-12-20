@@ -119,6 +119,7 @@ def check(lab, ci, out, observer=None, board=None):
         raise ValueError(f'unexpected IMPACT display at {name}')
 
     wait('IMPACT_LIGHTING_PASS')
+    wait('IMPACT_MOTION_PASS')
     wait('IMPACT_POLYGON_PASS')
     wait('IMPACT_SPLIT_PASS')
     materials = wait(r'IMPACT_MATERIALS (\d+) (\d+)')
@@ -135,7 +136,8 @@ def check(lab, ci, out, observer=None, board=None):
     digests = dict(re.findall(r'SHA256 \(([^)]+)\) = ([a-f0-9]{64})',
                               lab.serial_text()[start:lab.offset]))
     if set(digests) != {'back.rgba', 'back.z', 'screen.rgb', 'z32-scenes.bin',
-                        'color-scenes.bin', 'rows.bin', 'materials.bin', 'packed.bin'}:
+                        'color-scenes.bin', 'rows.bin', 'materials.bin', 'packed.bin',
+                        'motion.bin'}:
         raise ValueError('missing GLX readback checksums')
     for label, powers in [('DEFAULT', (1, 1, 1)), ('CUSTOM', (1.7, 1.2, 2)), ('RESET', (1, 1, 1))]:
         wait('IMPACT_GAMMA_' + label)

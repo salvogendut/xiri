@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Measure visible motion in original SGI demos on an isolated IRIS display."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -110,7 +111,31 @@ def check_motion(name, start, end, left, top, channel_span=0):
     return changed
 
 
-def measure_scene(guest, out, observer, name, x, y, position, stock):
+def shuttle_poses(guest, snapshot, ox, oy):
+    """Compare successive builds at fixed orientations, outside the speed test."""
+    steps = ((0, 0), (8, 0), (16, 0), (4, -12), (-20, 5), (-15, 30),
+             (-31, 5), (-18, -5), (30, 14), (0, -26), (8, 12), (18, -23))
+
+    def digest(label):
+        body = snapshot(label).crop((ox, oy, ox+300, oy+300))
+        return hashlib.sha256(body.tobytes()).hexdigest()
+
+    images = [digest('rest')]
+    guest.monitor('ps2 mouse 0 0 1')
+    try:
+        for i, (dx, dy) in enumerate(steps):
+            if dx or dy:
+                guest.monitor(f'ps2 mouse {dx} {dy} 1')
+            time.sleep(1.7)
+            images.append(digest(f'pose-{i:02}'))
+    finally:
+        guest.monitor('ps2 mouse 0 0 0')
+    if len(set(images)) < 10:
+        raise ValueError('too few distinct Shuttle poses for a comparison')
+    return dict(pose_rgb_sha256=images, steps=steps)
+
+
+def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False):
     click(guest, x+742, y-13)
     dx, dy = position
     click(guest, x+dx, y+dy, 2)
@@ -139,23 +164,27 @@ def measure_scene(guest, out, observer, name, x, y, position, stock):
             raise TimeoutError(f'{name} never displayed its model')
         time.sleep(.5)
     before = counters(guest)
-    trace = out / f'{name}.trace'
-    events = observe(guest, out, observer, trace, ox, oy, WARMUP+SAMPLE, rate)
-    final = snapshot('after')
+    if poses:
+        motion = shuttle_poses(guest, snapshot, ox, oy)
+    else:
+        trace = out / f'{name}.trace'
+        events = observe(guest, out, observer, trace, ox, oy, WARMUP+SAMPLE, rate)
+        final = snapshot('after')
     after = counters(guest)
     delta = {key: value-before[key] for key, value in after.items()}
     if stock and any(delta.values()):
         raise ValueError(f'unexpected GE usage with stock Mesa: {delta}')
-    motion = visible_rgb(trace, seconds=SAMPLE, minimum=0, warmup=WARMUP, report_span=True)
-    changed = check_motion(name, initial, final, left, top, motion['channel_span'])
+    if not poses:
+        motion = visible_rgb(trace, seconds=SAMPLE, minimum=0, warmup=WARMUP, report_span=True)
+        changed = check_motion(name, initial, final, left, top, motion['channel_span'])
+        motion.update(events=events, warmup_seconds=WARMUP, changed_pixels=changed)
     guest.command(f'xkill -id {client} && xdpyinfo >/dev/null')
     guest.wait_for(f'! xwininfo -id {client} >/dev/null 2>&1', 35)
     time.sleep(2)
-    return dict(origin=[left, top], region=[ox, oy], events=events, warmup_seconds=WARMUP,
-                changed_pixels=changed, ge=delta, **motion)
+    return dict(origin=[left, top], region=[ox, oy], ge=delta, **motion)
 
 
-def exercise(lab, out, record, observer, stock, scenes=()):
+def exercise(lab, out, record, observer, stock, scenes=(), poses=False):
     lab.start(boot=False)
     lab.wait('Starting xdm.', 360)
     if stock:
@@ -176,7 +205,7 @@ def exercise(lab, out, record, observer, stock, scenes=()):
     if scenes:
         positions = catalog(record['components'])
         result = {'scenes': {name: measure_scene(guest, out, observer, name, x, y,
-                                                  positions[name], stock)
+                                                  positions[name], stock, poses)
                              for name in scenes}}
     else:
         result = measure_texture(guest, out, record, observer, stock, x, y)
@@ -230,6 +259,8 @@ def main():
                            help='time Shuttle and OctaneIntro in place of Inventor texture')
     selection.add_argument('--scene', choices=OCTANE_SCENES,
                            help='time one Octane demo on a fresh desktop')
+    selection.add_argument('--shuttle-poses', action='store_true',
+                           help='record exact interior pixels at fixed Shuttle positions')
     parser.add_argument('--board', choices=BOARDS,
                         help='override the IMPACT board for this boot only')
     args = parser.parse_args()
@@ -241,6 +272,8 @@ def main():
     scenes = tuple(OCTANE_SCENES) if args.octane_scenes else ()
     if args.scene:
         scenes = (args.scene,)
+    if args.shuttle_poses:
+        scenes = ('Shuttle',)
     if args.require_ge and (not scenes or args.stock or
                             (args.board or record['board']) != 'highimpact'):
         parser.error('--require-ge needs an Octane scene and accelerated High IMPACT')
@@ -257,7 +290,7 @@ def main():
                     extra_iris_args=extra, working_directory=out, scsi1_from_config=True)
     try:
         active = dict(record, board=args.board or record['board'])
-        result = exercise(lab, out, active, args.observer, args.stock, scenes)
+        result = exercise(lab, out, active, args.observer, args.stock, scenes, args.shuttle_poses)
         result['default_board'] = record['board']
     finally:
         lab.close()

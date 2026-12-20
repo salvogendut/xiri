@@ -142,10 +142,6 @@ large_scene(Display *d, Window win, FILE *out)
     readback(out);
 }
 
-/* Exercise one directional and one positional light in the same context.
- * Alternate the winding and vary the texture matrix, coordinate source,
- * material and light position. The last case adds attenuation, which
- * must remain in Mesa's ordinary vertex interpreter. */
 /* A complete first 4095-vertex block, clipping in the second, then a
  * visible tail. Replaying a prefix would apply its alpha twice. */
 static void
@@ -184,6 +180,9 @@ triangle_list(FILE *out)
     glDepthFunc(GL_LESS);
 }
 
+/* Exercise one directional and one positional light in the same context.
+ * Alternate winding, texture generation, material and light position.
+ * Attenuation in the last case requires the regular interpreter. */
 static void
 lighting(FILE *out)
 {
@@ -354,6 +353,133 @@ stream_scene(FILE *out)
         glEnd();
     }
     readback(out);
+    glDeleteLists(list, 1);
+    glDeleteTextures(1, &id);
+}
+
+/* Compare colour and depth with the stock server before any swap. The
+ * first lists alternate windings and include a folded quad whose two
+ * triangles need different colours. The last column crosses the clip
+ * boundary. Blending makes replaying an already emitted prefix visible. */
+static void
+faces(FILE *out)
+{
+    const GLfloat light[] = { .3f, .9f, .5f, 1 }, pos[] = { .1f, 0, 1.5f, 1 };
+    const GLfloat front[] = { .9f, .35f, .1f, .6f }, back[] = { .1f, .5f, .9f, .4f };
+    const GLfloat xy[4][2] = { {0, 0}, {1, 0}, {1, 1}, {0, 1} };
+    GLuint list = glGenLists(3);
+    if (!list)
+        exit(1);
+    glViewport(0, 0, W, H);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_LIGHT0);
+    glEnable(GL_LIGHT1);
+    glEnable(GL_NORMALIZE);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glLightfv(GL_LIGHT1, GL_POSITION, pos);
+    glLightfv(GL_LIGHT1, GL_DIFFUSE, light);
+    glLightfv(GL_LIGHT1, GL_SPECULAR, light);
+    glMaterialfv(GL_FRONT, GL_DIFFUSE, front);
+    glMaterialfv(GL_BACK, GL_DIFFUSE, back);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, light);
+    glMaterialf(GL_FRONT, GL_SHININESS, 7);
+    glMaterialf(GL_BACK, GL_SHININESS, 13);
+    for (int shape = 0; shape < 3; ++shape) {
+        glNewList(list + shape, GL_COMPILE);
+        if (shape != 2)
+            glBegin(shape ? GL_QUADS : GL_TRIANGLES);
+        for (int i = 0; i < 288; ++i) {
+            if (shape == 2)
+                glBegin(GL_POLYGON);
+            int n = shape ? 4 : 3;
+            for (int j = 0; j < n; ++j) {
+                int k = i & 1 ? n-1-j : j;
+                if (shape == 1 && i % 11 == 0 && k >= 2)
+                    k = 5-k;
+                GLfloat x = (i%24 + xy[k][0] - 12) / 12.f;
+                GLfloat y = (i/24 + xy[k][1] - 6) / 6.f;
+                if (shape && i == 263 && xy[k][0])
+                    x = 1.2f;
+                glNormal3f(.125f, j * .125f, i & 1 ? -1 : 1);
+                glVertex3f(x, y, .125f * j);
+            }
+            if (shape == 2)
+                glEnd();
+        }
+        if (shape != 2)
+            glEnd();
+        glEndList();
+        glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, shape != 0);
+        if (shape)
+            glDisable(GL_CULL_FACE);
+        else
+            glEnable(GL_CULL_FACE);
+        for (int turn = 0; turn < 2; ++turn) {
+            glFrontFace(turn && shape ? GL_CW : GL_CCW);
+            glCullFace(turn ? GL_FRONT : GL_BACK);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            glCallList(list + shape);
+            readback(out);
+        }
+    }
+    glDeleteLists(list, 3);
+}
+
+/* Adjacent strips share vertices along a seam but use different texture
+ * coordinates. Include short and odd runs, a change of state, a buffer
+ * wrap, opposite winding and an out-of-view endpoint. */
+static void
+strips(FILE *out)
+{
+    const GLubyte data[] = {
+        255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255
+    };
+    const GLfloat light[] = { .4f, .6f, .8f, 1 };
+    const GLfloat direction[] = { -.4f, .2f, .8f, 0 };
+    GLuint list = glGenLists(1);
+    if (!list)
+        exit(1);
+    GLuint id;
+    glGenTextures(1, &id);
+    texture(id, GL_NEAREST, 2, 2, data);
+    glEnable(GL_TEXTURE_2D);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_LIGHT0);
+    glEnable(GL_LIGHT1);
+    glEnable(GL_NORMALIZE);
+    glLightfv(GL_LIGHT1, GL_POSITION, direction);
+    glLightfv(GL_LIGHT1, GL_DIFFUSE, light);
+    glLightfv(GL_LIGHT1, GL_SPECULAR, light);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, light);
+    glMaterialf(GL_FRONT, GL_SHININESS, 7);
+    /* A non-rigid transform requires the normal matrix. */
+    glScalef(.95f, .95f, .8f);
+    glViewport(0, 0, W, H);
+    for (int pass = 0; pass < 3; ++pass) {
+        glShadeModel(pass == 2 ? GL_FLAT : GL_SMOOTH);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glNewList(list, GL_COMPILE);
+        for (int i = 0; i < 84; ++i) {
+            glBegin(GL_TRIANGLE_STRIP);
+            for (int j = 0; j < 26 - (i & 1); ++j) {
+                const int side = (j & 1) ^ ((i >> 2) & 1);
+                GLfloat x = (j/2 - 6) / 6.f;
+                if (pass == 1 && i == 38 && j == 25)
+                    x = 1.25f;
+                glNormal3f(.6f, 0, j % 4 < 2 ? .8f : .6f);
+                glTexCoord2f((j/2) / 8.f, side * .75f);
+                glVertex3f(x, (i + side - 42) / 42.f, 0);
+            }
+            glEnd();
+        }
+        glEndList();
+        glCallList(list);
+        readback(out);
+    }
     glDeleteLists(list, 1);
     glDeleteTextures(1, &id);
 }
@@ -563,6 +689,17 @@ main(void)
     ctx = new_context(d, v, ctx);
     win = drawable(d, v, ctx, map, win);
     polygons(out);
+    FILE *motion = fopen("motion.bin", "wb");
+    if (!motion)
+        return 1;
+    ctx = new_context(d, v, ctx);
+    win = drawable(d, v, ctx, map, win);
+    faces(motion);
+    ctx = new_context(d, v, ctx);
+    win = drawable(d, v, ctx, map, win);
+    strips(motion);
+    if (fclose(motion))
+        return 1;
     glXMakeCurrent(d, None, NULL);
     glXDestroyContext(d, ctx);
     XDestroyWindow(d, win);
