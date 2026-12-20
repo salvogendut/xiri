@@ -109,7 +109,10 @@ if "$rows"; then
     arch="-march=mips2 -mtune=r4000"
     sources="sp_setup sp_tile_cache sp_clear draw_vs_exec draw_pt_fetch_shade_pipeline u_surface u_format_table"
     if "$impact"; then
-        arch="-march=r10000 -mtune=r10000 -fno-math-errno"
+        # GCC can still combine MIPS IV operations with -ffp-contract=off.
+        # NetBSD's FP exception path cannot complete COP1X multiply-adds
+        # with tiny operands. Both MSUB.S and MADD.S killed Xorg in perfly.
+        arch="-march=r10000 -mtune=r10000 -mno-madd4 -fno-math-errno"
         sources="$sources draw_pt sp_prim_vbuf sp_state_derived draw_pt_post_vs draw_pt_vsplit"
         sources="$sources translate_generic draw_pipe_vbuf draw_pipe_cull sp_draw_arrays st_atom st_draw vbo_exec_api"
     fi
@@ -122,3 +125,10 @@ fi
     -C "$NETBSDSRCDIR/external/mit/xorg/lib/gallium.old" -j "${JOBS:-6}" \
     X11SRCDIR="$stage" DESTDIR="$sysroot" MKX11=yes MKLLVMRT=no \
     "$@" MKDEBUG=no MKPROFILE=no MKPICLIB=no MKLINT=no DPADD= gallium_dri.so.0
+if "$impact"; then
+    "$TOOLDIR/bin/mipseb--netbsd-objdump" -d "$MAKEOBJDIR/gallium_dri.so.0" >"$stage/isa"
+    if LC_ALL=C grep -E '[[:space:]]n?m(add|sub)\.[sd][[:space:]]' "$stage/isa" >&2; then
+        echo "Unexpected COP1X multiply-add in the Octane driver" >&2
+        exit 1
+    fi
+fi
