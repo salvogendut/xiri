@@ -68,6 +68,67 @@ readback(FILE *out)
         exit(1);
 }
 
+/* Cross both GLX request boundaries and Mesa buffer wraps, then consume
+ * the current attributes with no intervening normal or texcoord. Compare
+ * colour and depth with the stock server, including a display-list replay. */
+static void
+stream_scene(FILE *out)
+{
+    const GLubyte pixels[] = {
+        255, 0, 0, 255, 0, 255, 0, 255,
+        0, 0, 255, 255, 255, 255, 255, 255
+    };
+    GLuint id, list = glGenLists(1);
+    if (!list)
+        exit(1);
+    glViewport(0, 0, W, H);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_LIGHT0);
+    glGenTextures(1, &id);
+    texture(id, GL_NEAREST, 2, 2, pixels);
+    glEnable(GL_TEXTURE_2D);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    for (int pass = 0; pass < 2; ++pass) {
+        if (pass)
+            glNewList(list, GL_COMPILE);
+        glBegin(GL_TRIANGLE_STRIP);
+        for (int i = 0; i <= 1024; ++i) {
+            for (int j = 0; j < 2; ++j) {
+                GLfloat s = i / 1024.f, t = j * .75f;
+                GLfloat n = (i & 32) ? .5f : 1.f;
+                if (i & 64) {
+                    glNormal3f(0, 0, n);
+                    glTexCoord2f(s, t);
+                } else {
+                    glTexCoord2f(s, t);
+                    glNormal3f(0, 0, n);
+                }
+                glVertex3f(2 * s - 1, pass + j * .75f - 1, .5f * s);
+            }
+        }
+        glEnd();
+        if (pass) {
+            glEndList();
+            glCallList(list);
+        }
+        GLfloat normal[3], uv[4];
+        glGetFloatv(GL_CURRENT_NORMAL, normal);
+        glGetFloatv(GL_CURRENT_TEXTURE_COORDS, uv);
+        if (normal[0] || normal[1] || normal[2] != 1 ||
+            uv[0] != 1 || uv[1] != .75f || uv[2] || uv[3] != 1)
+            exit(1);
+        glBegin(GL_TRIANGLES);
+        glVertex3f(-.5f, pass - .25f, 0);
+        glVertex3f(.5f, pass - .25f, 0);
+        glVertex3f(0, pass, 0);
+        glEnd();
+    }
+    readback(out);
+    glDeleteLists(list, 1);
+    glDeleteTextures(1, &id);
+}
+
 int
 main(void)
 {
@@ -263,6 +324,12 @@ main(void)
     glDeleteTextures(1, ids);
     glDisable(GL_TEXTURE_2D);
     readback(out);
+    glXMakeCurrent(d, None, NULL);
+    glXDestroyContext(d, ctx);
+    ctx = glXCreateContext(d, v, NULL, False);
+    if (!ctx || glXIsDirect(d, ctx) || !glXMakeCurrent(d, win, ctx))
+        return 1;
+    stream_scene(out);
     glXMakeCurrent(d, None, NULL);
     glXDestroyContext(d, ctx);
     XDestroyWindow(d, win);

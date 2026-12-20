@@ -48,6 +48,64 @@ capture(const uint32_t *fb, const struct hq4_frame *f, int n)
 }
 
 static void
+black_window(int fd, uint32_t *fb)
+{
+	/* Odd stride at the lower right, with untouched pixels on two sides.
+	 * Moving the triangle must also erase the parts that it vacated. */
+	struct hq4_vertex tri[] = { scene[0], scene[1], scene[2] };
+	struct hq4_frame f = {
+		.vertices = (uintptr_t)tri, .version = HQ4_FRAME_VERSION,
+		.triangles = 1, .x = WIDTH - 413, .y = HEIGHT - 239,
+		.width = 413, .height = 239, .depth = HQ4_DEPTH_LEQUAL,
+	};
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "black clear");
+	capture(fb, &f, 7);
+	tri[0].xyz[0] = 0;
+	tri[1].xyz[0] = ONE;
+	tri[2].xyz[0] = HALF;
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "move triangle");
+	capture(fb, &f, 8);
+
+	/* Consecutive triangles share two vertices. At x=0 both the position
+	 * and colour still match, but the texture coordinates change. */
+	static const uint32_t x[] = { NEG|ONE, NEG|HALF, 0, HALF, ONE };
+	static const uint32_t pixels[] = {
+		0xff0000ff, 0x0000ffff, 0xff0000ff, 0x0000ffff
+	};
+	struct hq4_vertex v[24];
+	struct hq4_material m[8] = { 0 };
+	struct hq4_material_frame p = { .frame = f, .materials = (uintptr_t)m };
+	p.frame.version = HQ4_MATERIAL_VERSION;
+	p.frame.triangles = 8;
+	p.frame.vertices = (uintptr_t)v;
+	p.textures[0] = (struct hq4_texture){
+		(uintptr_t)pixels, 2, 2, HQ4_FILTER_NEAREST
+	};
+	for (unsigned i = 0; i < 8; i++) {
+		m[i].texture = 1;
+		for (unsigned k = 0; k < 3; k++) {
+			unsigned j = i + (k == 2 ? k : k ^ (i & 1));
+			v[3*i+k] = (struct hq4_vertex){
+				{ x[j/2], j & 1 ? HALF : NEG|HALF, 0 },
+				{ ONE, ONE, ONE }
+			};
+			m[i].alpha[k] = ONE;
+			m[i].stq[k][0] = i < 4 ? 0x3e800000 : 0x3f400000;
+			m[i].stq[k][1] = HALF;
+			m[i].stq[k][2] = ONE;
+		}
+	}
+	if (ioctl(fd, HQ4IO_MATERIALS, &p)) {
+		if (errno != EOPNOTSUPP)
+			err(1, "strip with texture seam");
+	} else {
+		capture(fb, &f, 9);
+	}
+}
+
+static void
 materials(int fd, uint32_t *fb, const struct hq4_frame *f)
 {
 	struct hq4_material m[2] = {
@@ -192,6 +250,7 @@ main(void)
 	    (t1.tv_usec - t0.tv_usec) / 1000));
 	capture(fb, &f, 3);
 	materials(fd, fb, &f);
+	black_window(fd, fb);
 	mode = WSDISPLAYIO_MODE_EMUL;
 	if (munmap(fb, SIZE) || ioctl(fd, WSDISPLAYIO_SMODE, &mode))
 		err(1, "restore");

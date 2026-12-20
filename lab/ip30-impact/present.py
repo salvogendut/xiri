@@ -22,6 +22,7 @@ def check_present(lab, ci, out, board):
     cases = []
     tram = board == 'highimpact'
     windows = [(117, 203, 413, 239)] * 2 + [(867, 785, 413, 239)] + [(0, 0, 896, 696)] * 4
+    windows += [(867, 785, 413, 239)] * (3 if tram else 2)
     for i, (x, y, w, h) in enumerate(windows):
         if i == 5:
             wait(f'HQ4_TRAM {int(tram)}')
@@ -53,7 +54,7 @@ def check_present(lab, ci, out, board):
             samples[0, 0] = (241, 173, 72)
         if i == 2:
             samples[323, 322] = near
-        if i >= 4:
+        if 4 <= i <= 6:
             centre, bottom = {
                 4: ((127, 0, 127), (127, 127, 0)),
                 5: ((128, 64, 165), (255, 128, 64)),
@@ -61,6 +62,18 @@ def check_present(lab, ci, out, board):
             }[i]
             samples[x+w//2, y+h//2] = centre
             samples[x+w//2, y+h-1] = bottom
+        if i >= 7:
+            black, white = (0, 0, 0), (255, 255, 255)
+            samples[x, y] = samples[x+w-1, y+h-1] = black
+            samples[x+w//2, y+h-1] = black
+            if i == 9:
+                # Check both sides of the texture seam, away from edges.
+                samples.pop((x+w//2, y+h//2))
+                for dx in (15, 98, 186, 218, 278, 395):
+                    samples[x+dx, y+h//2] = (255, 0, 0) if dx < w//2 else (0, 0, 255)
+            else:
+                samples[x+w//2, y+h//2] = white if i == 7 else black
+                samples[x+3*w//4, y+h//2] = black if i == 7 else white
         for position, expected in samples.items():
             if rgb.getpixel(position) != expected:
                 raise ValueError(f'frame {i} at {position}: {rgb.getpixel(position)} != {expected}')

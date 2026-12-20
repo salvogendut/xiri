@@ -8,7 +8,15 @@
  #include "glxutil.h"
  #include "glxdricommon.h"
  
-@@ -351,7 +352,7 @@
+@@ -70,6 +71,7 @@
+     __DRIscreen		*driScreen;
+     void		*driver;
+ 
++    const struct impact_stream *stream;
+     const __DRIcoreExtension *core;
+     const __DRIswrastExtension *swrast;
+     const __DRIcopySubBufferExtension *copySubBuffer;
+@@ -351,7 +353,7 @@
      DrawablePtr pDraw = drawable->base.pDraw;
  
      *x = pDraw->x;
@@ -17,7 +25,7 @@
      *w = pDraw->width;
      *h = pDraw->height;
  }
-@@ -380,6 +381,9 @@
+@@ -380,6 +382,9 @@
  
      gc->ops->PutImage(pDraw, gc, pDraw->depth,
  		      x, y, w, h, 0, ZPixmap, data);
@@ -27,12 +35,10 @@
  }
  
  static void
-@@ -400,6 +404,43 @@
-     swrastGetDrawableInfo,
-     swrastPutImage,
+@@ -402,12 +407,57 @@
      swrastGetImage
-+};
-+
+ };
+ 
 +/* Only private indirect GLX windows with the wsfb screen's visual qualify.
 + * A rejection returns to Mesa's normal image delivery and clip handling. */
 +static int
@@ -68,10 +74,36 @@
 +
 +static const __DRIextension *impact_extensions[] = {
 +    &systemTimeExtension.base, &swrastLoaderExtension.base, &impactLoader.base, NULL
++};
++
+ static const __DRIextension *loader_extensions[] = {
+     &systemTimeExtension.base,
+     &swrastLoaderExtension.base,
+     NULL
  };
  
- static const __DRIextension *loader_extensions[] = {
-@@ -458,8 +499,14 @@
++const struct impact_stream *
++impactStream(__GLXcontext *ctx)
++{
++    if (ctx->makeCurrent != __glXDRIcontextMakeCurrent)
++        return NULL;
++    return ((__GLXDRIscreen *)ctx->pGlxScreen)->stream;
++}
++
+ static void
+ initializeExtensions(__GLXDRIscreen *screen)
+ {
+@@ -417,6 +467,9 @@
+     extensions = screen->core->getExtensions(screen->driScreen);
+ 
+     for (i = 0; extensions[i]; i++) {
++        if (!strcmp(extensions[i]->name, XIRI_IMPACT_STREAM) &&
++            extensions[i]->version == 1)
++            screen->stream = (const struct impact_stream *)extensions[i];
+ #ifdef __DRI_COPY_SUB_BUFFER
+ 	if (strcmp(extensions[i]->name, __DRI_COPY_SUB_BUFFER) == 0) {
+ 	    screen->copySubBuffer =
+@@ -458,8 +511,14 @@
      screen->base.swapInterval   = NULL;
      screen->base.pScreen       = pScreen;
  
@@ -88,7 +120,7 @@
  
      screen->driver = dlopen(filename, RTLD_LAZY | RTLD_LOCAL);
      if (screen->driver == NULL) {
-@@ -494,7 +541,7 @@
+@@ -494,7 +553,7 @@
  
      screen->driScreen =
  	(*screen->swrast->createNewScreen)(pScreen->myNum,
@@ -97,7 +129,7 @@
  					   &driConfigs,
  					   screen);
  
-@@ -532,7 +579,7 @@
+@@ -532,7 +591,7 @@
      return NULL;
  }
  
@@ -123,19 +155,48 @@
      GlxPushProvider(provider);
 --- a/glx/glxcmds.c
 +++ b/glx/glxcmds.c
-@@ -1871,6 +1871,8 @@
+@@ -1871,6 +1871,12 @@
  ** client library to send batches of GL rendering commands.
  */
  
 +#include "impact-dispatch.h"
++#include "impact-loader.h"
++#include "impact-run.h"
++
++extern const struct impact_stream *impactStream(__GLXcontext *);
 +
  /*
  ** Execute all the drawing commands in a request.
  */
-@@ -1925,6 +1927,16 @@
+@@ -1898,6 +1904,9 @@
+ 	return error;
+     }
+ 
++    const struct impact_stream *stream =
++        client->swapped ? NULL : impactStream(glxc);
++    int nextRun = req->length << 2;
+     commandsDone = 0;
+     pc += sz_xGLXRenderReq;
+     left = (req->length << 2) - sz_xGLXRenderReq;
+@@ -1925,6 +1934,31 @@
          if (left < cmdlen)
              return BadLength;
  
++        unsigned count = impactRun(stream, pc, left, opcode, &nextRun);
++        if (count) {
++            static Bool tracedBatch;
++            if (!tracedBatch) {
++                if (getenv("XIRI_IMPACT_TIMING"))
++                    ErrorF("IMPACT GLX interleaved vertices active %u\n", count);
++                tracedBatch = TRUE;
++            }
++            commandsDone += 3 * count;
++            unsigned bytes = count * IMPACT_VERTEX_WORDS * sizeof(uint32_t);
++            pc += bytes;
++            left -= bytes;
++            continue;
++        }
++
 +        if (impactVector(client->swapped, opcode, cmdlen, pc)) {
 +            static Bool traced;
 +            if (!traced) {
@@ -149,7 +210,7 @@
  	/*
  	** Check for core opcodes and grab entry data.
  	*/
-@@ -1964,6 +1976,7 @@
+@@ -1964,6 +1998,7 @@
  	** and achieve the required alignment.
  	*/
  	(*proc)(pc + __GLX_RENDER_HDR_SIZE);

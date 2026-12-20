@@ -304,6 +304,21 @@
        const char *enabled = getenv("XIRI_NEWPORT_POSTDEPTH");
        if (statts[i] == ST_ATTACHMENT_DEPTH_STENCIL && res && enabled && !strcmp(enabled, "1") &&
            res->bind == PIPE_BIND_DEPTH_STENCIL && res->format == PIPE_FORMAT_Z32_UNORM &&
+@@ -481,7 +507,14 @@
+    {XIRI_NEWPORT_SPANS, 4}, newport_back_frame, newport_offer
+ };
+ 
++extern unsigned impact_submit(void *, const uint32_t *, const uint32_t *,
++                              const uint32_t *, unsigned);
++static const struct impact_stream stream_extension = {
++   {XIRI_IMPACT_STREAM, 1}, impact_submit
++};
++
+ static const __DRIextension *drisw_screen_extensions[] = {
++   &stream_extension.base,
+    &span_extension.base,
+    &driTexBufferExtension.base,
+    &dri2RendererQueryExtension.base,
 --- a/mesa/drivers/dri/common/dri_util.c
 +++ b/mesa/drivers/dri/common/dri_util.c
 @@ -69,6 +69,8 @@
@@ -325,3 +340,38 @@
  };
  
  /**
+--- a/mesa/vbo/vbo_exec_api.c
++++ b/mesa/vbo/vbo_exec_api.c
+@@ -540,6 +540,7 @@
+ #define TAG(x) vbo_##x
+ 
+ #include "vbo_attrib_tmp.h"
++#include "impact-vbo.h"
+ 
+ 
+ 
+--- a/gallium/drivers/softpipe/sp_prim_vbuf.c
++++ b/gallium/drivers/softpipe/sp_prim_vbuf.c
+@@ -446,7 +446,8 @@
+          }
+       }
+       else {
+-         for (i = 2; i < nr; i++) {
++         i = sp_setup_impact_strip(setup, vertex_buffer, stride, nr);
++         for (; i < nr; i++) {
+             /* emit last triangle vertex as last triangle vertex */
+             sp_setup_tri( setup,
+                           get_vert(vertex_buffer, i+(i&1)-2, stride),
+--- a/gallium/drivers/softpipe/sp_setup.h
++++ b/gallium/drivers/softpipe/sp_setup.h
+@@ -55,6 +55,10 @@
+              const float (*v1)[4],
+              const float (*v2)[4]);
+ 
++unsigned
++sp_setup_impact_strip(struct setup_context *setup, const void *base,
++                      unsigned stride, unsigned count);
++
+ void
+ sp_setup_line(struct setup_context *setup,
+            const float (*v0)[4],

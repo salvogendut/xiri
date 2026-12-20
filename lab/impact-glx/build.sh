@@ -26,7 +26,8 @@ stage="$tmp/xsrc/external/mit"
 mkdir -p "$stage" "$tmp/glx" "$tmp/ddx"
 cp -R --reflink=auto "$server" "$stage/"
 ln -s "$xsrc/external/mit/MesaLib.old" "$stage/MesaLib.old"
-cp "$lab/impact-loader.h" "$lab/impact-dispatch.h" "$dev/hq4io.h" "$stage/xorg-server.old/dist/glx/"
+cp "$lab/impact-loader.h" "$lab/impact-dispatch.h" "$lab/impact-run.h" \
+    "$dev/hq4io.h" "$stage/xorg-server.old/dist/glx/"
 (
     cd "$stage/xorg-server.old/dist"
     export GIT_CEILING_DIRECTORIES="$stage/xorg-server.old"

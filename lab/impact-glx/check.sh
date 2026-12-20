@@ -53,7 +53,12 @@ for mode in stock impact; do
             echo 'Private GLX vector decoder was never used'
             exit 1
         }
+        grep -q 'IMPACT GLX interleaved vertices active' server.out || {
+            echo 'Private GLX vertex stream was never used'
+            exit 1
+        }
         echo IMPACT_VECTOR_DISPATCH_PASS
+        echo IMPACT_VERTEX_STREAM_PASS
         echo "$before $after" | awk '{print "IMPACT_MATERIALS", $3-$1, $4-$2}'
         # Two complete frames in the first window and one in the second.
         # Stencil writes, a depth-only clear and an oversized batch must fall back.

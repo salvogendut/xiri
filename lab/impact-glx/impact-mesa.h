@@ -429,15 +429,13 @@ impact_begin(struct setup_context *s, const float **uniform, int *coord,
    return batch;
 }
 
+/* reuse is zero for a fresh triangle, one for an odd continuation
+ * and two for an even one. Only the strip walker can prove reuse. */
 static bool
-impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
-           const float (*c)[4])
+impact_append(struct setup_context *s, struct impact_batch *batch,
+              const float *uniform, int coord, unsigned reuse,
+              const float (*a)[4], const float (*b)[4], const float (*c)[4])
 {
-   const float *uniform = NULL;
-   int coord = -1;
-   struct impact_batch *batch = impact_begin(s, &uniform, &coord, 0);
-   if (!batch)
-      return false;
    struct softpipe_context *sp = s->softpipe;
    const struct pipe_framebuffer_state *fb = &sp->framebuffer;
    struct softpipe_tile_cache *color = batch->color, *z = batch->depth;
@@ -450,6 +448,13 @@ impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
    mat->texture = 0;
    for (unsigned i = 0; i < 3; i++) {
       struct hq4_vertex *out = &batch->vertices[3*n+i];
+      if (reuse && i < 2) {
+         unsigned j = reuse == 1 ? 2 - i : 2 * i;
+         *out = batch->vertices[3 * (n - 1) + j];
+         mat->alpha[i] = mat[-1].alpha[j];
+         memcpy(mat->stq[i], mat[-1].stq[j], sizeof(mat->stq[i]));
+         continue;
+      }
       const float *pos = v[i][0];
       const float *rgb = uniform ? uniform : v[i][sp->setup_info.attrib[0].src_index];
       if (coord >= 0) {
@@ -479,7 +484,7 @@ impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
    /* Acquire a reference only after all fallible vertex checks. A rejected
     * triangle must not leave an unused image in an otherwise valid batch. */
    if (coord >= 0) {
-      mat->texture = impact_snapshot(batch, sp);
+      mat->texture = reuse ? mat[-1].texture : impact_snapshot(batch, sp);
       if (!mat->texture)
          return false;
    }
@@ -505,6 +510,62 @@ impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
    softpipe_resource(fb->cbufs[0]->texture)->held_rows = color;
    softpipe_resource(fb->zsbuf->texture)->held_rows = z;
    return true;
+}
+
+static bool
+impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
+           const float (*c)[4])
+{
+   const float *uniform = NULL;
+   int coord = -1;
+   struct impact_batch *batch = impact_begin(s, &uniform, &coord, 0);
+   if (!batch)
+      return false;
+   return impact_append(s, batch, uniform, coord, 0, a, b, c);
+}
+
+static float calc_det(const float (*)[4], const float (*)[4], const float (*)[4]);
+
+/* Consume a prefix of one unindexed smooth textured strip. The draw state
+ * is constant for this one call. Keep Mesa's own winding, culling and
+ * edge setup. A gap (e.g. a culled triangle) needs three fresh vertices.
+ * On any refusal resume ordinary setup at the first unconsumed triangle. */
+unsigned
+sp_setup_impact_strip(struct setup_context *s, const void *base,
+                      unsigned stride, unsigned count)
+{
+   struct softpipe_context *sp = s->softpipe;
+   if (count < 4 || sp->no_rast || sp->rasterizer->rasterizer_discard ||
+       sp->rasterizer->flatshade ||
+       sp->setup_info.attrib[0].interp != SP_INTERP_PERSPECTIVE ||
+       !sp->framebuffer.cbufs[0] || !sp->framebuffer.cbufs[0]->texture ||
+       !softpipe_resource(sp->framebuffer.cbufs[0]->texture)->impact_back)
+      return 2;
+
+   struct impact_batch *batch = NULL;
+   const float *uniform = NULL;
+   int coord = -1;
+   unsigned last = 0;
+   const uint8_t *input = base;
+   for (unsigned i = 2; i < count; ++i, input += stride) {
+      const float (*a)[4] = (const float (*)[4])(input + (i & 1) * stride);
+      const float (*b)[4] = (const float (*)[4])(input + !(i & 1) * stride);
+      const float (*c)[4] = (const float (*)[4])(input + 2 * stride);
+      if (!setup_sort_vertices(s, calc_det(a, b, c), a, b, c))
+         continue;
+      if (!batch) {
+         batch = impact_begin(s, &uniform, &coord, 0);
+         if (!batch || coord < 0 || uniform)
+            return i;
+      } else if (!impact_reserve(batch, 1)) {
+         return i;
+      }
+      unsigned reuse = last == i - 1 ? (i & 1 ? 1 : 2) : 0;
+      if (!impact_append(s, batch, NULL, coord, reuse, a, b, c))
+         return i;
+      last = i;
+   }
+   return count;
 }
 
 /* Preserve softpipe's clipped Bresenham coverage, including the omitted
