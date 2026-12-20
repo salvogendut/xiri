@@ -116,6 +116,20 @@ Only the opt-in `XIRI_IP30_HQ4_DMA` configuration uses the test code.
 
 ## IRIS upstream updates
 
+On December 20 the Octane GLX cycle fetched
+[`techomancer/iris` at `6fdbccc3`](https://github.com/techomancer/iris/commit/6fdbccc3275e6532fbc7ee1d7e70e79a2e77b249).
+[IRIS PR 22](https://github.com/salvogendut/iris/pull/22) merges the new
+two-node SN snapshot support into `3d8d6158` without conflicts. The
+release build at `54a7fb22` passed 3,130 emulator library tests and six
+snapshot schema tests. The workspace library run excluding the GUI
+passed 6,437 tests, including the emulator suite, and skipped 109 with
+`IRIS_TEST_GPU=skip`. Both Octane disk overlays passed console, xdm,
+4Dwm, Maze redraw, window stacking, logout, native ctwm and clean halt.
+The first 6.5.30 run missed keyboard focus. A fresh overlay passed the
+same checks. Measurements against IRIX retain the paired `6377124f`
+build for both systems. The December 21 fetch found the same upstream
+tip and no further commits to integrate.
+
 The December 20 desktop lighting cycle rechecked
 [`techomancer/iris` at `26b9be8f`](https://github.com/techomancer/iris/commit/26b9be8fc3797bcfb4a5f68aa37de4f48677cbb9).
 [IRIS PR 21](https://github.com/salvogendut/iris/pull/21) merged into

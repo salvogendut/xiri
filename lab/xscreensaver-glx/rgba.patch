@@ -1,0 +1,18 @@
+--- a/hacks/ximage-loader.c
++++ b/hacks/ximage-loader.c
+@@ -397,6 +397,9 @@
+-    /* Set the bit order in the XImage structure to whatever the
+-       local host's native bit order is.
+-     */
+-    image->bitmap_bit_order =
+-      image->byte_order =
+-        (bigendian() ? MSBFirst : LSBFirst);
++    /* The PNG loop packs 0xAABBGGRR. GL_RGBA with GL_UNSIGNED_BYTE
++       consumes the bytes in increasing address order. Let Xlib keep
++       the packed value for XGetPixel while storing R,G,B,A in memory. */
++    image->bitmap_bit_order = image->byte_order = LSBFirst;
++    if (!XInitImage (image))
++      {
++        XDestroyImage (image);
++        png_error (png_ptr, "invalid RGBA image layout");
++      }

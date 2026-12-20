@@ -1,0 +1,1165 @@
+{
+  "client": "NetBSD/sgimips o32, XScreenSaver 6.17",
+  "window": [
+    320,
+    320
+  ],
+  "sample_area": [
+    300,
+    300
+  ],
+  "seconds": 12,
+  "protocol": "Count changes confirmed by two consecutive equal hashes. Other guests were active. Counts are not comparable FPS.",
+  "emulator": "6377124f",
+  "emulator_sha256": "e768a45c86468e23abbb8c6296b20d0b7646c5ba4e86ffbbba92669dc7b67da5",
+  "sha256": {
+    "clients.tgz": "cc1ea102bcf2e94b57961549eb8b0acf021d431115254042059a5bb3366a9f37",
+    "xscreensaver-6.17-sgimips.iso": "ac00cfb3c38aa28183538448d0a2befe3180e37f229c3068bd5743c9ef5db8fe",
+    "run": "f079360782f93a4a2c1b3cd144f94a5655ecdba41fe0ba309850c0a980e94de5",
+    "gears": "376267a1fd8276f8c7ed97820fd7893bd07240b01069400420e0abc7f121c452",
+    "pipes": "1b564ea37528ed44b86e030a80ddf3228f073f51a2ee1b4464a41a6933f6b504",
+    "morph3d": "355c5f7f8375e5c41a14a61dfadf02ddbb64ffc2e9681c2376b7d0f0f84daad6",
+    "superquadrics": "7418edf9858bbccf807ca6764e458cf686edc1e4d7c72449b8f516bc55db5278",
+    "rubik": "01ac1e6ee24d3376bbe1261f228e883ae5751282a9521d3d9fe1d84085545b7c",
+    "cage": "84c61609af40b6e9c664615c407c8cb13e1c3d1390ed7ce57cae617351b6767c",
+    "stairs": "48db310acf65ec8386d26e1c83fae87383c6209e1308f6305759a7e322b2282b",
+    "moebius": "a56e5f3213e51b61c65a251d79534b12ef49383cedd389ca9b32bd48e56991f1",
+    "hypertorus": "499075b7bb3cdbf0a51a087a660e3941a74e8d23306527fdc451a69ccfdfc2bf",
+    "glmatrix": "ce808b257dfb5473aac2ebef125f332313da8a188e2c4c6c03880335a49b94a6"
+  },
+  "tests": {
+    "octane-high-22": {
+      "release": "6.5.22",
+      "cpu": "r10000",
+      "disk_sha256": "2f44a8a02964982722cf7af0f23e2335c009eb979262212425dfe6796e08ffa3",
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true,
+      "programs": {
+        "gears": {
+          "samples": 2900,
+          "changes": 29,
+          "changed_pixels": 10576,
+          "ge11": {
+            "frames": 32,
+            "triangles": 140840,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "pipes": {
+          "samples": 2918,
+          "changes": 14,
+          "changed_pixels": 493,
+          "ge11": {
+            "frames": 16,
+            "triangles": 25636,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "morph3d": {
+          "samples": 2920,
+          "changes": 25,
+          "changed_pixels": 8493,
+          "ge11": {
+            "frames": 28,
+            "triangles": 48220,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "superquadrics": {
+          "samples": 2897,
+          "changes": 36,
+          "changed_pixels": 37619,
+          "ge11": {
+            "frames": 39,
+            "triangles": 38540,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "rubik": {
+          "samples": 2893,
+          "changes": 16,
+          "changed_pixels": 8586,
+          "ge11": {
+            "frames": 17,
+            "triangles": 25760,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "cage": {
+          "samples": 2941,
+          "changes": 41,
+          "changed_pixels": 28175,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "stairs": {
+          "samples": 2884,
+          "changes": 46,
+          "changed_pixels": 1105,
+          "ge11": {
+            "frames": 50,
+            "triangles": 55252,
+            "blended": 0,
+            "textured": 4800,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 50
+          }
+        },
+        "moebius": {
+          "samples": 2941,
+          "changes": 16,
+          "changed_pixels": 7203,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "hypertorus": {
+          "samples": 2914,
+          "changes": 2,
+          "changed_pixels": 54464,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "glmatrix": {
+          "samples": 2874,
+          "changes": 77,
+          "changed_pixels": 1231,
+          "color_pixels": {
+            "red": 0,
+            "green": 635,
+            "blue": 0
+          },
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        }
+      }
+    },
+    "octane-high-30": {
+      "release": "6.5.30",
+      "cpu": "r10000",
+      "disk_sha256": "186de0f221dd7569159976cc05fea9c4f471c6f8ba970a2d91b45795fa4b9667",
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true,
+      "programs": {
+        "gears": {
+          "samples": 2919,
+          "changes": 51,
+          "changed_pixels": 18393,
+          "ge11": {
+            "frames": 56,
+            "triangles": 142064,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "pipes": {
+          "samples": 2939,
+          "changes": 18,
+          "changed_pixels": 2910,
+          "ge11": {
+            "frames": 18,
+            "triangles": 41726,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "morph3d": {
+          "samples": 2927,
+          "changes": 23,
+          "changed_pixels": 2493,
+          "ge11": {
+            "frames": 26,
+            "triangles": 91728,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "superquadrics": {
+          "samples": 2937,
+          "changes": 41,
+          "changed_pixels": 49967,
+          "ge11": {
+            "frames": 46,
+            "triangles": 42413,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "rubik": {
+          "samples": 2939,
+          "changes": 12,
+          "changed_pixels": 8270,
+          "ge11": {
+            "frames": 13,
+            "triangles": 33786,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "cage": {
+          "samples": 2883,
+          "changes": 38,
+          "changed_pixels": 30118,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "stairs": {
+          "samples": 2880,
+          "changes": 47,
+          "changed_pixels": 1097,
+          "ge11": {
+            "frames": 52,
+            "triangles": 57464,
+            "blended": 0,
+            "textured": 4992,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 52
+          },
+          "screenshot_sha256": "8767847ea8ed5cc809e163ad4bdf8865cf03b1fb26d05bd17cbe2356ec95ebcd"
+        },
+        "moebius": {
+          "samples": 2915,
+          "changes": 15,
+          "changed_pixels": 5979,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "hypertorus": {
+          "samples": 2944,
+          "changes": 2,
+          "changed_pixels": 52609,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "glmatrix": {
+          "samples": 2949,
+          "changes": 83,
+          "changed_pixels": 4297,
+          "color_pixels": {
+            "red": 0,
+            "green": 2260,
+            "blue": 0
+          },
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          },
+          "screenshot_sha256": "051604509bac66b20350dacd6ed372f708d20e8d4f75695379378f05c7d535ba"
+        }
+      }
+    },
+    "octane-solid-22": {
+      "release": "6.5.22",
+      "cpu": "r10000",
+      "disk_sha256": "2f44a8a02964982722cf7af0f23e2335c009eb979262212425dfe6796e08ffa3",
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true,
+      "programs": {
+        "gears": {
+          "samples": 2951,
+          "changes": 64,
+          "changed_pixels": 11360,
+          "ge11": {
+            "frames": 70,
+            "triangles": 182296,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "pipes": {
+          "samples": 2952,
+          "changes": 25,
+          "changed_pixels": 990,
+          "ge11": {
+            "frames": 27,
+            "triangles": 64895,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "morph3d": {
+          "samples": 2951,
+          "changes": 32,
+          "changed_pixels": 2362,
+          "ge11": {
+            "frames": 35,
+            "triangles": 123480,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "superquadrics": {
+          "samples": 2954,
+          "changes": 50,
+          "changed_pixels": 37390,
+          "ge11": {
+            "frames": 55,
+            "triangles": 50860,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "rubik": {
+          "samples": 2906,
+          "changes": 8,
+          "changed_pixels": 8322,
+          "ge11": {
+            "frames": 8,
+            "triangles": 27588,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "cage": {
+          "samples": 2953,
+          "changes": 44,
+          "changed_pixels": 29908,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "stairs": {
+          "samples": 2953,
+          "changes": 57,
+          "changed_pixels": 1344,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "moebius": {
+          "samples": 2953,
+          "changes": 21,
+          "changed_pixels": 8101,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "hypertorus": {
+          "samples": 2943,
+          "changes": 3,
+          "changed_pixels": 53253,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "glmatrix": {
+          "samples": 2951,
+          "changes": 103,
+          "changed_pixels": 2773,
+          "color_pixels": {
+            "red": 0,
+            "green": 1330,
+            "blue": 0
+          },
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        }
+      }
+    },
+    "octane-solid-30": {
+      "release": "6.5.30",
+      "cpu": "r10000",
+      "disk_sha256": "186de0f221dd7569159976cc05fea9c4f471c6f8ba970a2d91b45795fa4b9667",
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true,
+      "programs": {
+        "gears": {
+          "samples": 2903,
+          "changes": 55,
+          "changed_pixels": 13318,
+          "ge11": {
+            "frames": 62,
+            "triangles": 114602,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "pipes": {
+          "samples": 2950,
+          "changes": 19,
+          "changed_pixels": 523,
+          "ge11": {
+            "frames": 20,
+            "triangles": 44440,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "morph3d": {
+          "samples": 2944,
+          "changes": 25,
+          "changed_pixels": 14453,
+          "ge11": {
+            "frames": 28,
+            "triangles": 65274,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "superquadrics": {
+          "samples": 2952,
+          "changes": 46,
+          "changed_pixels": 66337,
+          "ge11": {
+            "frames": 51,
+            "triangles": 45149,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "rubik": {
+          "samples": 2923,
+          "changes": 19,
+          "changed_pixels": 7643,
+          "ge11": {
+            "frames": 21,
+            "triangles": 26572,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "cage": {
+          "samples": 2928,
+          "changes": 37,
+          "changed_pixels": 30934,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "stairs": {
+          "samples": 2896,
+          "changes": 43,
+          "changed_pixels": 1333,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "moebius": {
+          "samples": 2934,
+          "changes": 16,
+          "changed_pixels": 6557,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "hypertorus": {
+          "samples": 2952,
+          "changes": 2,
+          "changed_pixels": 55349,
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        },
+        "glmatrix": {
+          "samples": 2942,
+          "changes": 93,
+          "changed_pixels": 2649,
+          "color_pixels": {
+            "red": 0,
+            "green": 1360,
+            "blue": 0
+          },
+          "ge11": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          }
+        }
+      }
+    },
+    "indy-22": {
+      "release": "6.5.22",
+      "cpu": "r4400",
+      "disk_sha256": "252fe11d487b426c075e2c88f75f9ee3eafe68e0400a90443a06e9f5d2604daa",
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true,
+      "programs": {
+        "gears": {
+          "samples": 2950,
+          "changes": 44,
+          "changed_pixels": 17169,
+          "screenshot_sha256": "4f5c4239705010a9db0b934975c364be7bdbf77f27a9c7ba3436a95c7a1e18f5"
+        },
+        "pipes": {
+          "samples": 2880,
+          "changes": 24,
+          "changed_pixels": 2444
+        },
+        "morph3d": {
+          "samples": 2926,
+          "changes": 18,
+          "changed_pixels": 6567
+        },
+        "superquadrics": {
+          "samples": 2946,
+          "changes": 29,
+          "changed_pixels": 23700
+        },
+        "rubik": {
+          "samples": 2943,
+          "changes": 10,
+          "changed_pixels": 6802
+        },
+        "cage": {
+          "samples": 2940,
+          "changes": 28,
+          "changed_pixels": 29977
+        },
+        "stairs": {
+          "samples": 2943,
+          "changes": 19,
+          "changed_pixels": 1011
+        },
+        "moebius": {
+          "samples": 2940,
+          "changes": 17,
+          "changed_pixels": 9754
+        },
+        "hypertorus": {
+          "samples": 2886,
+          "changes": 2,
+          "changed_pixels": 49488
+        },
+        "glmatrix": {
+          "samples": 2911,
+          "changes": 66,
+          "changed_pixels": 833,
+          "color_pixels": {
+            "red": 0,
+            "green": 833,
+            "blue": 0
+          }
+        }
+      },
+      "graphics_sha256": {
+        "/usr/X11R7/bin/Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+        "/usr/X11R7/lib/modules/dri/swrast_dri.so": "d520594a8ff8a283f0292ef91346935b4d0d31045473c104855e8a7f81744f8b",
+        "/usr/X11R7/lib/modules/extensions/libglx.so": "8f7b74aa4e364e2dfc9e6bfd51dd7e653029d992d46ff098ce94cebd2665f617"
+      }
+    },
+    "indy-30": {
+      "release": "6.5.30",
+      "cpu": "r5000",
+      "disk_sha256": "a30a376bf6a5ae9449488d4e9c6d28d2a4af0556e13a6f9e08dbbbe0eb8c90e6",
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true,
+      "programs": {
+        "gears": {
+          "samples": 2953,
+          "changes": 56,
+          "changed_pixels": 21756
+        },
+        "pipes": {
+          "samples": 2880,
+          "changes": 26,
+          "changed_pixels": 611
+        },
+        "morph3d": {
+          "samples": 2933,
+          "changes": 42,
+          "changed_pixels": 861
+        },
+        "superquadrics": {
+          "samples": 2945,
+          "changes": 29,
+          "changed_pixels": 22581
+        },
+        "rubik": {
+          "samples": 2918,
+          "changes": 13,
+          "changed_pixels": 9332
+        },
+        "cage": {
+          "samples": 2895,
+          "changes": 24,
+          "changed_pixels": 28807
+        },
+        "stairs": {
+          "samples": 2900,
+          "changes": 17,
+          "changed_pixels": 1268
+        },
+        "moebius": {
+          "samples": 2908,
+          "changes": 16,
+          "changed_pixels": 10316
+        },
+        "hypertorus": {
+          "samples": 2931,
+          "changes": 2,
+          "changed_pixels": 48041
+        },
+        "glmatrix": {
+          "samples": 2903,
+          "changes": 104,
+          "changed_pixels": 448,
+          "color_pixels": {
+            "red": 0,
+            "green": 446,
+            "blue": 0
+          }
+        }
+      },
+      "graphics_sha256": {
+        "/usr/X11R7/bin/Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+        "/usr/X11R7/lib/modules/dri/swrast_dri.so": "d520594a8ff8a283f0292ef91346935b4d0d31045473c104855e8a7f81744f8b",
+        "/usr/X11R7/lib/modules/extensions/libglx.so": "8f7b74aa4e364e2dfc9e6bfd51dd7e653029d992d46ff098ce94cebd2665f617"
+      }
+    },
+    "ip28-22": {
+      "release": "6.5.22",
+      "cpu": "r10000",
+      "disk_sha256": "d9d0fb248a9e5a25dcc228fe8cf1347b4831d1c6b75f1afddab2db701c7735d8",
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true,
+      "programs": {
+        "gears": {
+          "samples": 2931,
+          "changes": 30,
+          "changed_pixels": 16466
+        },
+        "pipes": {
+          "samples": 2880,
+          "changes": 11,
+          "changed_pixels": 307
+        },
+        "morph3d": {
+          "samples": 2932,
+          "changes": 20,
+          "changed_pixels": 10974
+        },
+        "superquadrics": {
+          "samples": 2919,
+          "changes": 21,
+          "changed_pixels": 44574
+        },
+        "rubik": {
+          "samples": 2941,
+          "changes": 29,
+          "changed_pixels": 8933
+        },
+        "cage": {
+          "samples": 2925,
+          "changes": 36,
+          "changed_pixels": 30283
+        },
+        "stairs": {
+          "samples": 2938,
+          "changes": 23,
+          "changed_pixels": 960
+        },
+        "moebius": {
+          "samples": 2950,
+          "changes": 16,
+          "changed_pixels": 6910
+        },
+        "hypertorus": {
+          "samples": 2936,
+          "changes": 2,
+          "changed_pixels": 55978
+        },
+        "glmatrix": {
+          "samples": 2904,
+          "changes": 94,
+          "changed_pixels": 1743,
+          "color_pixels": {
+            "red": 0,
+            "green": 919,
+            "blue": 0
+          }
+        }
+      },
+      "overlay_sha256": {
+        "/usr/X11R7/bin/Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+        "/usr/X11R7/lib/modules/extensions/libglx.so.0": "8f7b74aa4e364e2dfc9e6bfd51dd7e653029d992d46ff098ce94cebd2665f617",
+        "/stand/sgimips/11.99.11/modules/compat_irix_o32/compat_irix_o32.kmod": "e70ee37aef5074c7d4a9aaca4da2471a4169202adee839816532505d27ff95a9",
+        "/netbsd.ip28": "e7399cea73126fc6480e6bb16ab32f9869efced2b371786757fd16d894b897da"
+      },
+      "graphics_sha256": {
+        "/usr/X11R7/bin/Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+        "/usr/X11R7/lib/modules/dri/swrast_dri.so": "3ef914469724fddcd653c7ed9e9842e3422d7851dec3cc0bce05cbc079f3937e",
+        "/usr/X11R7/lib/modules/extensions/libglx.so": "8f7b74aa4e364e2dfc9e6bfd51dd7e653029d992d46ff098ce94cebd2665f617"
+      }
+    },
+    "ip28-30": {
+      "release": "6.5.30",
+      "cpu": "r10000",
+      "disk_sha256": "a4e68b16bc6b29aa3abb1c9b016b573923f97d66c923706c6de93ad71fee1ced",
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true,
+      "programs": {
+        "gears": {
+          "samples": 2892,
+          "changes": 29,
+          "changed_pixels": 17489
+        },
+        "pipes": {
+          "samples": 2940,
+          "changes": 16,
+          "changed_pixels": 1145
+        },
+        "morph3d": {
+          "samples": 2931,
+          "changes": 18,
+          "changed_pixels": 4245
+        },
+        "superquadrics": {
+          "samples": 2950,
+          "changes": 20,
+          "changed_pixels": 28754
+        },
+        "rubik": {
+          "samples": 2950,
+          "changes": 12,
+          "changed_pixels": 9036,
+          "screenshot_sha256": "e583a69b0073ec2ea836d49dd40ea211b9c8157c476339fd54e555e3fb44a1ee"
+        },
+        "cage": {
+          "samples": 2921,
+          "changes": 39,
+          "changed_pixels": 30363
+        },
+        "stairs": {
+          "samples": 2951,
+          "changes": 24,
+          "changed_pixels": 814
+        },
+        "moebius": {
+          "samples": 2952,
+          "changes": 22,
+          "changed_pixels": 6366
+        },
+        "hypertorus": {
+          "samples": 2945,
+          "changes": 1,
+          "changed_pixels": 58321
+        },
+        "glmatrix": {
+          "samples": 2944,
+          "changes": 79,
+          "changed_pixels": 1948,
+          "color_pixels": {
+            "red": 0,
+            "green": 886,
+            "blue": 0
+          }
+        }
+      },
+      "overlay_sha256": {
+        "/usr/X11R7/bin/Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+        "/usr/X11R7/lib/modules/extensions/libglx.so.0": "8f7b74aa4e364e2dfc9e6bfd51dd7e653029d992d46ff098ce94cebd2665f617",
+        "/stand/sgimips/11.99.11/modules/compat_irix_o32/compat_irix_o32.kmod": "e70ee37aef5074c7d4a9aaca4da2471a4169202adee839816532505d27ff95a9",
+        "/netbsd.ip28": "e7399cea73126fc6480e6bb16ab32f9869efced2b371786757fd16d894b897da"
+      },
+      "graphics_sha256": {
+        "/usr/X11R7/bin/Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+        "/usr/X11R7/lib/modules/dri/swrast_dri.so": "3ef914469724fddcd653c7ed9e9842e3422d7851dec3cc0bce05cbc079f3937e",
+        "/usr/X11R7/lib/modules/extensions/libglx.so": "8f7b74aa4e364e2dfc9e6bfd51dd7e653029d992d46ff098ce94cebd2665f617"
+      }
+    },
+    "o2-22": {
+      "release": "6.5.22",
+      "cpu": "r10000",
+      "disk_sha256": "7339ee2e11cbf1e37a2e925775f73ac2879f8c80b9f99e69b4e69ffd3107552a",
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true,
+      "programs": {
+        "gears": {
+          "samples": 2953,
+          "changes": 44,
+          "changed_pixels": 15009
+        },
+        "pipes": {
+          "samples": 2904,
+          "changes": 23,
+          "changed_pixels": 496
+        },
+        "morph3d": {
+          "samples": 2926,
+          "changes": 22,
+          "changed_pixels": 3048
+        },
+        "superquadrics": {
+          "samples": 2946,
+          "changes": 26,
+          "changed_pixels": 28364
+        },
+        "rubik": {
+          "samples": 2935,
+          "changes": 19,
+          "changed_pixels": 9525
+        },
+        "cage": {
+          "samples": 2893,
+          "changes": 39,
+          "changed_pixels": 30455
+        },
+        "stairs": {
+          "samples": 2892,
+          "changes": 21,
+          "changed_pixels": 965
+        },
+        "moebius": {
+          "samples": 2904,
+          "changes": 15,
+          "changed_pixels": 5852
+        },
+        "hypertorus": {
+          "samples": 2929,
+          "changes": 2,
+          "changed_pixels": 57002
+        },
+        "glmatrix": {
+          "samples": 2911,
+          "changes": 84,
+          "changed_pixels": 600,
+          "color_pixels": {
+            "red": 0,
+            "green": 260,
+            "blue": 0
+          }
+        }
+      },
+      "overlay_sha256": {
+        "/usr/X11R7/bin/Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+        "/usr/X11R7/lib/modules/extensions/libglx.so.0": "8f7b74aa4e364e2dfc9e6bfd51dd7e653029d992d46ff098ce94cebd2665f617",
+        "/stand/sgimips/11.99.11/modules/compat_irix_o32/compat_irix_o32.kmod": "e70ee37aef5074c7d4a9aaca4da2471a4169202adee839816532505d27ff95a9",
+        "/netbsd": "df45ad08dfcf943dd687a678c67a2482381152885464e80d78824e3464f310ab",
+        "/netbsd.boot": "359366785c52e91393cf28c04ad4e2747dff08f3dd9d99a60dff44c5556b79c9"
+      },
+      "graphics_sha256": {
+        "/usr/X11R7/bin/Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+        "/usr/X11R7/lib/modules/dri/swrast_dri.so": "3ef914469724fddcd653c7ed9e9842e3422d7851dec3cc0bce05cbc079f3937e",
+        "/usr/X11R7/lib/modules/extensions/libglx.so": "8f7b74aa4e364e2dfc9e6bfd51dd7e653029d992d46ff098ce94cebd2665f617"
+      }
+    },
+    "o2-30": {
+      "release": "6.5.30",
+      "cpu": "r10000",
+      "disk_sha256": "6ed66c6f5694aff926ba412c7e26de934819ff5ef2ec710ba2006e71e57dd348",
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true,
+      "programs": {
+        "gears": {
+          "samples": 2916,
+          "changes": 39,
+          "changed_pixels": 23230
+        },
+        "pipes": {
+          "samples": 2941,
+          "changes": 28,
+          "changed_pixels": 1035
+        },
+        "morph3d": {
+          "samples": 2946,
+          "changes": 29,
+          "changed_pixels": 5457
+        },
+        "superquadrics": {
+          "samples": 2926,
+          "changes": 22,
+          "changed_pixels": 58026,
+          "screenshot_sha256": "c31e85596d646da181691b47fc2d811d17ce7aa7d229a2b68fe8854fcfc3a0b6"
+        },
+        "rubik": {
+          "samples": 2945,
+          "changes": 35,
+          "changed_pixels": 8395
+        },
+        "cage": {
+          "samples": 2940,
+          "changes": 44,
+          "changed_pixels": 30791
+        },
+        "stairs": {
+          "samples": 2939,
+          "changes": 24,
+          "changed_pixels": 1309
+        },
+        "moebius": {
+          "samples": 2941,
+          "changes": 20,
+          "changed_pixels": 6663
+        },
+        "hypertorus": {
+          "samples": 2945,
+          "changes": 4,
+          "changed_pixels": 56361
+        },
+        "glmatrix": {
+          "samples": 2921,
+          "changes": 72,
+          "changed_pixels": 1129,
+          "color_pixels": {
+            "red": 0,
+            "green": 634,
+            "blue": 0
+          }
+        }
+      },
+      "overlay_sha256": {
+        "/usr/X11R7/bin/Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+        "/usr/X11R7/lib/modules/extensions/libglx.so.0": "8f7b74aa4e364e2dfc9e6bfd51dd7e653029d992d46ff098ce94cebd2665f617",
+        "/stand/sgimips/11.99.11/modules/compat_irix_o32/compat_irix_o32.kmod": "e70ee37aef5074c7d4a9aaca4da2471a4169202adee839816532505d27ff95a9",
+        "/netbsd": "df45ad08dfcf943dd687a678c67a2482381152885464e80d78824e3464f310ab",
+        "/netbsd.boot": "359366785c52e91393cf28c04ad4e2747dff08f3dd9d99a60dff44c5556b79c9"
+      },
+      "graphics_sha256": {
+        "/usr/X11R7/bin/Xorg": "71009b86fe997eda7e6d8c25a516c077ddc817f760c85dcd333189658806e2c5",
+        "/usr/X11R7/lib/modules/dri/swrast_dri.so": "3ef914469724fddcd653c7ed9e9842e3422d7851dec3cc0bce05cbc079f3937e",
+        "/usr/X11R7/lib/modules/extensions/libglx.so": "8f7b74aa4e364e2dfc9e6bfd51dd7e653029d992d46ff098ce94cebd2665f617"
+      }
+    }
+  },
+  "before_png_correction": {
+    "indy-22": {
+      "red": 0,
+      "green": 0,
+      "blue": 335
+    },
+    "ip28-30": {
+      "red": 0,
+      "green": 0,
+      "blue": 44
+    },
+    "octane-solid-22": {
+      "red": 0,
+      "green": 0,
+      "blue": 95
+    },
+    "octane-high-30": {
+      "red": 0,
+      "green": 0,
+      "blue": 51
+    }
+  }
+}
