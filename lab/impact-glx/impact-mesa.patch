@@ -375,3 +375,71 @@
  void
  sp_setup_line(struct setup_context *setup,
             const float (*v0)[4],
+--- a/gallium/auxiliary/draw/draw_vs_exec.c
++++ b/gallium/auxiliary/draw/draw_vs_exec.c
+@@ -43,12 +43,15 @@
+ #include "tgsi/tgsi_scan.h"
+ #include "tgsi/tgsi_exec.h"
+ #include "transform.h"
++#include "impact-light.h"
+ 
+ 
+ struct exec_vertex_shader {
+    struct draw_vertex_shader base;
+    struct tgsi_exec_machine *machine;
+    enum transform_kind kind;
++   const struct point_variant *point;
++   bool trace_point;
+    boolean specialize, checked, audit;
+    unsigned audited, errors;
+    bool batch;
+@@ -85,6 +88,9 @@
+    }
+    if (evs->specialize && !evs->checked && evs->machine->Tokens == shader->state.tokens) {
+       evs->kind = transform_match(evs->machine, &shader->info);
++      if (!evs->kind)
++         evs->point = point_match(evs->machine, &shader->info);
++      evs->trace_point = evs->point && debug_get_bool_option("XIRI_IMPACT_TIMING", FALSE);
+       evs->checked = TRUE;
+    }
+ }
+@@ -114,9 +120,21 @@
+    boolean clamp_vertex_color = shader->draw->rasterizer->clamp_vertex_color;
+ 
+    boolean audit = FALSE;
++   const unsigned audit_kind = evs->point ? 100 + evs->point->kind : evs->kind;
+ 
+    debug_assert(!shader->draw->llvm);
+-   if (evs->kind && machine->Tokens == shader->state.tokens && constants[0] &&
++   if (evs->point && machine->Tokens == shader->state.tokens && constants[0] &&
++       const_size[0] >= evs->point->constants * 4 * sizeof(float)) {
++      point_run(evs->point->kind, constants[0], clamp_vertex_color, input,
++                output, count, input_stride, output_stride);
++      if (evs->trace_point && count) {
++         fprintf(stderr, "IMPACT GLX lighting program %u\n", evs->point->kind);
++         evs->trace_point = false;
++      }
++      if (!evs->audit)
++         return;
++      audit = TRUE;
++   } else if (evs->kind && machine->Tokens == shader->state.tokens && constants[0] &&
+        const_size[0] >= transform_constants(evs->kind) * 4 * sizeof(float)) {
+       transform_run(evs->kind, constants[0], clamp_vertex_color, input, output,
+                     count, input_stride, output_stride);
+@@ -211,14 +229,14 @@
+             }
+             if (audit && memcmp(expected, output[slot], sizeof(expected))) {
+                if (evs->errors++ == 0)
+-                  fprintf(stderr, "Transform mismatch kind=%u slot=%u\n", evs->kind, slot);
++                  fprintf(stderr, "Transform mismatch kind=%u slot=%u\n", audit_kind, slot);
+             }
+          }
+          if (audit)
+             ++evs->audited;
+          if (audit && (evs->audited & (evs->audited - 1)) == 0)
+             fprintf(stderr, "Transform audit kind=%u vertices=%u errors=%u\n",
+-                    evs->kind, evs->audited, evs->errors);
++                    audit_kind, evs->audited, evs->errors);
+ 
+ #if 0
+          debug_printf("%d) Post xform vert:\n", i + j);

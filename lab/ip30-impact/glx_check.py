@@ -107,6 +107,7 @@ def check(lab, ci, out, observer=None, board=None):
             time.sleep(.10)
         raise ValueError(f'unexpected IMPACT display at {name}')
 
+    wait('IMPACT_LIGHTING_PASS')
     materials = wait(r'IMPACT_MATERIALS (\d+) (\d+)')
     blended, textured = map(int, materials.groups())
     # Two tests combine textures and blending. Solid IMPACT
@@ -142,7 +143,7 @@ def check(lab, ci, out, observer=None, board=None):
         motion['visible_gears'] = visible_gears(trace)
     counts = wait(r'IMPACT_GLX_PASS (\d+) (\d+) (\d+) (\d+)')
     return dict(readbacks=digests, stages=STAGES, blended=blended, textured=textured,
-                packed_swaps=int(packed[1]), packed_software=int(packed[2]),
+                lighting_programs=6, packed_swaps=int(packed[1]), packed_software=int(packed[2]),
                 gears_swaps=int(counts[1]),
                 gears_triangles=int(counts[2]), window_swaps=int(counts[3]),
                 software_swaps=int(counts[4]), **motion)

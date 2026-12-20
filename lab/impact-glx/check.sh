@@ -59,6 +59,15 @@ for mode in stock impact; do
         }
         echo IMPACT_VECTOR_DISPATCH_PASS
         echo IMPACT_VERTEX_STREAM_PASS
+        # glx-materials exercises all six positional-light variants.
+        # A silent fallback could also match the stock GLX readbacks.
+        for program in 1 2 3 4 5 6; do
+            grep -q "IMPACT GLX lighting program $program$" server.out || {
+                echo "Missing IMPACT lighting program $program"
+                exit 1
+            }
+        done
+        echo IMPACT_LIGHTING_PASS
         echo "$before $after" | awk '{print "IMPACT_MATERIALS", $3-$1, $4-$2}'
         # Two complete frames in the first window and one in the second.
         # Stencil writes, a depth-only clear and an oversized batch must fall back.

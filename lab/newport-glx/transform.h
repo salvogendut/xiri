@@ -77,6 +77,27 @@ static const struct transform_op transform_two_lights[] = {
 #undef TX_SCALE
 #undef TX_TMP
 
+static bool
+transform_op_matches(const struct tgsi_full_instruction *op, const struct transform_op *want)
+{
+   const struct tgsi_instruction *h = &op->Instruction;
+   if (h->Saturate || h->Precise || h->Memory || h->Texture || h->Label)
+      return false;
+   if (!want)
+      return h->Opcode == TGSI_OPCODE_END && !h->NumDstRegs && !h->NumSrcRegs;
+   if (h->Opcode != want->opcode || h->NumSrcRegs != want->sources ||
+       h->NumDstRegs != 1 || memcmp(&op->Dst[0].Register, &want->dst, sizeof(want->dst)))
+      return false;
+   for (unsigned j = 0; j < want->sources; ++j) {
+      const struct tgsi_full_src_register *s = &op->Src[j];
+      if (memcmp(&s->Register, &want->src[j], sizeof(s->Register)) ||
+          (s->Register.Dimension && (s->Dimension.Index != 0 ||
+           s->Dimension.Indirect || s->Dimension.Dimension)))
+         return false;
+   }
+   return true;
+}
+
 static enum transform_kind
 transform_match(const struct tgsi_exec_machine *m, const struct tgsi_shader_info *info)
 {
@@ -94,7 +115,7 @@ transform_match(const struct tgsi_exec_machine *m, const struct tgsi_shader_info
       return TRANSFORM_NONE;
    const unsigned slots = kind == TRANSFORM_POSITION ? 1 :
                           kind == TRANSFORM_TWO_LIGHTS_TEX ? 3 : 2;
-   unsigned i, j;
+   unsigned i;
    if (!m->Instructions || info->num_inputs != slots || info->num_outputs != slots ||
        info->output_semantic_name[0] != TGSI_SEMANTIC_POSITION ||
        (slots >= 2 && info->output_semantic_name[1] != TGSI_SEMANTIC_COLOR) ||
@@ -102,27 +123,10 @@ transform_match(const struct tgsi_exec_machine *m, const struct tgsi_shader_info
                        info->output_semantic_index[2] != 0)))
       return TRANSFORM_NONE;
    for (i = 0; i < count; ++i) {
-      const struct tgsi_full_instruction *op = &m->Instructions[i];
-      const struct tgsi_instruction *h = &op->Instruction;
-      if (h->Saturate || h->Precise || h->Memory || h->Texture || h->Label)
+      const struct transform_op *want = i == count - 1 ? NULL :
+         i >= 4 && count >= pair ? &transform_two_lights[i-4] : &transform_program[i];
+      if (!transform_op_matches(m->Instructions + i, want))
          return TRANSFORM_NONE;
-      if (i == count - 1) {
-         if (h->Opcode != TGSI_OPCODE_END || h->NumDstRegs || h->NumSrcRegs)
-            return TRANSFORM_NONE;
-         break;
-      }
-      const struct transform_op *want = i >= 4 && count >= pair ?
-         &transform_two_lights[i-4] : &transform_program[i];
-      if (h->Opcode != want->opcode || h->NumSrcRegs != want->sources ||
-          h->NumDstRegs != 1 || memcmp(&op->Dst[0].Register, &want->dst, sizeof(want->dst)))
-         return TRANSFORM_NONE;
-      for (j = 0; j < want->sources; ++j) {
-         const struct tgsi_full_src_register *s = &op->Src[j];
-         if (memcmp(&s->Register, &want->src[j], sizeof(s->Register)) ||
-             (s->Register.Dimension && (s->Dimension.Index != 0 ||
-              s->Dimension.Indirect || s->Dimension.Dimension)))
-            return TRANSFORM_NONE;
-      }
    }
    return kind;
 }
