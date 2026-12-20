@@ -324,6 +324,25 @@ class GraphicsDisplayTests(unittest.TestCase):
                 self.assertTrue(360 < x < 450)
             self.assertEqual(x, 380)
 
+    def test_scene_acceleration_is_checked_per_demo(self):
+        check = self.timing()['check_scene_counters']
+        ge = dict(frames=2, triangles=24000, blended=12, textured=1722)
+        scenes = {name: dict(ge=ge.copy()) for name in ('Shuttle', 'OctaneIntro')}
+        result = dict(board='highimpact', scenes=scenes)
+        check(result, True)
+        for key in ge:
+            scenes['Shuttle']['ge'][key] = 0
+            with self.assertRaisesRegex(ValueError, 'Shuttle'):
+                check(result, True)
+            check(result, False)
+            scenes['Shuttle']['ge'][key] = ge[key]
+        result['board'] = 'solidimpact'
+        with self.assertRaisesRegex(ValueError, 'without TRAM'):
+            check(result, False)
+        for scene in scenes.values():
+            scene['ge']['textured'] = 0
+        check(result, False)
+
     def test_scene_motion_requires_visible_models_and_an_interior_change(self):
         from PIL import Image
 

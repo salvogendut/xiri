@@ -6,7 +6,8 @@ the server side of indirect GLX. The renderer submits eligible triangles
 through the emulated Octane's HQ4 interface. This is specific to the
 single-CPU IRIS Octane and its Solid and High IMPACT models.
 
-[OctaneIntro frame timings and test disks](../../docs/results/2026-12-20-octane-dispatch.md)
+[Shuttle and OctaneIntro timings and test disks](../../docs/results/2026-12-20-octane-pipeline.md)
+ · [GLX dispatch timings](../../docs/results/2026-12-20-octane-dispatch.md)
  · [OctaneIntro and packed depth](../../docs/results/2026-12-19-octane-intro.md)
  · [SGI demos, textures and blending](../../docs/results/2026-12-19-octane-materials.md)
  · [Original Maze results](../../docs/results/2026-12-18-octane-glx.md)
@@ -75,22 +76,33 @@ python3 "$lab/check.py" --xorg --present --check-frame --impact-glx "$work/glx" 
     --disk "$PARENT/netbsd-xiri.chd" --output "$work/native-check"
 ```
 
-This tests the MIPS delay slot, negative ioctl cases, the genfb mapping,
-whole-screen flips, a stock Mesa comparison, eight window states and
+This tests the MIPS delay slot, subnormal addition, negative ioctl cases,
+the genfb mapping, whole-screen flips, a stock Mesa comparison, all
+256 entries of the display gamma ramp, eight window states and
 moving gears. It then runs the ordinary Xorg input test and returns to
 the framed console. For a separate 2D regression, substitute
 `--uploads dma` for `--present --impact-glx "$work/glx"`.
 
 The [material test](glx-materials.c) checks blending without depth writes,
-two textures in one frame, and a textured overlay followed by opaque
+four textures in one frame, and a textured overlay followed by opaque
 geometry. It pairs 256×256 and 2×2 textures with repeating projective
 coordinates and verifies fallback when the sampler switches to clamping.
 Each test uses a new drawable because CPU readback can end
 private buffer ownership. Compare both XGetImage samples and the full
 back-buffer colour and depth readback. The eight output files must
-match stock Mesa. Expect the driver counters to increase by four blended
-and ten textured triangles on High IMPACT, two blended and zero textured
-on Solid IMPACT. An identical image alone does not establish acceleration.
+match stock Mesa. Expect the driver counters to increase by six blended
+and 18 textured triangles on High IMPACT, two blended and zero textured
+on Solid IMPACT. The check requires the private GLX decoder, packed
+vertex stream, all six positional-light programs, grouped polygons and
+a split triangle list to run. The list includes clipping after the first
+4,095 vertices and uses blending to reveal accidental double drawing.
+
+The [native presentation test](../ip30-impact/present.c) checks every
+displayed pixel against the mapped framebuffer. On High IMPACT it packs
+32 images, tries a bad user pointer, changes a single texel at the same
+address, and moves 30 images twice by changing an earlier image's format.
+Expect 99 loads and 65 reuses for the complete test. On Solid IMPACT both
+counters must stay at zero.
 
 [glx-packed](glx-packed.c) also compares the displayed pixels and the
 entire colour, depth and stencil buffers of a 24-bit depth visual.
@@ -105,6 +117,24 @@ For a visible rate as well as a motion test, add
 X display as in the login check below. The host samples the 300×300 gears
 window, checks for all three colours and counts changes that persist for
 two polls over eight seconds. Keep the emulator at 1:1 scale.
+
+## Match the Xsgi display ramp
+
+The private Octane X server starts with linear colours. In winterm,
+run `/usr/X11R7/bin/xgamma -gamma 1.7` to try the display setting from
+the IRIX 6.5.30f reference. This changes brightness across the screen.
+Run `/usr/X11R7/bin/xgamma -gamma 1.0` to restore the initial appearance.
+The [wsfb callback](impact-present.c) reads Xorg's three gamma ramps
+directly. The legacy visual palette loses the upper half of the ramp
+on this build. The matching HQ4 driver programs the DAC through genfb
+and restores the linear console ramp when Xorg leaves graphics mode.
+
+The [native test](gamma-ramp.c) displays each byte value once per
+channel, in three different orders. The host checks the displayed
+colours at startup, with separate red, green and blue gamma values of
+1.7, 1.2 and 2.0, and after reset. A framebuffer read alone cannot
+verify the DAC output. Keep this check separate from the GLX pixel
+comparisons, which test texture sampling and lighting before the DAC.
 
 ## Stage owner-supplied demos
 
@@ -261,9 +291,12 @@ before and after screenshots and GE counter deltas cover the whole run,
 including warmup. Both screenshots must contain the model. At least
 1,000 pixels must change inside the sampled area. If the demo returns
 to its starting pose, a change of 1,000 or more in one dominant colour
-count between confirmed images also qualifies. A scene can pass in
-software. Add `--stock` to check that the same scenes still move with
-zero GE submissions.
+count between confirmed images also qualifies. On High IMPACT, add
+`--require-ge` to require completed frames, blended triangles and
+textured triangles from each selected demo. Omit it to compare with
+older builds that rendered Shuttle in software. Add `--stock` to check
+that the same scenes still move with zero GE submissions. On Solid
+IMPACT the textured triangle counter must always stay at zero.
 
 ## Rendering and fallback
 
@@ -271,7 +304,11 @@ zero GE submissions.
   Normal3fv, TexCoord2fv and Vertex3fv with exact payload lengths after
   Xorg has checked the request, context and remaining bytes. Swapped
   clients, other commands and length mismatches use Xorg's regular
-  decoder. The private module binds its own GLX tables with
+  decoder. [Packed runs](impact-run.h) can submit either order of the
+  normal and texture coordinate preceding each position. The
+  [Mesa entry point](impact-vbo.h) checks the active attributes and
+  leaves buffer wraps and changes of state to the ordinary VBO code.
+  The private module binds its own GLX tables with
   `-Bsymbolic` because the server executable exports copies of them.
   The [guest check](check.sh) requires a first-use message under
   `XIRI_IMPACT_TIMING=1` and compares readbacks with stock Xorg.
@@ -279,9 +316,10 @@ zero GE submissions.
   softpipe vertex setup. The private 32-bit colour and Z32 or Z24S8
   attachments must start with a full colour and depth clear. A Z24S8
   depth clear preserves all eight stencil bits. Enabling stencil testing
-  takes the software path. The limit is 8,192 triangles per frame.
-  Simple opaque frames retain the version 1 interface. Version 2 supports
-  source-alpha blending with inverse source alpha and optional depth writes.
+  takes the software path. Simple opaque frames retain the version 1
+  interface. Version 2 supports source-alpha blending with inverse source
+  alpha and optional depth writes. Both accept up to 8,192 triangles.
+  Larger frames use version 3 with up to 32,768 triangles.
 * A Z24S8 batch can include simple untextured, unblended one-pixel lines. Mesa
   clips them and selects the pixels. Each covered pixel uses one triangle
   from the same budget. This keeps the geometry and the line overlay in
@@ -289,16 +327,31 @@ zero GE submissions.
 * [The vertex transform](../newport-glx/transform.h) recognises two more
   fixed-function programs when IMPACT is enabled. Both use a normal
   matrix and two lights. One also passes through texture coordinates.
+  [Positional lighting](impact-light.h) handles six exact shader programs
+  including generated texture coordinates and two-sided materials.
+  [Polygon lists](impact-polygons.h) group adjacent complete, smooth
+  two-sided polygons in Mesa's triangle order. Flat shading, outlines,
+  split polygons and unsupported state keep the normal path.
   The [batch path](../newport-glx/vertex-batch.h) accepts tightly packed,
   aligned float positions, normals and optional ST in one buffer. It
   checks the layout, sizes and clipping before sending complete strips
-  to softpipe. Unsupported input uses Mesa's ordinary fetch and emit. Set
+  or blocks of independent triangles to softpipe. On a refusal, Mesa
+  processes the remaining vertices in order. Only the private Octane
+  build targets the R10000. The Indy build retains MIPS II. The Octane
+  build disables four-operand multiply-adds and checks the linked driver
+  for them. The compiler emitted these instructions even with
+  `-ffp-contract=off`. They caused Xorg to exit on both boards while
+  drawing the red Esprit in SGI Performer. Set
   `SOFTPIPE_TRANSFORM_AUDIT=true` in the Xorg environment to compare
   the specialised results with the interpreter. Leave it off for timing.
 * [impact-texture.h](impact-texture.h) matches specific fixed-function
-  shader instructions for REPLACE and MODULATE. High IMPACT can use up
-  to two level-zero images per frame. Each dimension must be a power of
-  two from 2 through 256. S and T repeat with identical nearest or linear
+  shader instructions for REPLACE and MODULATE. Version 2 accepts two
+  level-zero images up to 256×256. Version 3 accepts up to 32, with
+  power-of-two dimensions from 2 through 1,024, at most 131,072 texels
+  per image and 2,097,152 per scene. All images must fit together in
+  4 MiB of High IMPACT texture memory. The kernel uses RGBA4 only if all
+  bytes of an image survive the conversion exactly. Otherwise it uses
+  RGBA8. S and T repeat with identical nearest or linear
   filters. Solid IMPACT declines any frame that needs texture memory.
   Alpha testing, mipmapping and volume textures stay in software.
 * Mesa saves the sorted vertices, reciprocal area and original floats
@@ -314,6 +367,12 @@ zero GE submissions.
   requires the active screen, a complete window clip and a direct genfb
   mapping. It uses X damage handling for the software cursor. Covered or
   redirected windows use ordinary Xorg clipping.
+* NetBSD checks the texture page layout before drawing. It retains a
+  private copy of the last textured frame's images until the next frame
+  or display mode change. Reuse requires matching pages, dimensions,
+  format and every byte. Sampling state is still set at each bind.
+  Adjacent textured triangles share vertices only when their positions,
+  colours, alpha, projective coordinates and strip winding agree.
 * NetBSD validates the window and vertex data, manages depth strips,
   restores the desktop outside the window, copies the result to genfb
   and switches the visible page. No GLX client can program DMA or map
