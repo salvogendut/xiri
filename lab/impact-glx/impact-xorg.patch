@@ -42,12 +42,12 @@
 +/* Only private indirect GLX windows with the wsfb screen's visual qualify.
 + * A rejection returns to Mesa's normal image delivery and clip handling. */
 +static int
-+impactPresent(void *private, const struct hq4_frame *frame)
++impactPresent(void *private, struct hq4_frame *frame)
 +{
 +    __GLXDRIdrawable *drawable = private;
 +    DrawablePtr d = drawable->base.pDraw;
 +    GCPtr gc = drawable->swapgc;
-+    typedef Bool (*Present)(DrawablePtr, RegionPtr, const struct hq4_frame *);
++    typedef Bool (*Present)(DrawablePtr, RegionPtr, struct hq4_frame *);
 +    Present present = (Present)dlsym(RTLD_DEFAULT, "WsfbImpactSwap2");
 +
 +    if (!present || drawable->base.type != GLX_DRAWABLE_WINDOW ||

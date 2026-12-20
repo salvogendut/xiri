@@ -7,12 +7,18 @@
 typedef int Bool;
 typedef uint16_t CARD16;
 typedef float GLfloat;
+typedef uint32_t GLenum;
 typedef signed char GLbyte;
 
 enum { FALSE, TRUE };
-enum { X_GLrop_Normal3fv = 30, X_GLrop_TexCoord2fv = 54, X_GLrop_Vertex3fv = 70 };
+enum {
+    X_GLrop_Begin = 4, X_GLrop_End = 23, X_GLrop_Normal3fv = 30,
+    X_GLrop_TexCoord2fv = 54, X_GLrop_Vertex3fv = 70
+};
 #define __GLX_RENDER_HDR_SIZE 4
 #define GET_DISPATCH() (&called)
+#define CALL_Begin(d, args) do { assert(!*(d) && (args) == 0x3f800000u); *(d) = 4; } while (0)
+#define CALL_End(d, args) do { assert(!*(d)); *(d) = 23; } while (0)
 #define CALL_Normal3fv(d, args) record(d, 30, args)
 #define CALL_TexCoord2fv(d, args) record(d, 54, args)
 #define CALL_Vertex3fv(d, args) record(d, 70, args)
@@ -132,6 +138,12 @@ main(void)
     check_runs(FALSE);
     check_runs(TRUE);
     for (unsigned i = 0; i <= UINT16_MAX; ++i) {
+        check(FALSE, 4, i, i == 8 ? 4 : 0);
+        check(FALSE, 23, i, i == 4 ? 23 : 0);
+        check(FALSE, i, 8, i == 4 ? 4 : 0);
+        check(FALSE, i, 4, i == 23 ? 23 : 0);
+        check(TRUE, i, 4, 0);
+        check(TRUE, i, 8, 0);
         check(FALSE, 30, i, i == 16 ? 30 : 0);
         check(FALSE, 54, i, i == 12 ? 54 : 0);
         check(FALSE, 70, i, i == 16 ? 70 : 0);

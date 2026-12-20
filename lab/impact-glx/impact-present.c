@@ -38,7 +38,7 @@ WsfbImpactGamma(ScrnInfoPtr s, int count, int *indices, LOCO *colors, VisualPtr 
 }
 
 _X_EXPORT Bool
-WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
+WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, struct hq4_frame *src)
 {
     ScreenPtr screen = d->pScreen;
     ScrnInfoPtr s = xf86Screens[screen->myNum];
@@ -61,12 +61,13 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
         src->width != d->width || src->height != d->height)
         return FALSE;
 
-    /* The three fixed-size ioctl payloads have the same frame prefix.
+    /* The four fixed-size ioctl payloads have the same frame prefix.
      * Copy only the version advertised by the provider. */
     union {
         struct hq4_frame frame;
         struct hq4_material_frame materials;
         struct hq4_scene scene;
+        struct hq4_lit_scene lit;
     } draw;
     unsigned long request;
     switch (src->version) {
@@ -75,6 +76,9 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
         break;
     case HQ4_MATERIAL_VERSION:
         request = HQ4IO_MATERIALS;
+        break;
+    case HQ4_LIT_VERSION:
+        request = HQ4IO_LIT;
         break;
     case HQ4_SCENE_VERSION:
         request = HQ4IO_SCENE;
@@ -91,6 +95,8 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
     REGION_INIT(screen, &changed, &b, 1);
     DamageRegionAppend(d, &changed);
     int rc = ioctl(p->fd, request, &draw);
+    if (!rc && request == HQ4IO_LIT)
+        ((struct hq4_lit_scene *)src)->generation = draw.lit.generation;
     int error = errno;
     DamageRegionProcessPending(d);
     REGION_UNINIT(screen, &changed);

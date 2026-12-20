@@ -172,3 +172,80 @@ impact_front(struct draw_context *draw, const float *base, float (*out)[4],
    *emit = kept;
    return true;
 }
+
+/* Object-space batches retain projected positions for Mesa's winding
+ * tests and the board's depth strips. The GE computes colour and XYZ.
+ * The original constants are kept for exact software replay. */
+#include "impact-object.h"
+
+void
+impact_relight(const float (*c)[4], const uint32_t *position,
+               const uint32_t *normal, float (*v)[4])
+{
+   float pos[4] = {0, 0, 0, 1}, n[3];
+   memcpy(pos, position, sizeof(n));
+   memcpy(n, normal, sizeof(n));
+   point_colors(c, pos, n, false, true, v);
+}
+
+static bool
+impact_objects(struct draw_context *draw, const float *base,
+               const float (*src)[4], float (*out)[4], unsigned count,
+               bool both, const uint16_t *idx, unsigned fetch)
+{
+   const struct pipe_viewport_state *vp = &draw->viewports[0];
+   const struct pipe_rasterizer_state *rs = draw->rasterizer;
+   struct setup_context *s = sp_impact_setup(draw->render);
+   struct hq4_lighting l;
+   const unsigned p = draw->pt.vertex_element[0].src_offset / 4;
+   const float (*c)[4] = src;
+   float f[IMPACT_LIGHT_VECTORS][4];
+   if (both) {
+      /* Compare shininess, base colour and all three light products
+       * on both faces before replacing the back material by -N. */
+      if (src[7][0] != src[9][0] || memcmp(src[8], src[10], sizeof(*src)) ||
+          memcmp(src + 14, src + 17, 3 * sizeof(*src)) ||
+          memcmp(src + 27, src + 30, 3 * sizeof(*src)))
+         return false;
+      memcpy(f, src, 9 * sizeof(*src));
+      memcpy(f + 9, src + 11, 6 * sizeof(*src));
+      memcpy(f + 15, src + 20, 10 * sizeof(*src));
+      c = f;
+   }
+   if (!s || !rs->clamp_vertex_color || c[8][3] != 1.0f ||
+       c[9][3] != 0.0f || c[15][3] != 1.0f ||
+       !impact_projection(draw->pipe, c, c + 16, l.projection))
+      return false;
+   memcpy(l.view, c + 16, sizeof(l.view));
+   memcpy(l.emission, c[8], sizeof(l.emission));
+   l.shininess = fui(c[7][0]);
+   for (unsigned k = 0; k < 2; k++) {
+      const unsigned j = k ? 22 : 12;
+      struct hq4_light *light = &l.source[k];
+      memcpy(light->position, c[k ? 15 : 9], sizeof(light->position));
+      memcpy(light->ambient, c[j], sizeof(light->ambient));
+      memcpy(light->diffuse, c[j + 1], sizeof(light->diffuse));
+      memcpy(light->specular, c[j + 2], sizeof(light->specular));
+   }
+   if (idx)
+      for (unsigned i = 0; i < count; ++i)
+         if (idx[i] >= fetch)
+            return false;
+   /* A seam may change the normal without changing where the point
+    * lands. Compare all position bits before sharing a projection. */
+   uint16_t seen[256] = {0};
+   for (unsigned i = 0; i < fetch; ++i) {
+      const float *v = base + i * 6 + p;
+      unsigned slot = impact_hash3(v) >> 24;
+      unsigned j = seen[slot];
+      if (j && impact_equal3(v, base + (j - 1) * 6 + p)) {
+         COPY_4V(out[i], out[j - 1]);
+         continue;
+      }
+      seen[slot] = i + 1;
+      float pos[4] = {v[0], v[1], v[2], 1.0f};
+      if (!impact_project(out[i], pos, c, vp))
+         return false;
+   }
+   return sp_impact_objects(s, &l, c, base, p, out, count, both, idx);
+}

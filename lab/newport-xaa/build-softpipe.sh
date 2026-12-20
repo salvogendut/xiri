@@ -96,6 +96,7 @@ if "$impact"; then
     (cd "$gallium/.." && sha256sum -c "$hq4/mesa-inputs.sha256")
     cp "$hq4/impact-loader.h" "$hq4/impact-mesa.h" "$hq4/impact-texture.h" \
         "$hq4/impact-words.h" "$hq4/impact-geometry.h" "$hq4/impact-limits.h" \
+        "$hq4/impact-object.h" \
         "$hq4/impact-vbo.h" "$hq4/impact-light.h" "$hq4/impact-polygons.h" \
         "$NETBSDSRCDIR/sys/arch/sgimips/dev/hq4io.h" "$gallium/include/"
     (cd "$gallium/.." && GIT_CEILING_DIRECTORIES="$stage" git apply "$hq4/impact-mesa.patch")
@@ -114,7 +115,16 @@ if "$rows"; then
         # with tiny operands. Both MSUB.S and MADD.S killed Xorg in perfly.
         arch="-march=r10000 -mtune=r10000 -mno-madd4 -fno-math-errno"
         sources="$sources draw_pt sp_prim_vbuf sp_state_derived draw_pt_post_vs draw_pt_vsplit"
-        sources="$sources translate_generic draw_pipe_vbuf draw_pipe_cull sp_draw_arrays st_atom st_draw vbo_exec_api"
+        sources="$sources translate_generic draw_pipe_vbuf draw_pipe_cull sp_draw_arrays st_atom st_draw"
+        # Indirect GL alternates display lists, immediate draws and
+        # fixed-function state updates. Keep the tuning local to IP30.
+        sources="$sources vbo_exec_api vbo_exec_draw vbo_save_draw vbo_exec vbo_context vbo_save_api"
+        sources="$sources dlist context state light enable texobj"
+        sources="$sources st_atom_array st_atom_constbuf st_atom_texture st_atom_shader st_atom_sampler"
+        sources="$sources st_atom_blend st_atom_rasterizer st_atom_depth st_cb_texture st_program"
+        sources="$sources sp_context sp_flush sp_texture sp_buffer sp_state_shader"
+        sources="$sources draw_pt_emit draw_pt_fetch draw_pipe draw_context draw_vs"
+        sources="$sources draw_pt_fetch_shade_emit draw_pt_fetch_emit"
     fi
     for src in $sources; do
         set -- "$@" "COPTS.$src.c=$arch -mabi=32 -ffp-contract=off -O3"

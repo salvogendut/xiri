@@ -205,7 +205,7 @@
 +void sp_impact_free(struct impact_batch *);
 +void sp_impact_resolve(struct impact_batch *);
 +void sp_impact_discard(struct softpipe_tile_cache *, struct softpipe_tile_cache *);
-+const struct hq4_frame *sp_impact_frame(struct softpipe_tile_cache *);
++struct hq4_frame *sp_impact_frame(struct softpipe_tile_cache *);
  
  
  /**
@@ -273,7 +273,7 @@
 +      if (loader && !ctx->pp && !dri_screen(drawable->sPriv)->swrast_no_present &&
 +          !strcmp(ptex->screen->get_name(ptex->screen), "softpipe")) {
 +         struct softpipe_resource *spr = softpipe_resource(ptex);
-+         const struct hq4_frame *f = sp_impact_frame(spr->held_rows);
++         struct hq4_frame *f = sp_impact_frame(spr->held_rows);
 +         if (f && spr->private_rows && spr->impact_back &&
 +             f->width == ptex->width0 && f->height == ptex->height0 &&
 +             loader->present(dPriv->loaderPrivate, f)) {
@@ -352,7 +352,24 @@
  
 --- a/gallium/drivers/softpipe/sp_prim_vbuf.c
 +++ b/gallium/drivers/softpipe/sp_prim_vbuf.c
-@@ -418,7 +418,8 @@
+@@ -145,6 +145,16 @@
+ }
+ 
+ 
++#include "impact-object.h"
++
++/* This bypass is valid only for the softpipe triangle renderer. */
++struct setup_context *
++sp_impact_setup(struct vbuf_render *r)
++{
++   return r->set_primitive == sp_vbuf_set_primitive && !r->need_pipeline ?
++          softpipe_vbuf_render(r)->setup : NULL;
++}
++
+ static inline cptrf4 get_vert( const void *vertex_buffer,
+                                int index,
+                                int stride )
+@@ -418,7 +428,8 @@
        break;
  
     case PIPE_PRIM_TRIANGLES:
@@ -362,7 +379,7 @@
           sp_setup_tri( setup,
                         get_vert(vertex_buffer, i-2, stride),
                         get_vert(vertex_buffer, i-1, stride),
-@@ -446,7 +447,8 @@
+@@ -446,7 +457,8 @@
           }
        }
        else {
@@ -656,13 +673,16 @@
     if (evs->expected_count) {
        fprintf(stderr, "Vertex batch audit missed the normal emit path\n");
        evs->batch = false;
-@@ -78,15 +118,19 @@
+@@ -78,15 +118,23 @@
     }
     vs_exec_prepare(vs, draw);
     const float (*constants)[4] = draw->pt.user.vs_constants[0];
 -   if (evs->kind == TRANSFORM_NONE ||
-+   /* Both positional variants consume exactly XYZ and N. */
-+   const bool point = evs->point && evs->point->kind == (both ? POINT_BOTH : POINT_FRONT);
++   const enum point_kind variant = evs->point ? evs->point->kind : POINT_NONE;
++   const bool point = variant != POINT_NONE && (both == (variant == POINT_BOTH));
++   const bool texture = point && !both && variant != POINT_FRONT;
++   const bool generated = texture &&
++      (variant == POINT_GENERATE || variant == POINT_GENERATE_MATRIX);
 +   if (both && !point)
 +      return false;
 +   if ((!point && evs->kind == TRANSFORM_NONE) ||
@@ -672,14 +692,16 @@
 +          (point ? evs->point->constants : transform_constants(evs->kind)) * 4 * sizeof(float))
        return false;
     const unsigned slots = evs->kind == TRANSFORM_POSITION ? 1 :
-                           evs->kind == TRANSFORM_TWO_LIGHTS_TEX ? 3 : 2;
+-                          evs->kind == TRANSFORM_TWO_LIGHTS_TEX ? 3 : 2;
++                          (texture || evs->kind == TRANSFORM_TWO_LIGHTS_TEX) ? 3 : 2;
     const unsigned stride = 16 * slots;
 -   const float *input = batch_input(draw, start, count, evs->kind, slots);
-+   const float *input = batch_input(draw, start, fetch, evs->kind, slots, point);
++   const float *input = batch_input(draw, start, fetch, evs->kind,
++                                     generated ? 2 : slots, point);
     if (!input || !r->draw_arrays)
        return false;
     draw_do_flush(draw, DRAW_FLUSH_BACKEND);
-@@ -97,7 +141,7 @@
+@@ -97,7 +145,7 @@
     for (unsigned i = 0; i < slots; ++i)
        if (layout->attrib[i].emit != EMIT_4F || layout->attrib[i].src_index != i)
           return false;
@@ -688,7 +710,7 @@
        return false;
     float (*out)[4] = r->map_vertices(r);
     if (!out) {
-@@ -108,44 +152,97 @@
+@@ -108,44 +156,134 @@
     const struct pipe_vertex_element *e = draw->pt.vertex_element;
     const unsigned step = draw->pt.vertex_buffer[0].stride / sizeof(float);
     bool complete = true;
@@ -730,8 +752,15 @@
 -      for (unsigned k = 0; k < 3; ++k)
 -         p[k] = p[k] * inv * vp->scale[k] + vp->translate[k];
 -      p[3] = inv;
++   /* Avoid the per-material GE setup for small batches. A successful
++    * object submission has already queued the faces, so emit nothing. */
 +   if (both) {
-+      complete = impact_faces(draw, input, idx, out, constants, count, evs);
++      if (count >= 48 && impact_objects(draw, input, constants, out, count,
++                                        true, idx, fetch)) {
++         emit = 0;
++      } else {
++         complete = impact_faces(draw, input, idx, out, constants, count, evs);
++      }
 +      if (complete) {
 +         point_trace(evs);
 +         static bool reported[2];
@@ -740,11 +769,36 @@
 +            reported[!!idx] = true;
 +         }
 +      }
++   } else if (texture) {
++      const unsigned p = e[0].src_offset / 4, n = e[1].src_offset / 4;
++      for (unsigned i = 0; i < count; ++i, input += step) {
++         float (*v)[4] = out + 3 * i;
++         float pos[4] = {input[p], input[p+1], input[p+2], 1.0f};
++         if (!impact_project(v[0], pos, constants, vp)) {
++            complete = false;
++            break;
++         }
++         point_colors(constants, pos, input+n, false, rs->clamp_vertex_color, v);
++         float st[4] = {0, 0, 0, 1};
++         if (!generated) {
++            unsigned off = e[2].src_offset / 4;
++            st[0] = input[off];
++            st[1] = input[off+1];
++         }
++         point_texture(variant, constants, pos, st, v[2]);
++      }
++      if (complete)
++         point_trace(evs);
 +   } else if (point && !evs->audit && prim == PIPE_PRIM_TRIANGLES &&
 +              !(count % 3) &&
 +              !rs->flatshade && (rs->cull_face == PIPE_FACE_BACK ||
 +                                 rs->cull_face == PIPE_FACE_FRONT)) {
-+      complete = impact_front(draw, input, out, constants, count, &emit);
++      if (count >= 192 && impact_objects(draw, input, constants, out, count,
++                                         false, NULL, count)) {
++         emit = 0;
++      } else {
++         complete = impact_front(draw, input, out, constants, count, &emit);
++      }
 +      if (complete) {
 +         point_trace(evs);
 +         static bool reported;
@@ -775,13 +829,18 @@
 +            unsigned j = seen[slot];
 +            if (j) {
 +               const float *prev = first + step * (j - 1);
-+               if (impact_equal3(normal, prev + off) &&
-+                   impact_equal3(pos, prev + e[0].src_offset / sizeof(float))) {
-+                  COPY_4V(p, out[(j - 1) * 3]);
-+                  COPY_4V(out[i * 3 + 1], out[(j - 1) * 3 + 1]);
-+                  const float *st = input + e[2].src_offset / sizeof(float);
-+                  ASSIGN_4V(out[i * 3 + 2], st[0], st[1], 0.0f, 1.0f);
-+                  continue;
++               if (impact_equal3(normal, prev + off)) {
++                  /* Two directional lights and a fixed viewer depend
++                   * only on the normal. Keep each vertex's own ST. */
++                  if (impact_equal3(pos, prev + e[0].src_offset / sizeof(float))) {
++                     COPY_4V(p, out[(j - 1) * 3]);
++                     COPY_4V(out[i * 3 + 1], out[(j - 1) * 3 + 1]);
++                     const float *st = input + e[2].src_offset / sizeof(float);
++                     ASSIGN_4V(out[i * 3 + 2], st[0], st[1], 0.0f, 1.0f);
++                     continue;
++                  }
++                  COPY_4V(lit, out[(j - 1) * 3 + 1]);
++                  last = normal;
 +               }
 +            }
 +            seen[slot] = i + 1;
@@ -824,7 +883,7 @@
     }
     if (complete && evs->audit) {
        /* Run the ordinary path as well. Compare the packed output after
-@@ -162,9 +259,20 @@
+@@ -162,9 +300,20 @@
        }
        complete = false;
     }
@@ -848,7 +907,7 @@
     r->release_vertices(r);
     return complete;
  }
-@@ -189,5 +297,6 @@
+@@ -189,5 +338,6 @@
     evs->expected_count = 0;
     unsigned n = ++evs->checked_batches;
     if (!(n & (n - 1)))
@@ -858,16 +917,41 @@
  }
 --- a/mesa/state_tracker/st_draw.c
 +++ b/mesa/state_tracker/st_draw.c
-@@ -157,6 +157,8 @@
+@@ -157,6 +157,33 @@
     }
  }
  
 +#include "impact-polygons.h"
++#include "main/context.h"
++#include "impact-object.h"
++
++/* The shader exposes the combined and model-view matrices. Recover
++ * the projection from this very draw, never from another GL context.
++ * GE11 uses the inverse of the affine part to transform normals. */
++bool
++impact_projection(struct pipe_context *pipe, const float (*mvp)[4],
++                  const float (*mv)[4], uint32_t *proj)
++{
++   struct gl_context *ctx = _mesa_get_current_context();
++   if (!ctx || st_context(ctx)->pipe != pipe || !ctx->Transform.Normalize ||
++       mv[0][3] || mv[1][3] || mv[2][3] || mv[3][3] != 1.0f ||
++       memcmp(mvp, ctx->_ModelProjectMatrix.m, 16 * sizeof(float)) ||
++       memcmp(mv, ctx->ModelviewMatrixStack.Top->m, 16 * sizeof(float)))
++      return false;
++   const float det =
++      mv[0][0] * (mv[1][1] * mv[2][2] - mv[1][2] * mv[2][1]) -
++      mv[0][1] * (mv[1][0] * mv[2][2] - mv[1][2] * mv[2][0]) +
++      mv[0][2] * (mv[1][0] * mv[2][1] - mv[1][1] * mv[2][0]);
++   if (!(fabsf(det) >= 0x1p-32f))
++      return false;
++   memcpy(proj, ctx->ProjectionMatrixStack.Top->m, 16 * sizeof(float));
++   return true;
++}
 +
  /**
   * This function gets plugged into the VBO module and is called when
   * we have something to render.
-@@ -239,6 +241,14 @@
+@@ -239,6 +266,14 @@
  
     /* do actual drawing */
     for (i = 0; i < nr_prims; i++) {
@@ -882,3 +966,21 @@
        info.count = prims[i].count;
  
        /* Skip no-op draw calls. */
+--- a/gallium/drivers/softpipe/sp_state_derived.c
++++ b/gallium/drivers/softpipe/sp_state_derived.c
+@@ -312,9 +312,13 @@
+                          softpipe->gs->max_sampler);
+    }
+ 
+-   /* XXX is this really necessary here??? */
++   /* set_sampler_views updates each cache binding and maintains the
++    * last occupied slot for every shader stage, including unbinds.
++    * Keep checking resource timestamps across gaps below that slot. */
+    for (sh = 0; sh < ARRAY_SIZE(softpipe->tex_cache); sh++) {
+-      for (i = 0; i < PIPE_MAX_SAMPLERS; i++) {
++      const unsigned limit = MIN2(softpipe->num_sampler_views[sh],
++                                  PIPE_MAX_SAMPLERS);
++      for (i = 0; i < limit; i++) {
+          struct softpipe_tex_tile_cache *tc = softpipe->tex_cache[sh][i];
+          if (tc && tc->texture) {
+             struct softpipe_resource *spt = softpipe_resource(tc->texture);

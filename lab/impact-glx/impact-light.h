@@ -208,6 +208,25 @@ point_colors(const float (*c)[4], const float *position, const float *normal,
             out[i][k] = CLAMP(out[i][k], 0.0f, 1.0f);
 }
 
+static inline void
+point_texture(enum point_kind kind, const float (*c)[4], const float *pos,
+              const float *texcoord, float *result)
+{
+   if (kind == POINT_TEX) {
+      COPY_4V(result, texcoord);
+   } else if (kind == POINT_MATRIX) {
+      point_mul(result, texcoord, c + 25);
+   } else if (kind == POINT_GENERATE || kind == POINT_GENERATE_MATRIX) {
+      float tc[4] = { 0, 0, c[27][2], c[27][3] };
+      for (unsigned j = 0; j < 2; ++j)
+         tc[j] = pos[3]*c[25+j][3] + transform_dot(pos, c[25+j]);
+      if (kind == POINT_GENERATE_MATRIX)
+         point_mul(result, tc, c + 28);
+      else
+         COPY_4V(result, tc);
+   }
+}
+
 static void
 point_run(enum point_kind kind, const float (*c)[4], boolean clamp,
           const float (*in)[4], float (*out)[4], unsigned count,
@@ -216,18 +235,9 @@ point_run(enum point_kind kind, const float (*c)[4], boolean clamp,
    for (unsigned i = 0; i < count; ++i) {
       point_mul(out[0], in[0], c);
       point_colors(c, in[0], in[1], kind == POINT_BOTH, clamp, out);
-      if (kind == POINT_TEX) {
-         COPY_4V(out[2], in[2]);
-      } else if (kind == POINT_MATRIX) {
-         point_mul(out[2], in[2], c + 25);
-      } else if (kind == POINT_GENERATE || kind == POINT_GENERATE_MATRIX) {
-         float tc[4] = { 0, 0, c[27][2], c[27][3] };
-         for (unsigned j = 0; j < 2; ++j)
-            tc[j] = in[0][3]*c[25+j][3] + transform_dot(in[0], c[25+j]);
-         if (kind == POINT_GENERATE_MATRIX)
-            point_mul(out[2], tc, c + 28);
-         else
-            COPY_4V(out[2], tc);
+      if (kind != POINT_FRONT && kind != POINT_BOTH) {
+         const bool st = kind == POINT_TEX || kind == POINT_MATRIX;
+         point_texture(kind, c, in[0], st ? in[2] : NULL, out[2]);
       }
       in = (const float (*)[4])((const char *)in + input_stride);
       out = (float (*)[4])((char *)out + output_stride);

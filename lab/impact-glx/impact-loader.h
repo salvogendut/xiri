@@ -8,11 +8,11 @@
 
 struct impact_loader {
    __DRIextension base;
-   /* A version 2 frame heads a struct hq4_material_frame, version 3 a
-    * struct hq4_scene. Both start with the version 1 frame layout.
-    * All arrays belong to the drawable for the duration of this call.
+   /* The common frame heads a hq4_material_frame (2), hq4_scene (3)
+    * or hq4_lit_scene (4). The version 4 callback returns a texture
+    * generation. All arrays belong to the drawable during this call.
     * A declined frame must go through the normal, clipped swrast swap. */
-   int (*present)(void *, const struct hq4_frame *);
+   int (*present)(void *, struct hq4_frame *);
 };
 
 /* Native GLX Render triples, validated by the X server. Each input points
