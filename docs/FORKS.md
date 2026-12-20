@@ -64,6 +64,14 @@ desktop tests use the pinned accelerated Newport build at `0bc52567`.
 
 ## Octane integration
 
+The [next pair of Octane disks](results/2026-12-20-octane-raster.md#try-it)
+keeps the kernel, module, Xorg server and wsfb driver from the lighting
+tests below. Xiri `545aaf3e` updates the private GLX and Mesa modules
+together. Both use version 2 of the private vertex stream. Xiri
+`0a02ea73` adds a host comparison for the recorded Shuttle views.
+The [test record](results/2026-12-20-octane-raster.json) identifies
+the builds by hash.
+
 The [desktop lighting tests](results/2026-12-20-octane-transform.md)
 use Xiri `9c6405d6` and [NetBSD PR 30](https://github.com/salvogendut/NetBSD-xiri/pull/30)
 at `09211a59d8a`. The latter starts at
@@ -115,7 +123,7 @@ The December 20 desktop lighting cycle rechecked
 and the fetch found no further upstream commits. Both releases passed
 4Dwm and ctwm login, Maze, window stacking and clean shutdown on this
 tree. Those checks ran on separate overlays with concurrent guests.
-The [motion comparison](results/2026-12-20-octane-transform.md#visible-motion)
+The [motion comparison](results/2026-12-20-octane-raster.md#visible-motion)
 keeps the original IRIX and XiriBSD runs on `6377124f`.
 
 On December 20 the Octane motion cycle fetched `techomancer/iris` through

@@ -6,6 +6,13 @@ holds measurements and screenshots for individual builds.
 
 ## December 20, 2026
 
+The [next Octane build](results/2026-12-20-octane-raster.md) skips
+triangles that miss all pixel centres and shares setup for textured
+strips and quads. On High IMPACT, Shuttle reached 5.90–6.00 visible
+changes per second on 6.5.30 and 5.55–5.75 on 6.5.22. A fixed drag
+needed 58% fewer lit triangles. All 13 views matched the lighting build
+exactly. OctaneIntro stayed near 19.
+
 The [Octane desktop](results/2026-12-20-octane-transform.md) now sends
 eligible opaque meshes to GE11 for transformation and lighting. Mesa
 still checks clipping and culling. Unchanged texture sets can stay
