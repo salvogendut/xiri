@@ -104,6 +104,14 @@ a new overlay and verified the input hashes after IRIS stopped. The
 concurrent checks establish functionality only. The controlled Octane
 motion comparisons still use the same `6377124f` binary as original IRIX.
 
+The same integration build also passed both [new Octane graphics
+disks](results/2026-12-20-octane-pipeline.md#desktop-checks), including
+the 4Dwm window stacking test. On the first 6.5.22 run, winterm failed
+to come forward after one click. The repeat passed from a fresh overlay.
+These disks use the clean kernel built from the tree in
+[NetBSD PR 26](https://github.com/salvogendut/NetBSD-xiri/pull/26)
+at `b138965ad00`, including the DAC change from PR 27.
+
 On December 20 we fetched [upstream `b39d6f2f`](https://github.com/techomancer/iris/commit/b39d6f2f132eebcc513568124a5b9d4fe49be8d9).
 [IRIS PR 19](https://github.com/salvogendut/iris/pull/19) integrates 12 commits
 on top of `10429892`. The candidate `7bf557eb` carries the fork's CPU options,

@@ -6,6 +6,14 @@ holds measurements and screenshots for individual builds.
 
 ## December 20, 2026
 
+The [Octane graphics comparison](results/2026-12-20-octane-pipeline.md)
+now covers accelerated Shuttle and OctaneIntro on both IRIX release
+lines with High IMPACT. Mesa submits larger scenes in order, and the IP30
+kernel keeps unchanged textures on the board. The comparison with Xsgi
+also identified the original desktop's gamma setting. Both IMPACT boards
+now accept `xgamma`. The tests exposed a MIPS single-precision arithmetic
+bug and an Xorg crash in SGI Performer. The report covers both fixes.
+
 The [OctaneIntro frame profile](results/2026-12-20-octane-dispatch.md)
 separates indirect GLX, Mesa drawing and IMPACT presentation. The Octane
 X server now dispatches three common OpenGL commands directly. Mesa

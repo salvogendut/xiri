@@ -1,5 +1,8 @@
 # OctaneIntro frame times on High IMPACT
 
+The [next comparison](2026-12-20-octane-pipeline.md) covers the faster
+OctaneIntro path, accelerated Shuttle and display gamma on both releases.
+
 The animated SGI logo on the 6.5.30 desktop went from **144 to 195
 visible changes in 20 seconds** on the same emulated High IMPACT Octane.
 That is an increase of 35%. Original IRIX 6.5.30f reached 734 in
