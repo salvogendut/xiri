@@ -14,6 +14,29 @@
 #include "damage.h"
 #include "hq4io.h"
 
+/* The Octane DAC acts on the final RGB values, independently of window
+ * colormaps. Use the complete per-channel ramp from the server. Installing
+ * the visual's palette instead loses the upper half on this Xorg build. */
+void
+WsfbImpactGamma(ScrnInfoPtr s, int count, int *indices, LOCO *colors, VisualPtr visual)
+{
+    unsigned short r[256], g[256], b[256];
+    unsigned char red[256], green[256], blue[256];
+    struct wsdisplay_cmap map = {
+        .index = 0, .count = 256, .red = red, .green = green, .blue = blue
+    };
+    if (!s->pScreen || xf86GetGammaRampSize(s->pScreen) != 256 ||
+        xf86GetGammaRamp(s->pScreen, 256, r, g, b) != Success)
+        return;
+    for (unsigned i = 0; i < 256; ++i) {
+        red[i] = r[i] >> 8;
+        green[i] = g[i] >> 8;
+        blue[i] = b[i] >> 8;
+    }
+    if (ioctl(WSFBPTR(s)->fd, WSDISPLAYIO_PUTCMAP, &map) == -1)
+        ErrorF("IMPACT: cannot load gamma ramp (%d)\n", errno);
+}
+
 _X_EXPORT Bool
 WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
 {

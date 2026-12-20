@@ -83,6 +83,17 @@ def visible_rgb(path, *, seconds, minimum, warmup=0, report_span=False):
     return result
 
 
+def gamma_matches(image, powers):
+    """Sample all DAC entries on scanout, independently of XGetImage."""
+    for i in range(256):
+        source = (i, 255-i, (73*i + 17) & 255)
+        expected = tuple(int(255 * (v/255)**(1/g) + 0.5)
+                         for v, g in zip(source, powers))
+        if image.getpixel((5*i + 2, 512)) != expected:
+            return False
+    return True
+
+
 def check(lab, ci, out, observer=None, board=None):
     start = lab.offset
 
@@ -126,6 +137,9 @@ def check(lab, ci, out, observer=None, board=None):
     if set(digests) != {'back.rgba', 'back.z', 'screen.rgb', 'z32-scenes.bin',
                         'color-scenes.bin', 'rows.bin', 'materials.bin', 'packed.bin'}:
         raise ValueError('missing GLX readback checksums')
+    for label, powers in [('DEFAULT', (1, 1, 1)), ('CUSTOM', (1.7, 1.2, 2)), ('RESET', (1, 1, 1))]:
+        wait('IMPACT_GAMMA_' + label)
+        capture('gamma-' + label.lower(), lambda image: gamma_matches(image, powers), 2.8)
     for stage in STAGES:
         wait('Newport window test: ' + stage)
         reference = expected(stage)
@@ -145,7 +159,8 @@ def check(lab, ci, out, observer=None, board=None):
         motion['visible_gears'] = visible_gears(trace)
     counts = wait(r'IMPACT_GLX_PASS (\d+) (\d+) (\d+) (\d+)')
     return dict(readbacks=digests, stages=STAGES, blended=blended, textured=textured,
-                lighting_programs=6, packed_swaps=int(packed[1]), packed_software=int(packed[2]),
+                gamma_entries=256, lighting_programs=6,
+                packed_swaps=int(packed[1]), packed_software=int(packed[2]),
                 gears_swaps=int(counts[1]),
                 gears_triangles=int(counts[2]), window_swaps=int(counts[3]),
                 software_swaps=int(counts[4]), **motion)

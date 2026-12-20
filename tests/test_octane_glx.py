@@ -101,9 +101,14 @@ class GraphicsMediaTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'glx-packed'):
             MEDIA['bundle_files'](self.bundle, tests=True)
         path = self.component('checks/glx-packed')
+        with self.assertRaisesRegex(ValueError, 'gamma-ramp'):
+            MEDIA['bundle_files'](self.bundle, tests=True)
+        ramp = self.component('checks/gamma-ramp')
         files = MEDIA['bundle_files'](self.bundle, tests=True)
         self.assertEqual(files['impact/glx-packed'], path)
+        self.assertEqual(files['impact/gamma-ramp'], ramp)
         self.assertNotIn('impact/glx-packed', self.prepare())
+        self.assertNotIn('impact/gamma-ramp', self.prepare())
         path.write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError, 'glx-packed'):
             MEDIA['bundle_files'](self.bundle, tests=True)
@@ -426,6 +431,23 @@ class GraphicsDisplayTests(unittest.TestCase):
         self.assertEqual(expected('patch flip').getpixel((155, 277)), (19, 229, 52))
         self.assertEqual(expected('moved before redraw').getbbox(), (480, 364, 781, 664))
         self.assertIsNone(expected('closed').getbbox())
+
+    def test_display_ramp_requires_all_three_channels_and_the_upper_half(self):
+        from PIL import Image
+
+        match = runpy.run_path(str(LAB/'glx_check.py'))['gamma_matches']
+        linear = (1, 1, 1)
+        frame = Image.new('RGB', (1280, 1024))
+        for i in range(256):
+            frame.putpixel((5*i + 2, 512), (i, 255-i, (73*i + 17) & 255))
+        self.assertTrue(match(frame, linear))
+        self.assertFalse(match(frame, (1.7, 1.2, 2)))
+        for channel in range(3):
+            bad = frame.copy()
+            last = list(frame.getpixel((1277, 512)))
+            last[channel] ^= 1
+            bad.putpixel((1277, 512), tuple(last))
+            self.assertFalse(match(bad, linear))
 
     def test_gears_require_visible_motion_over_the_whole_interval(self):
         measure = runpy.run_path(str(LAB/'glx_check.py'))['visible_gears']

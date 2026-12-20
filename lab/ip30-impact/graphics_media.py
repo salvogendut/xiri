@@ -80,7 +80,7 @@ def bundle_files(bundle, *, timing=False, tests=False, demos=False):
         files['impact/check.sh'] = LAB / 'check.sh'
         required += ('checks/glx-color', 'checks/glx-depth32', 'checks/glx-mixed',
                      'checks/glx-rows', 'checks/glx-materials', 'checks/glx-packed',
-                     'checks/window-cycle')
+                     'checks/window-cycle', 'checks/gamma-ramp')
     for path in required:
         matches = [m[1] for line in checks
                    if (m := re.fullmatch(r'([a-f0-9]{64})  ' + re.escape(path), line))]

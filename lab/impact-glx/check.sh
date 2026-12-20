@@ -97,6 +97,16 @@ for mode in stock impact; do
             sha256 "$file"
         done
         echo IMPACT_READBACK_PASS
+        "$dir/gamma-ramp"
+        echo IMPACT_GAMMA_DEFAULT
+        sleep 3
+        xgamma -rgamma 1.7 -ggamma 1.2 -bgamma 2.0
+        echo IMPACT_GAMMA_CUSTOM
+        sleep 3
+        xgamma -gamma 1.0
+        echo IMPACT_GAMMA_RESET
+        sleep 3
+        xsetroot -solid black
         XIRI_WINDOW_STREAM=1 "$dir/window-cycle"
         echo IMPACT_GEARS_START
         glxgears -geometry 300x300+80+64 >gears.log 2>&1 &

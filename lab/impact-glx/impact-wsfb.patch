@@ -1,0 +1,24 @@
+--- a/wsfb_driver.c
++++ b/wsfb_driver.c
+@@ -1203,6 +1203,12 @@
+ 	 */
+ 	if (!miCreateDefColormap(pScreen))
+ 		return FALSE;
++	extern xf86LoadPaletteProc WsfbImpactGamma;
++	xf86LoadPaletteProc *load = WsfbLoadPalette;
+ 	flags = CMAP_RELOAD_ON_MODE_SWITCH;
++	if (fPtr->fbi.fbi_pixeltype == WSFB_RGB && pScrn->depth == 24) {
++		flags |= CMAP_PALETTED_TRUECOLOR;
++		load = WsfbImpactGamma;
++	}
+ 
+ 	ncolors = 0;
+@@ -1213,7 +1219,7 @@
+ 	/* On StaticGray visuals, fake a 256 entries colormap. */
+ 	if (ncolors == 0)
+ 		ncolors = 256;
+-	if(!xf86HandleColormaps(pScreen, ncolors, 8, WsfbLoadPalette,
++	if(!xf86HandleColormaps(pScreen, ncolors, 8, load,
+ 				NULL, flags))
+ 		return FALSE;
+ 
