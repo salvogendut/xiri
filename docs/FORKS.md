@@ -64,6 +64,16 @@ desktop tests use the pinned accelerated Newport build at `0bc52567`.
 
 ## Octane integration
 
+The [desktop lighting tests](results/2026-12-20-octane-transform.md)
+use Xiri `9c6405d6` and [NetBSD PR 30](https://github.com/salvogendut/NetBSD-xiri/pull/30)
+at `09211a59d8a`. The latter starts at
+`dee2023bc9c`, which includes both NetBSD PRs below. Xiri
+[PR 41](https://github.com/salvogendut/xiri/pull/41) merged at
+`04086678`. Use the IP30 desktop configuration, its matching module
+and the three private Xorg modules together. Both boards matched
+stock Mesa on ten readbacks. All 28 full-screen comparisons matched
+the XRGB mapping.
+
 The [Octane motion tests](results/2026-12-20-octane-motion.md) pair the
 private Mesa build with [NetBSD PR 28](https://github.com/salvogendut/NetBSD-xiri/pull/28)
 at `31abe2210c2`, based on `origin/xiri` at `e5a0da132dc`. HQ4 sends
@@ -97,6 +107,16 @@ read-only M4a kernel.
 Only the opt-in `XIRI_IP30_HQ4_DMA` configuration uses the test code.
 
 ## IRIS upstream updates
+
+The December 20 desktop lighting cycle rechecked
+[`techomancer/iris` at `26b9be8f`](https://github.com/techomancer/iris/commit/26b9be8fc3797bcfb4a5f68aa37de4f48677cbb9).
+[IRIS PR 21](https://github.com/salvogendut/iris/pull/21) merged into
+`xiri` at `3d8d6158`. Its tree matches the tested build at `1b000e94`,
+and the fetch found no further upstream commits. Both releases passed
+4Dwm and ctwm login, Maze, window stacking and clean shutdown on this
+tree. Those checks ran on separate overlays with concurrent guests.
+The [motion comparison](results/2026-12-20-octane-transform.md#visible-motion)
+keeps the original IRIX and XiriBSD runs on `6377124f`.
 
 On December 20 the Octane motion cycle fetched `techomancer/iris` through
 [`26b9be8f`](https://github.com/techomancer/iris/commit/26b9be8fc3797bcfb4a5f68aa37de4f48677cbb9).

@@ -1,6 +1,6 @@
 # Reusable Xiri development image
 
-For an emulated Octane, use the [IP30 launchers with IMPACT 3D and nine Icon Catalog demos](results/2026-12-20-octane-motion.md#try-it).
+For an emulated Octane, use the [IP30 launchers with IMPACT 3D and nine Icon Catalog demos](results/2026-12-20-octane-transform.md#try-it).
 Both releases retain SGI Clock and the CD-ROM icon.
 The external drive at SCSI ID 6 starts empty and appears below Dumpster.
 

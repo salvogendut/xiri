@@ -412,7 +412,7 @@ testing.
 
 The emulated Octane/R10000 boots its IP30 kernel and brings up full-screen
 xdm and 4Dwm on Solid IMPACT and High IMPACT. Its disk layout requires the
-ELF64 `ip30boot` loader. The [private Octane disks](results/2026-12-20-octane-motion.md#try-it)
+ELF64 `ip30boot` loader. The [private Octane disks](results/2026-12-20-octane-transform.md#try-it)
 use IMPACT for eligible indirect GLX windows and [HQ4 DMA](results/2026-12-18-octane-uploads.md)
 for larger mixed-colour updates. To try 3D, boot either disk with its
 matching IRIS launcher and open **Icon Catalog → Demos → maze**.

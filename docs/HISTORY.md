@@ -6,13 +6,20 @@ holds measurements and screenshots for individual builds.
 
 ## December 20, 2026
 
+The [Octane desktop](results/2026-12-20-octane-transform.md) now sends
+eligible opaque meshes to GE11 for transformation and lighting. Mesa
+still checks clipping and culling. Unchanged texture sets can stay
+on the board across swaps. On the emulated 6.5.30 High IMPACT Octane,
+Shuttle rose from 3.00 to 4.35 visible changes per second. OctaneIntro
+remained near 19. Original IRIX reached 10.60 and 37.60 respectively.
+
 The [Octane motion tests](results/2026-12-20-octane-motion.md) cover
 earlier face culling, two-sided lighting, grouped triangle strips and
 the cost of clearing and reading the back page. A new test replays
 the same Shuttle drag against two disks. All 13 sampled views matched.
 On both IMPACT boards a separate [GE11 test](results/2026-12-20-octane-motion.md#ge11-transform-and-lighting-test)
 reproduced the reference image using the geometry engine for transforms
-and lighting. The desktop still performs those operations in Mesa.
+and lighting. The desktop used Mesa for those operations at that stage.
 
 The [Octane graphics comparison](results/2026-12-20-octane-pipeline.md)
 now covers accelerated Shuttle and OctaneIntro on both IRIX release
