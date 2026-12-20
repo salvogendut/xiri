@@ -1,24 +1,26 @@
 /* Included by st_draw.c in the private IMPACT softpipe build.
  *
- * Display lists can store many independent polygons in a single draw.
- * For smooth, filled, two-sided lighting, the draw module decomposes each
- * into triangles before clipping and face selection. Match its (j,j+1,0)
- * order, including winding. Only the edge flags differ and filled faces
- * do not consume them. Leave split polygons and observable vertex counts
- * on the ordinary path. */
+ * Only group adjacent, complete runs of the same kind. The restart
+ * marker keeps strip winding local. Smooth, filled two-sided polygons
+ * use the ordinary draw module's (j,j+1,0) triangle order. Only edge
+ * flags differ and filled faces do not consume them. Leave split runs
+ * and observable vertex counts on the ordinary path. */
+#include "impact-limits.h"
 #include "pipe/p_screen.h"
 #include "util/u_debug.h"
 
 static unsigned
-impact_polygons(struct gl_context *ctx, struct st_context *st,
-                const struct _mesa_prim *p, unsigned count)
+impact_primitives(struct gl_context *ctx, struct st_context *st,
+                  const struct _mesa_prim *p, unsigned count)
 {
    const struct pipe_rasterizer_state *r = &st->state.rasterizer;
    struct pipe_screen *screen = st->pipe->screen;
+   const bool strip = p->mode == GL_TRIANGLE_STRIP;
    if (count < 2 || ctx->RenderMode != GL_RENDER ||
        ctx->VertexProgram._VPMode != VP_MODE_FF ||
        ctx->VertexProgram.Enabled || ctx->FragmentProgram.Enabled ||
-       !r->light_twoside || r->flatshade || r->rasterizer_discard ||
+       (strip ? r->light_twoside : !r->light_twoside) ||
+       r->flatshade || r->rasterizer_discard ||
        r->fill_front != PIPE_POLYGON_MODE_FILL ||
        r->fill_back != PIPE_POLYGON_MODE_FILL ||
        r->offset_tri || r->poly_stipple_enable ||
@@ -37,29 +39,41 @@ impact_polygons(struct gl_context *ctx, struct st_context *st,
       if (ctx->Query.PrimitivesGenerated[j] || ctx->Query.PrimitivesWritten[j])
          return 0;
 
-   /* A polygon of k vertices consumes 3*(k-2) indices, at least k.
-    * The fixed index budget therefore also bounds the vertex range. */
-   uint16_t indices[768];
-   unsigned n = 0, polys = 0, end = p->start;
-   if (end > INT_MAX - ARRAY_SIZE(indices))
+   if (strip && debug_get_bool_option("SOFTPIPE_TRANSFORM_AUDIT", FALSE))
       return 0;
-   while (polys < count) {
-      const struct _mesa_prim *q = p + polys;
-      if (q->mode != GL_POLYGON || q->start != end || q->count < 3 ||
-          !q->begin || !q->end || q->indexed || q->is_indirect ||
-          q->basevertex || q->num_instances != 1 || q->base_instance ||
-          q->draw_id || q->count - 2 > (ARRAY_SIZE(indices) - n) / 3)
+
+   uint16_t indices[IMPACT_STRIP_INDICES];
+   unsigned n = 0, merged = 0, vertices = 0;
+   if (p->start > INT_MAX - ARRAY_SIZE(indices))
+      return 0;
+   for (; merged < count; ++merged) {
+      const struct _mesa_prim *q = p + merged;
+      if (q->mode != p->mode || q->start != p->start + vertices ||
+          q->count < 3 || !q->begin || !q->end || q->indexed ||
+          q->is_indirect || q->basevertex || q->num_instances != 1 ||
+          q->base_instance || q->draw_id)
          break;
-      unsigned first = end - p->start;
-      for (unsigned i = 1; i < q->count - 1; ++i) {
-         indices[n++] = first + i;
-         indices[n++] = first + i + 1;
-         indices[n++] = first;
+      if (strip) {
+         if (merged == IMPACT_STRIPS || q->count > IMPACT_STRIP_VERTICES - vertices)
+            break;
+         if (n)
+            indices[n++] = UINT16_MAX;
+         for (unsigned i = 0; i < q->count; ++i)
+            indices[n++] = vertices + i;
+      } else {
+         /* A polygon of k vertices consumes 3*(k-2) indices, at least
+          * k. The index budget therefore also bounds the vertex range. */
+         if (q->count - 2 > (IMPACT_FACE_COUNT - n) / 3)
+            break;
+         for (unsigned i = 1; i < q->count - 1; ++i) {
+            indices[n++] = vertices + i;
+            indices[n++] = vertices + i + 1;
+            indices[n++] = vertices;
+         }
       }
-      ++polys;
-      end += q->count;
+      vertices += q->count;
    }
-   if (polys < 2)
+   if (merged < 2)
       return 0;
 
    /* Softpipe consumes user indices synchronously. */
@@ -68,15 +82,19 @@ impact_polygons(struct gl_context *ctx, struct st_context *st,
    info.index.user = indices;
    info.has_user_indices = true;
    info.index_bias = p->start;
-   info.max_index = end - p->start - 1;
-   info.mode = PIPE_PRIM_TRIANGLES;
+   info.max_index = vertices - 1;
+   info.mode = strip ? PIPE_PRIM_TRIANGLE_STRIP : PIPE_PRIM_TRIANGLES;
    info.count = n;
    info.instance_count = 1;
+   if (strip) {
+      info.primitive_restart = true;
+      info.restart_index = UINT16_MAX;
+   }
    cso_draw_vbo(st->cso_context, &info);
    static bool reported;
-   if (!reported && debug_get_bool_option("XIRI_IMPACT_TIMING", FALSE)) {
-      fprintf(stderr, "IMPACT GLX polygon batch %u\n", polys);
+   if (!strip && !reported && debug_get_bool_option("XIRI_IMPACT_TIMING", FALSE)) {
+      fprintf(stderr, "IMPACT GLX polygon batch %u\n", merged);
       reported = true;
    }
-   return polys;
+   return merged;
 }

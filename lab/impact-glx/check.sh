@@ -68,6 +68,14 @@ for mode in stock impact; do
             }
         done
         echo IMPACT_LIGHTING_PASS
+        for path in 'cull ' 'face batch 0 ' 'face batch 1 ' 'strip group '; do
+            grep -q "IMPACT GLX $path" server.out || {
+                echo "Missing IMPACT GLX $path"
+                grep 'IMPACT GLX' server.out
+                exit 1
+            }
+        done
+        echo IMPACT_MOTION_PASS
         grep -q 'IMPACT GLX polygon batch ' server.out || {
             echo 'Private GLX polygon batch was never used'
             exit 1
@@ -91,7 +99,7 @@ for mode in stock impact; do
             print "IMPACT_PACKED", accelerated+0, software+0
             if (accelerated!=3 || software!=3) exit 1
         }' server.out
-        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin materials.bin packed.bin; do
+        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin materials.bin packed.bin motion.bin; do
             test -s "$file"
             cmp "../stock/$file" "$file"
             sha256 "$file"

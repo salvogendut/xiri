@@ -64,6 +64,21 @@ desktop tests use the pinned accelerated Newport build at `0bc52567`.
 
 ## Octane integration
 
+The [Octane motion tests](results/2026-12-20-octane-motion.md) pair the
+private Mesa build with [NetBSD PR 28](https://github.com/salvogendut/NetBSD-xiri/pull/28)
+at `31abe2210c2`, based on `origin/xiri` at `e5a0da132dc`. HQ4 sends
+shorter commands for opaque geometry, reuses verified texture layouts
+and clears black backgrounds while the geometry engine draws. The
+kernel and matching module passed the Solid and High IMPACT checks.
+All 26 full-screen comparisons matched the mapped framebuffer.
+
+The standalone [GE11 lighting check](results/2026-12-20-octane-motion.md#ge11-transform-and-lighting-test)
+uses [NetBSD PR 29](https://github.com/salvogendut/NetBSD-xiri/pull/29)
+at `35116f740cc` on the same `e5a0da132dc` base. The
+`XIRI_IP30_HQ4_GL` diagnostic drew the expected image on both boards
+and also booted with graphics disabled. The two desktop images use
+`XIRI_IP30_DESKTOP` from PR 28.
+
 NetBSD `xiri` merges the Octane topic at `58fa1421606` and carries the
 native display, input and modular desktop configuration at `fbb11636cc4`.
 Use `sys/arch/sgimips/conf/XIRI_IP30_DESKTOP` for a current build. The
@@ -82,6 +97,24 @@ read-only M4a kernel.
 Only the opt-in `XIRI_IP30_HQ4_DMA` configuration uses the test code.
 
 ## IRIS upstream updates
+
+On December 20 the Octane motion cycle fetched `techomancer/iris` through
+[`26b9be8f`](https://github.com/techomancer/iris/commit/26b9be8fc3797bcfb4a5f68aa37de4f48677cbb9).
+[IRIS PR 21](https://github.com/salvogendut/iris/pull/21) integrates four
+snapshot commits at `1b000e94`, based on `origin/xiri` at `2ef581b9`.
+These cover a two-CPU Octane, Origin 200, single-node Origin 2000 and
+Onyx2, and IP35. Conflict resolution preserved the frontend's disk
+paths, storage activity and paused-save directory.
+
+The locked Linux build produced `iris` and `iris-ci` in
+`.work/emulators/iris-xiri-1b000e94/accelerated/`. Library tests passed
+6,435 cases with 109 ignored and `IRIS_TEST_GPU=skip`. This run excluded
+`iris-gui`. All six snapshot schema tests passed. Single-CPU Octane
+cold boots of the [two previous test disks](results/2026-12-20-octane-pipeline.md#try-it)
+passed xdm, 4Dwm, Maze redraw, restacking, logout, native ctwm and
+power-off on separate overlays. The [new disks](results/2026-12-20-octane-motion.md#desktop-checks)
+passed the same checks. The performance comparison keeps
+`6377124f` for both XiriBSD and the original IRIX reference.
 
 On December 20 a second fetch found [`e3de19af`](https://github.com/techomancer/iris/commit/e3de19af38eba8d87129938fcd1bc7d179d89539).
 [IRIS PR 20](https://github.com/salvogendut/iris/pull/20) carries the

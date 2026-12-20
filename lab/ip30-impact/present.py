@@ -22,8 +22,12 @@ def check_present(lab, ci, out, board):
     cases = []
     tram = board == 'highimpact'
     windows = [(117, 203, 413, 239)] * 2 + [(867, 785, 413, 239)] + [(0, 0, 896, 696)] * 4
-    windows += [(867, 785, 413, 239)] * (7 if tram else 2)
-    for i, (x, y, w, h) in enumerate(windows):
+    windows += [(867, 785, 413, 239)] * 9
+    order = [*range(9), 14, 15]
+    if tram:
+        order.extend(range(9, 14))
+    for i in order:
+        x, y, w, h = windows[i]
         if i == 5:
             wait(f'HQ4_TRAM {int(tram)}')
             if not tram:
@@ -66,7 +70,9 @@ def check_present(lab, ci, out, board):
             black, white = (0, 0, 0), (255, 255, 255)
             samples[x, y] = samples[x+w-1, y+h-1] = black
             samples[x+w//2, y+h-1] = black
-            if i >= 10:
+            if i in (14, 15) and observed != cases[-1]:
+                raise ValueError(f'frame {i} left stale pixels on a reused page')
+            if 10 <= i <= 13:
                 samples.pop((x+w//2, y+h//2))
                 last = (193, 62, 135) if i == 10 else (26, 243, 71)
                 for j in range(32):

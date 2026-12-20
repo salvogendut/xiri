@@ -183,6 +183,18 @@ black_window(int fd, uint32_t *fb)
 		err(1, "move triangle");
 	capture(fb, &f, 8);
 
+	/* Reuse the page from frame 7. Its centre must now be black. Then
+	 * put a 2D pixel outside both footprints and force page recovery.
+	 * The entire screen must match frame 8 on both swaps. */
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "reuse black page");
+	capture(fb, &f, 14);
+	fb[f.y * WIDTH + f.x] = 0xffffff;
+	usleep(300000);
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "recover black page");
+	capture(fb, &f, 15);
+
 	/* Consecutive triangles share two vertices. At x=0 both the position
 	 * and colour still match, but the texture coordinates change. */
 	static const uint32_t x[] = { NEG|ONE, NEG|HALF, 0, HALF, ONE };
