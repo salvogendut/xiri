@@ -20,6 +20,7 @@ struct impact_loader {
  * The order of the first two commands can vary between runs. Return the
  * number of whole vertices consumed, or zero to use ordinary dispatch. */
 #define XIRI_IMPACT_STREAM "XiriImpactStream"
+#define IMPACT_STREAM_VERSION 2
 #define IMPACT_VERTEX_WORDS 11  /* three headers and eight floats */
 
 struct impact_stream {
@@ -27,5 +28,7 @@ struct impact_stream {
     unsigned (*submit)(void *dispatch, const uint32_t *texcoord,
                        const uint32_t *normal, const uint32_t *position,
                        unsigned count);
+    /* Version 2. Consume exactly End, Begin(TRIANGLE_STRIP), or decline. */
+    unsigned (*restart)(void *dispatch);
 };
 #endif

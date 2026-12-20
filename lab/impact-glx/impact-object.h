@@ -18,6 +18,8 @@ struct vbuf_render;
 bool impact_projection(struct pipe_context *, const float (*)[4],
                        const float (*)[4], uint32_t *);
 struct setup_context *sp_impact_setup(struct vbuf_render *);
+bool sp_impact_groups(struct setup_context *, const float (*)[4],
+                      const uint16_t *, unsigned, unsigned);
 bool sp_impact_objects(struct setup_context *, const struct hq4_lighting *,
                        const float (*)[4], const float *, unsigned,
                        const float (*)[4], unsigned, bool, const uint16_t *);

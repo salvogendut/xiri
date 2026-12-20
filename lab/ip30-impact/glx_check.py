@@ -133,9 +133,9 @@ def check(lab, ci, out, observer=None, board=None):
     if packed.groups() != ('3', '3'):
         raise ValueError(f'wrong packed depth paths: {packed.groups()}')
     lit, retained = map(int, wait(r'IMPACT_OBJECTS (\d+) (\d+)').groups())
-    # Two untextured frames run everywhere. High also draws six textured
-    # frames, only one of which can keep the previous texture generation.
-    expected_objects = (8 * 216, 1) if board == 'highimpact' else (2 * 216, 0)
+    # Two untextured meshes and 64 of the 128 subpixel triangles run
+    # everywhere. High adds six textured meshes with one complete reuse.
+    expected_objects = (8 * 216 + 64, 1) if board == 'highimpact' else (2 * 216 + 64, 0)
     if (lit, retained) != expected_objects:
         raise ValueError(f'{board} drew {lit} lit triangles, retained {retained} sets')
     wait('IMPACT_READBACK_PASS')

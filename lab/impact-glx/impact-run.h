@@ -48,3 +48,17 @@ impactRun(const struct impact_stream *stream, const GLbyte *pc, int left,
     return stream->submit(GET_DISPATCH(), start + tex + 1, start + normal + 1,
                           start + 8, count);
 }
+
+/* Immediately after a native run, accept exactly two complete commands.
+ * Mesa must also agree that the active primitive can be closed here. */
+static inline Bool
+impactRestart(const struct impact_stream *stream, const GLbyte *pc, int left)
+{
+    uint32_t words[3];
+    if (!stream || left < (int)sizeof(words) || ((uintptr_t)pc & 3))
+        return FALSE;
+    memcpy(words, pc, sizeof(words));
+    return words[0] == impactHeader(4, X_GLrop_End) &&
+           words[1] == impactHeader(8, X_GLrop_Begin) &&
+           words[2] == GL_TRIANGLE_STRIP && stream->restart(GET_DISPATCH());
+}

@@ -432,7 +432,8 @@ faces(FILE *out)
  * coordinates. Include short and odd runs, a change of state, a buffer
  * wrap, opposite winding and an out-of-view endpoint. */
 static void
-strips(FILE *out)
+strips(FILE *out, Display *d, XVisualInfo *v, GLXContext ctx, Window *win,
+       Colormap map)
 {
     const GLubyte data[] = {
         255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255
@@ -459,25 +460,59 @@ strips(FILE *out)
     /* A non-rigid transform requires the normal matrix. */
     glScalef(.95f, .95f, .8f);
     glViewport(0, 0, W, H);
-    for (int pass = 0; pass < 3; ++pass) {
+    for (int pass = 0; pass < 6; ++pass) {
+        if (pass)
+            *win = drawable(d, v, ctx, map, *win);
         glShadeModel(pass == 2 ? GL_FLAT : GL_SMOOTH);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glNewList(list, GL_COMPILE);
+        /* Repeat with live GLX commands. An excessive texture coordinate
+         * forces a mid-group fallback. A three-vertex strip takes the
+         * ordinary VBO primitive conversion path. */
+        const int live = pass >= 3;
+        if (!live)
+            glNewList(list, GL_COMPILE);
         for (int i = 0; i < 84; ++i) {
             glBegin(GL_TRIANGLE_STRIP);
-            for (int j = 0; j < 26 - (i & 1); ++j) {
+            int count = pass == 5 && i == 16 ? 3 : 26 - (i & 1);
+            for (int j = 0; j < count; ++j) {
                 const int side = (j & 1) ^ ((i >> 2) & 1);
                 GLfloat x = (j/2 - 6) / 6.f;
                 if (pass == 1 && i == 38 && j == 25)
                     x = 1.25f;
                 glNormal3f(.6f, 0, j % 4 < 2 ? .8f : .6f);
-                glTexCoord2f((j/2) / 8.f, side * .75f);
+                GLfloat u = pass == 4 && i == 22 && j == 17 ?
+                            65537.f : (j/2) / 8.f;
+                glTexCoord2f(u, side * .75f);
                 glVertex3f(x, (i + side - 42) / 42.f, 0);
             }
             glEnd();
         }
-        glEndList();
-        glCallList(list);
+        if (!live) {
+            glEndList();
+            glCallList(list);
+        }
+        readback(out);
+    }
+    /* Repeated positions on adjacent quads have the same normal except
+     * across a crease. Each face has its own texture coordinates. Force
+     * a rejection on the second triangle partway through the last run. */
+    const GLfloat pos[] = { .1f, 0, 1.5f, 1 };
+    const GLfloat xy[4][2] = { {0, 0}, {1, 0}, {1, 1}, {0, 1} };
+    for (int pass = 0; pass < 3; ++pass) {
+        *win = drawable(d, v, ctx, map, *win);
+        if (pass)
+            glLightfv(GL_LIGHT1, GL_POSITION, pos);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glBegin(GL_QUADS);
+        for (int i = 0; i < 192; ++i) {
+            for (int j = 0; j < 4; ++j) {
+                GLfloat x = xy[j][0], y = xy[j][1];
+                glTexCoord2f(pass == 2 && i == 79 && j == 2 ? 65537.f : x, y);
+                glNormal3f(.6f, 0, i & 4 ? .8f : .4f);
+                glVertex3f((i%16 + x - 8) / 8.f, (i/16 + y - 6) / 6.f, 0);
+            }
+        }
+        glEnd();
         readback(out);
     }
     glDeleteLists(list, 1);
@@ -545,12 +580,64 @@ object_draw(GLuint id, GLboolean both, unsigned angle)
     glDisable(GL_LIGHTING);
 }
 
+/* The first two rows miss all centres along Y or X. The other rows
+ * cover one centre per triangle, including a strip just 1/32 pixel wide.
+ * A missing or extra submission changes the kernel's lit count. Verify
+ * the visible pixels as well as deferred colour and depth. */
+static void
+centres(Display *d, Window win, FILE *out)
+{
+    GLuint id = glGenLists(1);
+    if (!id)
+        exit(1);
+    glNewList(id, GL_COMPILE);
+    glBegin(GL_TRIANGLES);
+    for (unsigned i = 0; i < 4; ++i) {
+        for (unsigned j = 0; j < 32; ++j) {
+            const GLfloat x = 4.5f + 8*j, y = 40.5f + 32*i;
+            const GLfloat centre = i == 1 ? x - .25f : x;
+            const GLfloat half = i == 1 ? .125f : i == 3 ? 1.f/64 : .375f;
+            for (unsigned k = 0; k < 3; ++k) {
+                const GLfloat u = centre + (k == 0 ? -half : k == 1 ? half : 0);
+                const GLfloat v = y + (k == 2 ? (i ? .375f : -.125f) : -.375f);
+                glNormal3f(0, 0, 1);
+                glVertex3f(u * (2.f/W) - 1, v * (2.f/H) - 1, 0);
+            }
+        }
+    }
+    glEnd();
+    glEndList();
+
+    /* Reading the back buffer revokes private storage on this drawable. */
+    object_draw(id, GL_FALSE, 0);
+    glXSwapBuffers(d, win);
+    glFinish();
+    XImage *img = XGetImage(d, win, 0, 0, W, H, AllPlanes, ZPixmap);
+    if (!img || glGetError())
+        exit(1);
+    for (int y = 0; y < H; ++y) {
+        for (int x = 0; x < W; ++x) {
+            int occupied = (XGetPixel(img, x, H-1-y) & 0x00ffffff) != 0;
+            if (occupied != ((y == 104 || y == 136) && x % 8 == 4)) {
+                fprintf(stderr, "bad IMPACT sample at %d,%d\n", x, y);
+                exit(1);
+            }
+        }
+    }
+    XDestroyImage(img);
+    object_draw(id, GL_FALSE, 0);
+    readback(out);
+    glDeleteLists(id, 1);
+}
+
 static int
 objects(Display *d, XVisualInfo *v, GLXContext ctx, Window win, Colormap map)
 {
     FILE *f = fopen("objects.bin", "wb");
     if (!f)
         return 1;
+    centres(d, win, f);
+    win = drawable(d, v, ctx, map, win);
     static GLubyte reference[2][W][4];
     /* Force deferred Mesa replay with the list deleted and a different
      * model-view matrix and light. Check both colour and depth. */
@@ -855,7 +942,7 @@ main(void)
     faces(motion);
     ctx = new_context(d, v, ctx);
     win = drawable(d, v, ctx, map, win);
-    strips(motion);
+    strips(motion, d, v, ctx, &win, map);
     if (fclose(motion))
         return 1;
     glXMakeCurrent(d, None, NULL);

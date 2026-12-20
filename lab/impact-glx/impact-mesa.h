@@ -410,7 +410,7 @@ sp_impact_resolve(struct impact_batch *b)
 static bool
 impact_reserve(struct impact_batch *b, unsigned count)
 {
-   /* Each call appends one triangle or up to four covered line pixels. */
+   /* Reserve a whole group before emitting its first triangle. */
    if (b->draw.scene.frame.triangles + count <= b->capacity)
       return true;
    if (count > HQ4_SCENE_TRIANGLES - b->draw.scene.frame.triangles)
@@ -527,7 +527,7 @@ impact_begin(struct setup_context *s, const float **uniform, int *coord,
 
 /* reuse is zero for a fresh triangle, one for an odd continuation
  * and two for an even one. Only the strip walker can prove reuse. */
-static bool
+static ALWAYS_INLINE bool
 impact_append(struct setup_context *s, struct impact_batch *batch,
               const float *uniform, int coord, unsigned reuse,
               const float (*a)[4], const float (*b)[4], const float (*c)[4])
@@ -633,10 +633,47 @@ impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
 
 static float calc_det(const float (*)[4], const float (*)[4], const float (*)[4]);
 
-/* Consume a prefix of one unindexed smooth draw. The draw state
- * is constant for this one call. Keep Mesa's own winding, culling and
- * edge setup. A gap (e.g. a culled triangle) needs three fresh vertices.
- * On any refusal resume ordinary setup at the first unconsumed triangle. */
+/* Walk one array or a series of independent strips. Each restart resets
+ * winding and vertex reuse. A prepared group has already reserved space
+ * for the whole call. A rejected triangle and its suffix still have to
+ * go through the ordinary draw path, exactly once. */
+static ALWAYS_INLINE unsigned
+impact_array(struct setup_context *s, const void *base, unsigned stride,
+             unsigned count, bool strip, struct impact_batch *ready, int coord)
+{
+   const unsigned cull = s->cull_face;
+   const bool ccw = s->softpipe->rasterizer->front_ccw;
+   struct impact_batch *batch = ready;
+   const float *uniform = NULL;
+   unsigned last = 0;
+   const uint8_t *input = base;
+   const unsigned step = strip ? 1 : 3;
+   for (unsigned i = 2; i < count; i += step, input += step * stride) {
+      const bool flip = strip && (i & 1);
+      const float (*a)[4] = (const float (*)[4])(input + flip * stride);
+      const float (*b)[4] = (const float (*)[4])(input + !flip * stride);
+      const float (*c)[4] = (const float (*)[4])(input + 2 * stride);
+      const float det = calc_det(a, b, c);
+      const unsigned face = ((det < 0) ^ ccw) ? PIPE_FACE_BACK : PIPE_FACE_FRONT;
+      if ((face & cull) || !setup_sort_vertices(s, det, a, b, c))
+         continue;
+      if (!ready) {
+         if (!batch) {
+            batch = impact_begin(s, &uniform, &coord, 0);
+            if (!batch || uniform || (strip && coord < 0))
+               return i;
+         } else if (!impact_reserve(batch, 1)) {
+            return i;
+         }
+      }
+      unsigned reuse = strip && last == i - 1 ? (flip ? 1 : 2) : 0;
+      if (!impact_append(s, batch, NULL, coord, reuse, a, b, c))
+         return i;
+      last = i;
+   }
+   return count;
+}
+
 unsigned
 sp_setup_impact_array(struct setup_context *s, const void *base,
                       unsigned stride, unsigned count, bool strip)
@@ -648,33 +685,67 @@ sp_setup_impact_array(struct setup_context *s, const void *base,
        !sp->framebuffer.cbufs[0] || !sp->framebuffer.cbufs[0]->texture ||
        !softpipe_resource(sp->framebuffer.cbufs[0]->texture)->impact_back)
       return 2;
+   return impact_array(s, base, stride, count, strip, NULL, -1);
+}
 
-   struct impact_batch *batch = NULL;
+/* The draw module has validated the full strip or quad run, transformed all
+ * vertices and checked clipping. Only smooth position / colour / texture
+ * groups can share setup. Keep the ordinary last-vertex convention. */
+bool
+sp_impact_groups(struct setup_context *s, const float (*p)[4],
+                 const uint16_t *lengths, unsigned runs, unsigned total)
+{
+   if (!s)
+      return false;
+   struct softpipe_context *sp = s->softpipe;
+   if (sp->no_rast || sp->rasterizer->rasterizer_discard ||
+       sp->rasterizer->flatshade || sp->rasterizer->flatshade_first ||
+       sp->vertex_info.size != 12 ||
+       sp->setup_info.attrib[0].interp != SP_INTERP_PERSPECTIVE ||
+       sp->setup_info.attrib[0].src_index != 1)
+      return false;
+
    const float *uniform = NULL;
    int coord = -1;
-   unsigned last = 0;
-   const uint8_t *input = base;
-   const unsigned step = strip ? 1 : 3;
-   for (unsigned i = 2; i < count; i += step, input += step * stride) {
-      const bool flip = strip && (i & 1);
-      const float (*a)[4] = (const float (*)[4])(input + flip * stride);
-      const float (*b)[4] = (const float (*)[4])(input + !flip * stride);
-      const float (*c)[4] = (const float (*)[4])(input + 2 * stride);
-      if (!setup_sort_vertices(s, calc_det(a, b, c), a, b, c))
-         continue;
-      if (!batch) {
-         batch = impact_begin(s, &uniform, &coord, 0);
-         if (!batch || uniform || (strip && coord < 0))
-            return i;
-      } else if (!impact_reserve(batch, 1)) {
-         return i;
+   struct impact_batch *batch = impact_begin(s, &uniform, &coord, 0);
+   if (!batch || uniform || coord < 0 ||
+       sp->setup_info.attrib[coord].src_index != 2 || !impact_reserve(batch, total))
+      return false;
+
+   if (!lengths) {
+      /* Complete, unindexed quads. Follow sp_vbuf_draw_arrays and
+       * keep vertex 3 last for triangles (0,1,3) and (1,2,3). */
+      for (unsigned i = 0; i < total; i += 4, p += 12) {
+         for (unsigned k = 0; k < 2; ++k) {
+            const float (*a)[4] = p + 3 * k;
+            const float (*b)[4] = a + 3;
+            const float (*c)[4] = p + 9;
+            if (batch) {
+               if (!setup_sort_vertices(s, calc_det(a, b, c), a, b, c))
+                  continue;
+               if (impact_append(s, batch, NULL, coord, 0, a, b, c))
+                  continue;
+               batch = NULL;
+            }
+            sp_setup_tri(s, a, b, c);
+         }
       }
-      unsigned reuse = strip && last == i - 1 ? (flip ? 1 : 2) : 0;
-      if (!impact_append(s, batch, NULL, coord, reuse, a, b, c))
-         return i;
-      last = i;
+      return true;
    }
-   return count;
+   for (unsigned j = 0; j < runs; ++j) {
+      unsigned n = lengths[j];
+      unsigned i = batch ? impact_array(s, p, 3 * sizeof(*p), n, true,
+                                        batch, coord) : 2;
+      if (i < n) {
+         /* A software draw can resolve and detach the pending batch. */
+         batch = NULL;
+         for (; i < n; ++i)
+            sp_setup_tri(s, p + 3 * (i - 2 + (i & 1)),
+                         p + 3 * (i - 1 - (i & 1)), p + 3 * i);
+      }
+      p += 3 * n;
+   }
+   return true;
 }
 
 /* Preserve softpipe's clipped Bresenham coverage, including the omitted
@@ -742,6 +813,28 @@ impact_line_quad(struct setup_context *s, const struct quad_header *q)
    return true;
 }
 
+/* Only predict coverage for a matrix product identical to the one
+ * GE11 uses. The calculation is column-major, in binary32, with
+ * separate multiply and add. */
+static inline bool
+impact_same_product(const float (*c)[4], const struct hq4_lighting *l)
+{
+   float p[4][4];
+   memcpy(p, l->projection, sizeof(p));
+   for (unsigned i = 0; i < 4; i++) {
+      const float *v = c[i+16];
+      for (unsigned j = 0; j < 4; j++) {
+         float t = p[0][j] * v[0];
+         t += p[1][j] * v[1];
+         t += p[2][j] * v[2];
+         t += p[3][j] * v[3];
+         if (t != c[i][j])
+            return false;
+      }
+   }
+   return true;
+}
+
 /* Queue independent XYZ+normal triangles or the two triangles of each
  * smooth quad. Only projected screen positions survive for Mesa replay.
  * Retain the shader and the original vertex data until unlink. */
@@ -768,6 +861,8 @@ sp_impact_objects(struct setup_context *s, const struct hq4_lighting *l,
       return false;
    struct impact_batch *b = impact_begin(s, &uniform, &coord, 0);
    const bool quads = both && !idx;
+   const bool test_samples = fb->width <= 1280 && fb->height <= 1024 &&
+                             impact_same_product(c, l);
    const unsigned tris = count / (quads ? 2 : 3);
    if (!b || uniform || coord >= 0 || !impact_reserve(b, tris))
       return false;
@@ -799,8 +894,14 @@ sp_impact_objects(struct setup_context *s, const struct hq4_lighting *l,
          pos + (idx ? idx[j + 2] : j + 2 + (quads && !(t & 1)))
       };
       const float det = calc_det(v[0], v[1], v[2]);
-      if ((!both && (det < 0) != reverse) ||
-          !setup_sort_vertices(s, det, v[0], v[1], v[2]))
+      if (!both && (det < 0) != reverse)
+         continue;
+      if (test_samples &&
+          (impact_unsampled((*v[0])[1], (*v[1])[1], (*v[2])[1]) ||
+           impact_unsampled((*v[0])[0], (*v[1])[0], (*v[2])[0])) &&
+          (*v[0])[3] <= 65536 && (*v[1])[3] <= 65536 && (*v[2])[3] <= 65536)
+         continue;
+      if (!setup_sort_vertices(s, det, v[0], v[1], v[2]))
          continue;
       const bool flip = both && (rs->front_ccw ? det > 0 : det < 0);
       const unsigned n = b->draw.scene.frame.triangles++;

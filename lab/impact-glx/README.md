@@ -100,14 +100,21 @@ a split triangle list to run. The list includes clipping after the first
 4,095 vertices and uses blending to reveal accidental double drawing.
 The motion case checks winding and culling, two-sided lighting, clipped
 tails and separate strips with shared positions and different texture
-coordinates. The log must show the new draw paths actually ran.
+coordinates. It repeats the display lists as live GLX commands. The
+quad test uses adjacent faces with different normals and texture seams.
+Out-of-range coordinates in the middle of a strip and on the second
+triangle of a quad force a return to the ordinary path. The log must
+show that strip restart and shared strip and quad setup ran.
 
 The object test changes the lighting between draws, deletes a display
 list, switches drawables and changes texture data and filtering. It
 compares displayed samples with the CPU reference and checks a full
-software readback in `objects.bin`. Expect 432 lit triangles on Solid
-and 1,728 on High. High must retain one complete texture set across
-swaps. A displaced set must reload.
+software readback in `objects.bin`. A separate mesh has 128 triangles.
+Exactly 64 cover a sample centre, some just 1/32 pixel wide. Read the
+displayed image first, since reading the back buffer gives up private
+storage. Expect 496 lit triangles on Solid and 1,792 on High including
+these 64. High must retain one complete texture set across swaps.
+A displaced set must reload.
 
 The [native presentation test](../ip30-impact/present.c) checks every
 displayed pixel against the mapped framebuffer. On High IMPACT it packs
@@ -335,6 +342,10 @@ continuous runs for timing.
   normal and texture coordinate preceding each position. The
   [Mesa entry point](impact-vbo.h) checks the active attributes and
   leaves buffer wraps and changes of state to the ordinary VBO code.
+  Version 2 of the private vertex stream also accepts an adjacent
+  `End` and `Begin(GL_TRIANGLE_STRIP)` after a packed run. Each strip
+  gets its own primitive record. A change of dispatch, a three-vertex
+  strip or a full primitive buffer returns control to Mesa.
   The private module binds its own GLX tables with
   `-Bsymbolic` because the server executable exports copies of them.
   The [guest check](check.sh) requires a first-use message under
@@ -357,6 +368,15 @@ continuous runs for timing.
   for these frames. It never uses the height hints to exclude pixels
   from the X server's copy. Mesa keeps the original shader parameters
   and triangle order for software replay, including obscured windows.
+  A [coverage check](impact-words.h) skips a lit triangle only if the
+  projected bounds miss all sample centres along at least one axis.
+  It requires matching matrix products and allows for board rounding.
+* Unclipped, smoothly shaded textured strips and quads can share
+  setup and a storage reservation. Each new strip resets winding and
+  vertex reuse. If a triangle fails, softpipe resumes at that triangle.
+  Within one positional-light draw, identical positions and normals
+  can share projection and colour. Each vertex keeps its own texture
+  coordinates, including at a seam.
 * A Z24S8 batch can include simple untextured, unblended one-pixel lines. Mesa
   clips them and selects the pixels. Each covered pixel uses one triangle
   from the same budget. This keeps the geometry and the line overlay in

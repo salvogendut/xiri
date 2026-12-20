@@ -304,14 +304,15 @@
        const char *enabled = getenv("XIRI_NEWPORT_POSTDEPTH");
        if (statts[i] == ST_ATTACHMENT_DEPTH_STENCIL && res && enabled && !strcmp(enabled, "1") &&
            res->bind == PIPE_BIND_DEPTH_STENCIL && res->format == PIPE_FORMAT_Z32_UNORM &&
-@@ -481,7 +507,14 @@
+@@ -481,7 +507,15 @@
     {XIRI_NEWPORT_SPANS, 4}, newport_back_frame, newport_offer
  };
  
 +extern unsigned impact_submit(void *, const uint32_t *, const uint32_t *,
 +                              const uint32_t *, unsigned);
++extern unsigned impact_restart(void *);
 +static const struct impact_stream stream_extension = {
-+   {XIRI_IMPACT_STREAM, 1}, impact_submit
++   {XIRI_IMPACT_STREAM, IMPACT_STREAM_VERSION}, impact_submit, impact_restart
 +};
 +
  static const __DRIextension *drisw_screen_extensions[] = {
@@ -342,14 +343,15 @@
  /**
 --- a/mesa/vbo/vbo_exec_api.c
 +++ b/mesa/vbo/vbo_exec_api.c
-@@ -540,6 +540,7 @@
- #define TAG(x) vbo_##x
+@@ -944,6 +944,8 @@
+ }
  
- #include "vbo_attrib_tmp.h"
+ 
 +#include "impact-vbo.h"
- 
- 
- 
++
+ static void
+ vbo_exec_vtxfmt_init(struct vbo_exec_context *exec)
+ {
 --- a/gallium/drivers/softpipe/sp_prim_vbuf.c
 +++ b/gallium/drivers/softpipe/sp_prim_vbuf.c
 @@ -145,6 +145,16 @@
@@ -710,7 +712,7 @@
        return false;
     float (*out)[4] = r->map_vertices(r);
     if (!out) {
-@@ -108,44 +156,134 @@
+@@ -108,44 +156,148 @@
     const struct pipe_vertex_element *e = draw->pt.vertex_element;
     const unsigned step = draw->pt.vertex_buffer[0].stride / sizeof(float);
     bool complete = true;
@@ -771,14 +773,28 @@
 +      }
 +   } else if (texture) {
 +      const unsigned p = e[0].src_offset / 4, n = e[1].src_offset / 4;
++      /* Cache only the projection and lighting within this draw. Adjacent
++       * faces can share an exact XYZ and normal across a texture seam. */
++      uint16_t seen[256] = {0};
++      const float *first = input;
 +      for (unsigned i = 0; i < count; ++i, input += step) {
 +         float (*v)[4] = out + 3 * i;
 +         float pos[4] = {input[p], input[p+1], input[p+2], 1.0f};
-+         if (!impact_project(v[0], pos, constants, vp)) {
-+            complete = false;
-+            break;
++         const unsigned hash = impact_hash3(input + p) >> 24;
++         const unsigned j = seen[hash];
++         const float *prev = j ? first + step * (j - 1) : NULL;
++         if (prev && impact_equal3(input + p, prev + p) &&
++             impact_equal3(input + n, prev + n)) {
++            COPY_4V(v[0], out[3 * (j - 1)]);
++            COPY_4V(v[1], out[3 * (j - 1) + 1]);
++         } else {
++            seen[hash] = i + 1;
++            if (!impact_project(v[0], pos, constants, vp)) {
++               complete = false;
++               break;
++            }
++            point_colors(constants, pos, input+n, false, rs->clamp_vertex_color, v);
 +         }
-+         point_colors(constants, pos, input+n, false, rs->clamp_vertex_color, v);
 +         float st[4] = {0, 0, 0, 1};
 +         if (!generated) {
 +            unsigned off = e[2].src_offset / 4;
@@ -883,13 +899,24 @@
     }
     if (complete && evs->audit) {
        /* Run the ordinary path as well. Compare the packed output after
-@@ -162,9 +300,20 @@
+@@ -162,9 +314,36 @@
        }
        complete = false;
     }
 -   r->unmap_vertices(r, 0, count - 1);
 -   if (complete)
 -      r->draw_arrays(r, 0, count);
++   const bool quads = prim == PIPE_PRIM_QUADS && !(count % 4) &&
++                      !both && emit == count && !runs;
++   const bool grouped = complete && (runs || quads) && slots == 3 &&
++      sp_impact_groups(sp_impact_setup(r), out, runs ? lengths : NULL, runs, count);
++   if (grouped && quads && evs->trace_batches) {
++      static bool reported;
++      if (!reported) {
++         fprintf(stderr, "IMPACT GLX shared quad setup active\n");
++         reported = true;
++      }
++   }
 +   r->unmap_vertices(r, 0, MAX2(emit, count) - 1);
 +   if (complete && runs) {
 +      static bool reported;
@@ -897,17 +924,22 @@
 +         fprintf(stderr, "IMPACT GLX strip group %u %u\n", runs, count);
 +         reported = true;
 +      }
++      static bool shared;
++      if (grouped && !shared && evs->trace_batches) {
++         fprintf(stderr, "IMPACT GLX shared strip setup active\n");
++         shared = true;
++      }
 +      unsigned base = 0;
-+      for (unsigned i = 0; i < runs; ++i) {
++      for (unsigned i = 0; !grouped && i < runs; ++i) {
 +         r->draw_arrays(r, base, lengths[i]);
 +         base += lengths[i];
 +      }
-+   } else if (complete && emit)
++   } else if (complete && emit && !grouped)
 +      r->draw_arrays(r, 0, emit);
     r->release_vertices(r);
     return complete;
  }
-@@ -189,5 +338,6 @@
+@@ -189,5 +368,6 @@
     evs->expected_count = 0;
     unsigned n = ++evs->checked_batches;
     if (!(n & (n - 1)))

@@ -1,4 +1,4 @@
-/* Included after the ATTR_UNION implementations in vbo_exec_api.c. */
+/* Included after the vertex and Begin/End handlers in vbo_exec_api.c. */
 #include "impact-loader.h"
 
 /* A GLX run may use the packed buffer only once Mesa has already set up
@@ -55,4 +55,37 @@ impact_submit(void *dispatch, const uint32_t *texcoord, const uint32_t *normal,
    exec->vtx.vert_count += count;
    ctx->Driver.NeedFlush |= FLUSH_STORED_VERTICES | FLUSH_UPDATE_CURRENT;
    return count;
+}
+
+/* Called only just after impact_submit. A native GLX End immediately
+ * followed by Begin(TRIANGLE_STRIP) needs another primitive record, but
+ * no change to dispatch tables or attributes. Leave a three-vertex strip
+ * to Mesa's triangle conversion and a full buffer to its flush path. */
+unsigned
+impact_restart(void *dispatch)
+{
+   GET_CURRENT_CONTEXT(ctx);
+   if (!ctx || !dispatch || ctx->Driver.CurrentExecPrimitive != GL_TRIANGLE_STRIP ||
+       ctx->NewState || ctx->CompileFlag || dispatch != ctx->BeginEnd ||
+       ctx->Exec != ctx->BeginEnd || ctx->CurrentClientDispatch != ctx->Exec ||
+       GET_Begin(ctx->OutsideBeginEnd) != vbo_exec_Begin ||
+       GET_End(ctx->BeginEnd) != vbo_exec_End ||
+       (MESA_DEBUG_FLAGS & DEBUG_ALWAYS_FLUSH))
+      return 0;
+
+   struct vbo_exec_context *exec = &vbo_context(ctx)->exec;
+   if (!exec->vtx.prim_count || exec->vtx.prim_count >= VBO_MAX_PRIM)
+      return 0;
+   struct _mesa_prim *prim = &exec->vtx.prim[exec->vtx.prim_count - 1];
+   if (!prim->begin || prim->end || prim->mode != GL_TRIANGLE_STRIP ||
+       prim->start + 3 >= exec->vtx.vert_count)
+      return 0;
+
+   prim[1] = *prim;
+   prim[1].start = exec->vtx.vert_count;
+   prim[1].count = 0;
+   prim->count = exec->vtx.vert_count - prim->start;
+   prim->end = 1;
+   exec->vtx.prim_count++;
+   return 1;
 }
