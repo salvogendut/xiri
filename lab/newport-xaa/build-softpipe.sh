@@ -95,7 +95,7 @@ if "$impact"; then
     hq4="$script_dir/../impact-glx"
     (cd "$gallium/.." && sha256sum -c "$hq4/mesa-inputs.sha256")
     cp "$hq4/impact-loader.h" "$hq4/impact-mesa.h" "$hq4/impact-texture.h" \
-        "$hq4/impact-vbo.h" "$hq4/impact-light.h" \
+        "$hq4/impact-vbo.h" "$hq4/impact-light.h" "$hq4/impact-polygons.h" \
         "$NETBSDSRCDIR/sys/arch/sgimips/dev/hq4io.h" "$gallium/include/"
     (cd "$gallium/.." && GIT_CEILING_DIRECTORIES="$stage" git apply "$hq4/impact-mesa.patch")
 fi
@@ -103,10 +103,17 @@ export MACHINE=sgimips MACHINE_ARCH=mipseb MAKEWRAPPERMACHINE=sgimips
 export MKUNPRIVED=yes MAKE_OBJDIR_CHECK_WRITABLE=no HOST_SH=/bin/sh
 set --
 if "$rows"; then
-    # The lab Indys and Octanes support MIPS II. Use trunc.w.s for clipped scanline
-    # edges and keep the original binary32 rounding between multiply/add.
-    for src in sp_setup sp_tile_cache sp_clear draw_vs_exec draw_pt_fetch_shade_pipeline u_surface u_format_table; do
-        set -- "$@" "COPTS.$src.c=-march=mips2 -mtune=r4000 -mabi=32 -ffp-contract=off -O3"
+    # Keep binary32 rounding between multiply and add. Only the private
+    # Octane driver can assume MIPS IV. The shader does not inspect errno.
+    arch="-march=mips2 -mtune=r4000"
+    sources="sp_setup sp_tile_cache sp_clear draw_vs_exec draw_pt_fetch_shade_pipeline u_surface u_format_table"
+    if "$impact"; then
+        arch="-march=r10000 -mtune=r10000 -fno-math-errno"
+        sources="$sources draw_pt sp_prim_vbuf sp_state_derived draw_pt_post_vs draw_pt_vsplit"
+        sources="$sources translate_generic draw_pipe_vbuf draw_pipe_cull sp_draw_arrays st_atom st_draw vbo_exec_api"
+    fi
+    for src in $sources; do
+        set -- "$@" "COPTS.$src.c=$arch -mabi=32 -ffp-contract=off -O3"
     done
 fi
 # The release sets provide linked dependencies directly in the sysroot.

@@ -68,6 +68,16 @@ for mode in stock impact; do
             }
         done
         echo IMPACT_LIGHTING_PASS
+        grep -q 'IMPACT GLX polygon batch ' server.out || {
+            echo 'Private GLX polygon batch was never used'
+            exit 1
+        }
+        echo IMPACT_POLYGON_PASS
+        grep -q 'IMPACT GLX triangle prefix 4095 of ' server.out || {
+            echo 'Private GLX triangle batch was never split'
+            exit 1
+        }
+        echo IMPACT_SPLIT_PASS
         echo "$before $after" | awk '{print "IMPACT_MATERIALS", $3-$1, $4-$2}'
         # Two complete frames in the first window and one in the second.
         # Stencil writes, a depth-only clear and an oversized batch must fall back.

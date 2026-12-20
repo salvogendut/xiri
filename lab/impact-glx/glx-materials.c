@@ -146,6 +146,44 @@ large_scene(Display *d, Window win, FILE *out)
  * Alternate the winding and vary the texture matrix, coordinate source,
  * material and light position. The last case adds attenuation, which
  * must remain in Mesa's ordinary vertex interpreter. */
+/* A complete first 4095-vertex block, clipping in the second, then a
+ * visible tail. Replaying a prefix would apply its alpha twice. */
+static void
+triangle_list(FILE *out)
+{
+    const GLfloat rgba[] = { .9f, .5f, .25f, .5f };
+    const GLfloat plain[] = { .8f, .8f, .8f, 1 };
+    GLuint list = glGenLists(1);
+    if (!list)
+        exit(1);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthFunc(GL_LEQUAL);
+    glMaterialfv(GL_FRONT, GL_DIFFUSE, rgba);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glNewList(list, GL_COMPILE);
+    glBegin(GL_TRIANGLES);
+    for (int i = 0; i < 2731; ++i) {
+        GLfloat x = (i%64 - 32)/32.f, y = (i/64 - 24)/24.f;
+        if (i == 1397)
+            x = .99f;
+        glNormal3f(.125f, .25f, 1);
+        glVertex3f(x, y, 0);
+        glVertex3f(x + .03f, y, 0);
+        glVertex3f(x, y + .04f, 0);
+    }
+    glEnd();
+    glEndList();
+    glCallList(list);
+    glDeleteLists(list, 1);
+    readback(out);
+    glMaterialfv(GL_FRONT, GL_DIFFUSE, plain);
+    glDisable(GL_BLEND);
+    glDepthFunc(GL_LESS);
+}
+
 static void
 lighting(FILE *out)
 {
@@ -210,8 +248,53 @@ lighting(FILE *out)
         }
         glEnd();
         readback(out);
+        if (i == 0)
+            triangle_list(out);
     }
     glDeleteTextures(1, &id);
+}
+
+/* A compiled list keeps adjacent polygons together. Exercise both windings,
+ * nonzero starts, an intervening primitive, clipping and list boundaries.
+ * The last two calls depend on the provoking vertex or the exterior edges. */
+static void
+polygons(FILE *out)
+{
+    const GLfloat back[] = { .3f, .8f, .4f, 1 };
+    const GLfloat xy[][2] = {
+        { -1, -1 }, { 1, -1 }, { 1, .5f }, { .5f, 1 }, { -1, 1 }
+    };
+    GLuint list = glGenLists(1);
+    if (!list)
+        exit(1);
+    glViewport(0, 0, W, H);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_LIGHT0);
+    glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, GL_TRUE);
+    glMaterialfv(GL_BACK, GL_DIFFUSE, back);
+    glNewList(list, GL_COMPILE);
+    for (int i = 0; i < 17*13; ++i) {
+        int n = i == 7 ? 3 : 3 + i % 3;
+        glBegin(i == 7 ? GL_TRIANGLES : GL_POLYGON);
+        for (int j = 0; j < n; ++j) {
+            int k = i & 1 ? n-1-j : j;
+            GLfloat z = (i & 1 ? -1.f : 1.f) * (.5f + j/10.f);
+            glNormal3f(.25f, .25f, z);
+            glVertex3f((i%17 - 8 + .44f * xy[k][0])/8.f,
+                       (i/17 - 6 + .44f * xy[k][1])/6.f, j/8.f);
+        }
+        glEnd();
+    }
+    glEndList();
+    for (int pass = 0; pass < 3; ++pass) {
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glShadeModel(pass == 1 ? GL_FLAT : GL_SMOOTH);
+        glPolygonMode(GL_FRONT_AND_BACK, pass == 2 ? GL_LINE : GL_FILL);
+        glCallList(list);
+        readback(out);
+    }
+    glDeleteLists(list, 1);
 }
 
 /* Cross both GLX request boundaries and Mesa buffer wraps, then consume
@@ -477,6 +560,9 @@ main(void)
     ctx = new_context(d, v, ctx);
     win = drawable(d, v, ctx, map, win);
     stream_scene(out);
+    ctx = new_context(d, v, ctx);
+    win = drawable(d, v, ctx, map, win);
+    polygons(out);
     glXMakeCurrent(d, None, NULL);
     glXDestroyContext(d, ctx);
     XDestroyWindow(d, win);

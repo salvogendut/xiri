@@ -287,7 +287,7 @@ impact_planes(const struct impact_pending *saved, bool textured,
    p->left = s.oneoverarea < 0;
    p->uniform = saved->tri.uniform;
    if (p->uniform)
-      memcpy(p->color.a0, s.vmin[1], 4 * sizeof(float));
+      COPY_4V(p->color.a0, s.vmin[1]);
    for (unsigned j = 0; j < 4; ++j) {
       if (j >= 2) {
          float v[] = {s.vmin[0][j], s.vmid[0][j], s.vmax[0][j]};
@@ -466,7 +466,8 @@ impact_append(struct setup_context *s, struct impact_batch *batch,
          unsigned j = reuse == 1 ? 2 - i : 2 * i;
          *out = batch->vertices[3 * (n - 1) + j];
          mat->alpha[i] = mat[-1].alpha[j];
-         memcpy(mat->stq[i], mat[-1].stq[j], sizeof(mat->stq[i]));
+         for (unsigned k = 0; k < 3; ++k)
+            mat->stq[i][k] = mat[-1].stq[j][k];
          continue;
       }
       const float *pos = v[i][0];
@@ -511,14 +512,14 @@ impact_append(struct setup_context *s, struct impact_batch *batch,
    saved->tri.uniform = uniform != NULL;
    for (unsigned i = 0; i < 3; i++) {
       float (*dst)[4] = saved->tri.v[i];
-      memcpy(dst[0], sorted[i][0], sizeof(dst[0]));
+      COPY_4V(dst[0], sorted[i][0]);
       if (!uniform)
-         memcpy(dst[1], sorted[i][sp->setup_info.attrib[0].src_index], sizeof(dst[1]));
+         COPY_4V(dst[1], sorted[i][sp->setup_info.attrib[0].src_index]);
       if (coord >= 0)
-         memcpy(dst[2], sorted[i][sp->setup_info.attrib[coord].src_index], sizeof(dst[2]));
+         COPY_4V(dst[2], sorted[i][sp->setup_info.attrib[coord].src_index]);
    }
    if (uniform)
-      memcpy(saved->tri.v[0][1], uniform, 4 * sizeof(float));
+      COPY_4V(saved->tri.v[0][1], uniform);
    ++batch->draw.frame.triangles;
    color->impact = z->impact = batch;
    softpipe_resource(fb->cbufs[0]->texture)->held_rows = color;
@@ -540,13 +541,13 @@ impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
 
 static float calc_det(const float (*)[4], const float (*)[4], const float (*)[4]);
 
-/* Consume a prefix of one unindexed smooth textured strip. The draw state
+/* Consume a prefix of one unindexed smooth draw. The draw state
  * is constant for this one call. Keep Mesa's own winding, culling and
  * edge setup. A gap (e.g. a culled triangle) needs three fresh vertices.
  * On any refusal resume ordinary setup at the first unconsumed triangle. */
 unsigned
-sp_setup_impact_strip(struct setup_context *s, const void *base,
-                      unsigned stride, unsigned count)
+sp_setup_impact_array(struct setup_context *s, const void *base,
+                      unsigned stride, unsigned count, bool strip)
 {
    struct softpipe_context *sp = s->softpipe;
    if (count < 4 || sp->no_rast || sp->rasterizer->rasterizer_discard ||
@@ -561,20 +562,22 @@ sp_setup_impact_strip(struct setup_context *s, const void *base,
    int coord = -1;
    unsigned last = 0;
    const uint8_t *input = base;
-   for (unsigned i = 2; i < count; ++i, input += stride) {
-      const float (*a)[4] = (const float (*)[4])(input + (i & 1) * stride);
-      const float (*b)[4] = (const float (*)[4])(input + !(i & 1) * stride);
+   const unsigned step = strip ? 1 : 3;
+   for (unsigned i = 2; i < count; i += step, input += step * stride) {
+      const bool flip = strip && (i & 1);
+      const float (*a)[4] = (const float (*)[4])(input + flip * stride);
+      const float (*b)[4] = (const float (*)[4])(input + !flip * stride);
       const float (*c)[4] = (const float (*)[4])(input + 2 * stride);
       if (!setup_sort_vertices(s, calc_det(a, b, c), a, b, c))
          continue;
       if (!batch) {
          batch = impact_begin(s, &uniform, &coord, 0);
-         if (!batch || coord < 0 || uniform)
+         if (!batch || uniform || (strip && coord < 0))
             return i;
       } else if (!impact_reserve(batch, 1)) {
          return i;
       }
-      unsigned reuse = last == i - 1 ? (i & 1 ? 1 : 2) : 0;
+      unsigned reuse = strip && last == i - 1 ? (flip ? 1 : 2) : 0;
       if (!impact_append(s, batch, NULL, coord, reuse, a, b, c))
          return i;
       last = i;

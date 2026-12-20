@@ -36,14 +36,21 @@ impact_submit(void *dispatch, const uint32_t *texcoord, const uint32_t *normal,
    const unsigned it = exec->vtx.attrptr[t] - exec->vtx.vertex;
    fi_type *dst = exec->vtx.buffer_ptr;
    for (unsigned i = 0; i < count; ++i, dst += 8) {
-      memcpy(dst + ip, position + i * IMPACT_VERTEX_WORDS, 12);
-      memcpy(dst + in, normal + i * IMPACT_VERTEX_WORDS, 12);
-      memcpy(dst + it, texcoord + i * IMPACT_VERTEX_WORDS, 8);
+      /* GLX checked alignment. Keep the original float bits and use
+       * ordinary word accesses on MIPS, including for negative zero. */
+      const unsigned off = i * IMPACT_VERTEX_WORDS;
+      for (unsigned j = 0; j < 3; ++j) {
+         dst[ip+j].u = position[off+j];
+         dst[in+j].u = normal[off+j];
+      }
+      dst[it].u = texcoord[off];
+      dst[it+1].u = texcoord[off+1];
    }
 
    /* Match the final three ATTR_UNION calls, including the current normal
     * and texture coordinates inherited by later standalone vertices. */
-   memcpy(exec->vtx.vertex, dst - 8, 8 * sizeof(fi_type));
+   for (unsigned i = 0; i < 8; ++i)
+      exec->vtx.vertex[i] = (dst - 8)[i];
    exec->vtx.buffer_ptr = dst;
    exec->vtx.vert_count += count;
    ctx->Driver.NeedFlush |= FLUSH_STORED_VERTICES | FLUSH_UPDATE_CURRENT;

@@ -167,7 +167,13 @@ point_normalize(float *v)
 static inline void
 point_add(float *out, const float (*light)[4], float power, float x, float y)
 {
-   float spec = x > 0.0f ? powf(MAX2(y, 0.0f), MAX2(MIN2(power,128.0f),-128.0f)) : 0.0f;
+   /* For 0 <= power <= 128 and 0 <= base <= 1.5, the specular
+    * factor is finite and nonnegative. Preserve the signed zero in
+    * the product when all three specular coefficients are zero. */
+   float spec = 0.0f;
+   if (x > 0.0f && !(power >= 0.0f && y <= 1.5f && isfinite(y) &&
+                     light[2][0] == 0.0f && light[2][1] == 0.0f && light[2][2] == 0.0f))
+      spec = powf(MAX2(y, 0.0f), MAX2(MIN2(power, 128.0f), -128.0f));
    for (unsigned k = 0; k < 3; ++k) {
       float t = light[0][k] + out[k];
       t = MAX2(x, 0.0f) * light[1][k] + t;
@@ -194,11 +200,11 @@ point_colors(const float (*c)[4], const float *position, const float *normal,
 
    const float x = transform_dot(n, c[dir]), y = transform_dot(n, c[dir+2]);
    const float u = transform_dot(n, light), v = transform_dot(n, half);
-   memcpy(out[1], c[8], 4*sizeof(float));
+   COPY_4V(out[1], c[8]);
    point_add(out[1], c + dir + 3, c[7][0], x, y);
    point_add(out[1], c + pos + 7, c[7][0], u, v);
    if (both) {
-      memcpy(out[2], c[10], 4*sizeof(float));
+      COPY_4V(out[2], c[10]);
       point_add(out[2], c + 17, c[9][0], -x, -y);
       point_add(out[2], c + 30, c[9][0], -u, -v);
    }
@@ -217,7 +223,7 @@ point_run(enum point_kind kind, const float (*c)[4], boolean clamp,
       point_mul(out[0], in[0], c);
       point_colors(c, in[0], in[1], kind == POINT_BOTH, clamp, out);
       if (kind == POINT_TEX) {
-         memcpy(out[2], in[2], 4*sizeof(float));
+         COPY_4V(out[2], in[2]);
       } else if (kind == POINT_MATRIX) {
          point_mul(out[2], in[2], c + 25);
       } else if (kind == POINT_GENERATE || kind == POINT_GENERATE_MATRIX) {
@@ -227,9 +233,49 @@ point_run(enum point_kind kind, const float (*c)[4], boolean clamp,
          if (kind == POINT_GENERATE_MATRIX)
             point_mul(out[2], tc, c + 28);
          else
-            memcpy(out[2], tc, sizeof(tc));
+            COPY_4V(out[2], tc);
       }
       in = (const float (*)[4])((const char *)in + input_stride);
       out = (float (*)[4])((char *)out + output_stride);
    }
+}
+
+/* Each invocation sees one constant block, viewport and vertex layout.
+ * The caller has checked that the two packed attributes fill 24 bytes.
+ * Reuse a result only when all six input words are identical. */
+static bool
+point_batch(struct draw_context *draw, const float *base, float (*out)[4],
+            const float (*c)[4], unsigned count)
+{
+   const struct pipe_viewport_state *vp = &draw->viewports[0];
+   const struct pipe_vertex_element *e = draw->pt.vertex_element;
+   const unsigned p = e[0].src_offset / 4, n = e[1].src_offset / 4;
+   const boolean clamp = draw->rasterizer->clamp_vertex_color;
+   uint16_t seen[256] = {0};
+
+   for (unsigned i = 0; i < count; ++i) {
+      const float *record = base + 6*i;
+      uint32_t hash = (fui(record[p]) ^ (fui(record[p+1]) << 2) ^
+                       (fui(record[p+2]) << 3)) * 0x9e3779b9u;
+      unsigned prev = seen[hash >> 24];
+      float (*v)[4] = out + 2*i;
+      if (prev && !memcmp(record, base + 6*(prev-1), 24)) {
+         COPY_4V(v[0], out[2*(prev-1)]);
+         COPY_4V(v[1], out[2*(prev-1)+1]);
+         continue;
+      }
+      seen[hash >> 24] = i + 1;
+      float pos[4] = { record[p], record[p+1], record[p+2], 1.0f };
+      point_mul(v[0], pos, c);
+      float w = v[0][3];
+      if (!(w > 0x1p-120f && w < 0x1p120f && fabsf(v[0][0]) <= w &&
+            fabsf(v[0][1]) <= w && fabsf(v[0][2]) <= w))
+         return false;
+      float inv = 1.0f / w;
+      for (unsigned k = 0; k < 3; ++k)
+         v[0][k] = v[0][k] * inv * vp->scale[k] + vp->translate[k];
+      v[0][3] = inv;
+      point_colors(c, pos, record+n, false, clamp, v);
+   }
+   return true;
 }

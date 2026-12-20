@@ -108,6 +108,8 @@ def check(lab, ci, out, observer=None, board=None):
         raise ValueError(f'unexpected IMPACT display at {name}')
 
     wait('IMPACT_LIGHTING_PASS')
+    wait('IMPACT_POLYGON_PASS')
+    wait('IMPACT_SPLIT_PASS')
     materials = wait(r'IMPACT_MATERIALS (\d+) (\d+)')
     blended, textured = map(int, materials.groups())
     # Two tests combine textures and blending. Solid IMPACT

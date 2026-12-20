@@ -158,7 +158,7 @@ transform_light(const float *normal, const float (*c)[4], unsigned lights,
    float n[3] = { normal[0] * inv, normal[1] * inv, normal[2] * inv };
    float power = MIN2(c[0][0], 128.0f);
    unsigned k;
-   memcpy(out, c[1], 4 * sizeof(float));
+   COPY_4V(out, c[1]);
    for (unsigned j = 0; j < lights; ++j) {
       const float (*light)[4] = c + 2 + 6*j;
       float diffuse = transform_dot(n, light[0]);
@@ -213,9 +213,9 @@ transform_run(enum transform_kind kind, const float (*c)[4], boolean clamp,
             transform_color(kind, in[1], c, clamp, lit);
             last = in[1];
          }
-         memcpy(out[1], lit, sizeof(lit));
+         COPY_4V(out[1], lit);
          if (kind == TRANSFORM_TWO_LIGHTS_TEX)
-            memcpy(out[2], in[2], 4 * sizeof(float));
+            COPY_4V(out[2], in[2]);
       }
       in = (const float (*)[4])((const char *)in + input_stride);
       out = (float (*)[4])((char *)out + output_stride);

@@ -352,12 +352,22 @@
  
 --- a/gallium/drivers/softpipe/sp_prim_vbuf.c
 +++ b/gallium/drivers/softpipe/sp_prim_vbuf.c
-@@ -446,7 +446,8 @@
+@@ -418,7 +418,8 @@
+       break;
+ 
+    case PIPE_PRIM_TRIANGLES:
+-      for (i = 2; i < nr; i += 3) {
++      i = sp_setup_impact_array(setup, vertex_buffer, stride, nr, false);
++      for (; i < nr; i += 3) {
+          sp_setup_tri( setup,
+                        get_vert(vertex_buffer, i-2, stride),
+                        get_vert(vertex_buffer, i-1, stride),
+@@ -446,7 +447,8 @@
           }
        }
        else {
 -         for (i = 2; i < nr; i++) {
-+         i = sp_setup_impact_strip(setup, vertex_buffer, stride, nr);
++         i = sp_setup_impact_array(setup, vertex_buffer, stride, nr, true);
 +         for (; i < nr; i++) {
              /* emit last triangle vertex as last triangle vertex */
              sp_setup_tri( setup,
@@ -369,17 +379,19 @@
               const float (*v2)[4]);
  
 +unsigned
-+sp_setup_impact_strip(struct setup_context *setup, const void *base,
-+                      unsigned stride, unsigned count);
++sp_setup_impact_array(struct setup_context *setup, const void *base,
++                      unsigned stride, unsigned count, bool strip);
 +
  void
  sp_setup_line(struct setup_context *setup,
             const float (*v0)[4],
 --- a/gallium/auxiliary/draw/draw_vs_exec.c
 +++ b/gallium/auxiliary/draw/draw_vs_exec.c
-@@ -43,12 +43,15 @@
+@@ -42,13 +42,17 @@
+ #include "tgsi/tgsi_parse.h"
  #include "tgsi/tgsi_scan.h"
  #include "tgsi/tgsi_exec.h"
++#include "draw_private.h"
  #include "transform.h"
 +#include "impact-light.h"
  
@@ -393,7 +405,7 @@
     boolean specialize, checked, audit;
     unsigned audited, errors;
     bool batch;
-@@ -85,6 +88,9 @@
+@@ -85,12 +89,24 @@
     }
     if (evs->specialize && !evs->checked && evs->machine->Tokens == shader->state.tokens) {
        evs->kind = transform_match(evs->machine, &shader->info);
@@ -403,7 +415,22 @@
        evs->checked = TRUE;
     }
  }
-@@ -114,9 +120,21 @@
+ 
+ 
+ 
++static void
++point_trace(struct exec_vertex_shader *evs)
++{
++   if (evs->trace_point) {
++      fprintf(stderr, "IMPACT GLX lighting program %u\n", evs->point->kind);
++      evs->trace_point = false;
++   }
++}
++
+ /**
+  * Simplified vertex shader interface for the pt paths.  Given the
+  * complexity of code-generating all the above operations together,
+@@ -114,9 +130,19 @@
     boolean clamp_vertex_color = shader->draw->rasterizer->clamp_vertex_color;
  
     boolean audit = FALSE;
@@ -415,10 +442,8 @@
 +       const_size[0] >= evs->point->constants * 4 * sizeof(float)) {
 +      point_run(evs->point->kind, constants[0], clamp_vertex_color, input,
 +                output, count, input_stride, output_stride);
-+      if (evs->trace_point && count) {
-+         fprintf(stderr, "IMPACT GLX lighting program %u\n", evs->point->kind);
-+         evs->trace_point = false;
-+      }
++      if (count)
++         point_trace(evs);
 +      if (!evs->audit)
 +         return;
 +      audit = TRUE;
@@ -426,7 +451,7 @@
         const_size[0] >= transform_constants(evs->kind) * 4 * sizeof(float)) {
        transform_run(evs->kind, constants[0], clamp_vertex_color, input, output,
                      count, input_stride, output_stride);
-@@ -211,14 +229,14 @@
+@@ -211,14 +237,14 @@
              }
              if (audit && memcmp(expected, output[slot], sizeof(expected))) {
                 if (evs->errors++ == 0)
@@ -443,3 +468,191 @@
  
  #if 0
           debug_printf("%d) Post xform vert:\n", i + j);
+--- a/gallium/auxiliary/draw/draw_pt.c
++++ b/gallium/auxiliary/draw/draw_pt.c
+@@ -107,8 +107,26 @@
+          middle = draw->pt.middle.general;
+    }
+ 
+-   if (opt == (PT_SHADE | PT_CLIPTEST) && draw_exec_batch(draw, prim, start, count))
+-      return TRUE;
++   /* Independent triangles can be split on primitive boundaries.
++    * Keep each allocation within the usual 4096-vertex limit and
++    * pass only the unconsumed suffix to the ordinary frontend. */
++   if (opt == (PT_SHADE | PT_CLIPTEST) && start <= draw->pt.max_index &&
++       count - 1 <= draw->pt.max_index - start) {
++      while (count) {
++         unsigned nr = prim == PIPE_PRIM_TRIANGLES ? MIN2(count, 4095) : count;
++         if (!draw_exec_batch(draw, prim, start, nr))
++            break;
++         if (nr == count)
++            return TRUE;
++         static bool reported;
++         if (!reported && debug_get_bool_option("XIRI_IMPACT_TIMING", FALSE)) {
++            fprintf(stderr, "IMPACT GLX triangle prefix %u of %u\n", nr, count);
++            reported = true;
++         }
++         start += nr;
++         count -= nr;
++      }
++   }
+ 
+    frontend = draw->pt.frontend;
+ 
+--- a/gallium/include/vertex-batch.h
++++ b/gallium/include/vertex-batch.h
+@@ -14,10 +14,11 @@
+  * in the source buffer when the current program only reads XYZ and N. */
+ static const float *
+ batch_input(struct draw_context *draw, unsigned start, unsigned count,
+-            enum transform_kind kind, unsigned slots)
++            enum transform_kind kind, unsigned slots, bool point)
+ {
+    unsigned elements = draw->pt.nr_vertex_elements;
+-   const bool pair = kind == TRANSFORM_TWO_LIGHTS || kind == TRANSFORM_TWO_LIGHTS_TEX;
++   const bool pair = point || kind == TRANSFORM_TWO_LIGHTS ||
++                     kind == TRANSFORM_TWO_LIGHTS_TEX;
+    if (draw->pt.nr_vertex_buffers != 1 ||
+        (elements != slots && !(kind == TRANSFORM_TWO_LIGHTS && elements == 3)))
+       return NULL;
+@@ -78,15 +79,17 @@
+    }
+    vs_exec_prepare(vs, draw);
+    const float (*constants)[4] = draw->pt.user.vs_constants[0];
+-   if (evs->kind == TRANSFORM_NONE ||
++   /* The front-only positional variant consumes exactly XYZ and N. */
++   const bool point = evs->point && evs->point->kind == POINT_FRONT;
++   if ((!point && evs->kind == TRANSFORM_NONE) ||
+        evs->machine->Tokens != vs->state.tokens || !constants ||
+        draw->pt.user.vs_constants_size[0] <
+-          transform_constants(evs->kind) * 4 * sizeof(float))
++          (point ? evs->point->constants : transform_constants(evs->kind)) * 4 * sizeof(float))
+       return false;
+    const unsigned slots = evs->kind == TRANSFORM_POSITION ? 1 :
+                           evs->kind == TRANSFORM_TWO_LIGHTS_TEX ? 3 : 2;
+    const unsigned stride = 16 * slots;
+-   const float *input = batch_input(draw, start, count, evs->kind, slots);
++   const float *input = batch_input(draw, start, count, evs->kind, slots, point);
+    if (!input || !r->draw_arrays)
+       return false;
+    draw_do_flush(draw, DRAW_FLUSH_BACKEND);
+@@ -108,44 +111,50 @@
+    const struct pipe_vertex_element *e = draw->pt.vertex_element;
+    const unsigned step = draw->pt.vertex_buffer[0].stride / sizeof(float);
+    bool complete = true;
+-   const float *last = NULL;
+-   float lit[4];
+-   for (unsigned i = 0; i < count; ++i, input += step) {
+-      const float *pos = input + e[0].src_offset / sizeof(float);
+-      float *p = out[i * slots];
+-      for (unsigned k = 0; k < 4; ++k) {
+-         float t = pos[0] * constants[0][k];
+-         t = pos[1] * constants[1][k] + t;
+-         t = pos[2] * constants[2][k] + t;
+-         p[k] = constants[3][k] + t;
+-      }
+-      if (slots >= 2) {
+-         const float *n = input + e[1].src_offset / sizeof(float);
+-         if (!last || memcmp(last, n, 12)) {
+-            transform_color(evs->kind, n, constants, draw->rasterizer->clamp_vertex_color, lit);
+-            last = n;
++   if (point) {
++      complete = point_batch(draw, input, out, constants, count);
++      if (complete)
++         point_trace(evs);
++   } else {
++      const float *last = NULL;
++      float lit[4];
++      for (unsigned i = 0; i < count; ++i, input += step) {
++         const float *pos = input + e[0].src_offset / sizeof(float);
++         float *p = out[i * slots];
++         for (unsigned k = 0; k < 4; ++k) {
++            float t = pos[0] * constants[0][k];
++            t = pos[1] * constants[1][k] + t;
++            t = pos[2] * constants[2][k] + t;
++            p[k] = constants[3][k] + t;
+          }
+-         memcpy(out[i * slots + 1], lit, sizeof(lit));
+-      }
+-      if (slots == 3) {
+-         /* Expand R32G32_FLOAT exactly as the regular vertex fetch does. */
+-         const float *st = input + e[2].src_offset / sizeof(float);
+-         float *tc = out[i * slots + 2];
+-         tc[0] = st[0];
+-         tc[1] = st[1];
+-         tc[2] = 0.0f;
+-         tc[3] = 1.0f;
+-      }
+-      float w = p[3];
+-      if (!(w > 0x1p-120f && w < 0x1p120f && fabsf(p[0]) <= w &&
+-            fabsf(p[1]) <= w && fabsf(p[2]) <= w)) {
+-         complete = false;
+-         break;
++         if (slots >= 2) {
++            const float *n = input + e[1].src_offset / sizeof(float);
++            if (!last || memcmp(last, n, 12)) {
++               transform_color(evs->kind, n, constants, draw->rasterizer->clamp_vertex_color, lit);
++               last = n;
++            }
++            COPY_4V(out[i * slots + 1], lit);
++         }
++         if (slots == 3) {
++            /* Expand R32G32_FLOAT exactly as the regular vertex fetch does. */
++            const float *st = input + e[2].src_offset / sizeof(float);
++            float *tc = out[i * slots + 2];
++            tc[0] = st[0];
++            tc[1] = st[1];
++            tc[2] = 0.0f;
++            tc[3] = 1.0f;
++         }
++         float w = p[3];
++         if (!(w > 0x1p-120f && w < 0x1p120f && fabsf(p[0]) <= w &&
++               fabsf(p[1]) <= w && fabsf(p[2]) <= w)) {
++            complete = false;
++            break;
++         }
++         float inv = 1.0f / w;
++         for (unsigned k = 0; k < 3; ++k)
++            p[k] = p[k] * inv * vp->scale[k] + vp->translate[k];
++         p[3] = inv;
+       }
+-      float inv = 1.0f / w;
+-      for (unsigned k = 0; k < 3; ++k)
+-         p[k] = p[k] * inv * vp->scale[k] + vp->translate[k];
+-      p[3] = inv;
+    }
+    if (complete && evs->audit) {
+       /* Run the ordinary path as well. Compare the packed output after
+@@ -189,5 +198,6 @@
+    evs->expected_count = 0;
+    unsigned n = ++evs->checked_batches;
+    if (!(n & (n - 1)))
+-      fprintf(stderr, "Vertex batch audit kind=%u batches=%u matched\n", evs->kind, n);
++      fprintf(stderr, "Vertex batch audit kind=%u batches=%u matched\n",
++              evs->point ? 100 + evs->point->kind : evs->kind, n);
+ }
+--- a/mesa/state_tracker/st_draw.c
++++ b/mesa/state_tracker/st_draw.c
+@@ -157,6 +157,8 @@
+    }
+ }
+ 
++#include "impact-polygons.h"
++
+ /**
+  * This function gets plugged into the VBO module and is called when
+  * we have something to render.
+@@ -239,6 +241,13 @@
+ 
+    /* do actual drawing */
+    for (i = 0; i < nr_prims; i++) {
++      if (!ib && !indirect && !tfb_vertcount && prims[i].mode == GL_POLYGON) {
++         unsigned merged = impact_polygons(ctx, st, prims + i, nr_prims - i);
++         if (merged) {
++            i += merged - 1;
++            continue;
++         }
++      }
+       info.count = prims[i].count;
+ 
+       /* Skip no-op draw calls. */
