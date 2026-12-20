@@ -83,6 +83,35 @@ Only the opt-in `XIRI_IP30_HQ4_DMA` configuration uses the test code.
 
 ## IRIS upstream updates
 
+On December 20 a second fetch found [`e3de19af`](https://github.com/techomancer/iris/commit/e3de19af38eba8d87129938fcd1bc7d179d89539).
+[IRIS PR 20](https://github.com/salvogendut/iris/pull/20) carries the
+clean merge `32368d77` on top of `faea6335`, the merge of PR 19. Upstream
+links DXC statically on Windows and moves GPU execution out of the
+ordinary CI jobs. Windows execution was not tested locally.
+
+On Linux x86-64 the locked accelerated build passed 6,512 workspace
+tests with `IRIS_TEST_GPU=skip`. The nightly toolchain needed the
+dependency search path passed to rustdoc separately. Its doctest run
+completed with one ignored. With `IRIS_TEST_GPU=require` and Vulkan
+lavapipe, 43 unit tests and ten board tests passed serially. The first
+two-worker run timed out on the first MGRAS stipple submission.
+
+The binaries in `.work/emulators/iris-xiri-32368d77/accelerated/`
+passed 1280×1024 xdm, 4Dwm, a 30-second Maze drag, logout, native ctwm
+and clean shutdown on both December 20 dispatch disks. Each check used
+a new overlay and verified the input hashes after IRIS stopped. The
+6.5.22f test used Solid IMPACT and 6.5.30f used High IMPACT. These
+concurrent checks establish functionality only. The controlled Octane
+motion comparisons still use the same `6377124f` binary as original IRIX.
+
+The same integration build also passed both [new Octane graphics
+disks](results/2026-12-20-octane-pipeline.md#desktop-checks), including
+the 4Dwm window stacking test. On the first 6.5.22 run, winterm failed
+to come forward after one click. The repeat passed from a fresh overlay.
+These disks use the clean kernel built from the tree in
+[NetBSD PR 26](https://github.com/salvogendut/NetBSD-xiri/pull/26)
+at `b138965ad00`, including the DAC change from PR 27.
+
 On December 20 we fetched [upstream `b39d6f2f`](https://github.com/techomancer/iris/commit/b39d6f2f132eebcc513568124a5b9d4fe49be8d9).
 [IRIS PR 19](https://github.com/salvogendut/iris/pull/19) integrates 12 commits
 on top of `10429892`. The candidate `7bf557eb` carries the fork's CPU options,

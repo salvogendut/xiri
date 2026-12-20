@@ -22,6 +22,7 @@ def check_present(lab, ci, out, board):
     cases = []
     tram = board == 'highimpact'
     windows = [(117, 203, 413, 239)] * 2 + [(867, 785, 413, 239)] + [(0, 0, 896, 696)] * 4
+    windows += [(867, 785, 413, 239)] * (7 if tram else 2)
     for i, (x, y, w, h) in enumerate(windows):
         if i == 5:
             wait(f'HQ4_TRAM {int(tram)}')
@@ -53,7 +54,7 @@ def check_present(lab, ci, out, board):
             samples[0, 0] = (241, 173, 72)
         if i == 2:
             samples[323, 322] = near
-        if i >= 4:
+        if 4 <= i <= 6:
             centre, bottom = {
                 4: ((127, 0, 127), (127, 127, 0)),
                 5: ((128, 64, 165), (255, 128, 64)),
@@ -61,12 +62,36 @@ def check_present(lab, ci, out, board):
             }[i]
             samples[x+w//2, y+h//2] = centre
             samples[x+w//2, y+h-1] = bottom
+        if i >= 7:
+            black, white = (0, 0, 0), (255, 255, 255)
+            samples[x, y] = samples[x+w-1, y+h-1] = black
+            samples[x+w//2, y+h-1] = black
+            if i >= 10:
+                samples.pop((x+w//2, y+h//2))
+                last = (193, 62, 135) if i == 10 else (26, 243, 71)
+                for j in range(32):
+                    color = (17*(j % 16), 17*(j // 16), 17*(15 - j % 16))
+                    samples[x+w*(2*j+1)//64, y+h//2] = color if j < 31 else last
+            elif i == 9:
+                # Check both sides of the texture seam, away from edges.
+                samples.pop((x+w//2, y+h//2))
+                for dx in (15, 98, 186, 218, 278, 395):
+                    samples[x+dx, y+h//2] = (255, 0, 0) if dx < w//2 else (0, 0, 255)
+            else:
+                samples[x+w//2, y+h//2] = white if i == 7 else black
+                samples[x+3*w//4, y+h//2] = black if i == 7 else white
         for position, expected in samples.items():
             if rgb.getpixel(position) != expected:
                 raise ValueError(f'frame {i} at {position}: {rgb.getpixel(position)} != {expected}')
         cases.append(observed)
         lab.send('continue')
     wait('HQ4_PRESENT_PASS')
+    # 2 small images, 2 seam formats and the initial 32 slots. Then
+    # all 32 repeat, 31 survive a single edit and 1 survives each move.
+    loads = 36 + 1 + 31 * 2 if tram else 0
+    reused = 32 + 31 + 1 * 2 if tram else 0
+    wait(fr'hq4fb0 GE loads +{loads} +.*')
+    wait(fr'hq4fb0 GE reused +{reused} +.*')
     elapsed = int(re.search(r'PRESENT_MS (\d+)', lab.serial_text()[start:])[1])
     return dict(mapped_xrgb_sha256=cases, repeated_frames=30, milliseconds=elapsed,
-                source_alpha=True, tram=tram)
+                source_alpha=True, tram=tram, loaded_images=loads, reused_images=reused)

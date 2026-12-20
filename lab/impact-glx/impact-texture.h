@@ -35,6 +35,8 @@ impact_sampler(const struct softpipe_context *sp, bool rgb_only)
 {
    const struct pipe_sampler_view *v = sp->sampler_views[PIPE_SHADER_FRAGMENT][0];
    const struct pipe_sampler_state *s = sp->samplers[PIPE_SHADER_FRAGMENT][0];
+   const bool luminance = v && rgb_only && v->format == PIPE_FORMAT_L8_UNORM &&
+                          v->swizzle_g == PIPE_SWIZZLE_X && v->swizzle_b == PIPE_SWIZZLE_X;
    if (!v || !s || !v->texture || v->target != PIPE_TEXTURE_2D ||
        v->texture->target != PIPE_TEXTURE_2D || v->format != v->texture->format ||
        v->texture->nr_samples > 1 || v->u.tex.first_level || v->u.tex.first_layer ||
@@ -44,17 +46,18 @@ impact_sampler(const struct softpipe_context *sp, bool rgb_only)
        s->min_img_filter != s->mag_img_filter ||
        (s->min_img_filter != PIPE_TEX_FILTER_NEAREST &&
         s->min_img_filter != PIPE_TEX_FILTER_LINEAR) ||
-       v->swizzle_r != PIPE_SWIZZLE_X || v->swizzle_g != PIPE_SWIZZLE_Y ||
-       v->swizzle_b != PIPE_SWIZZLE_Z ||
+       v->swizzle_r != PIPE_SWIZZLE_X ||
+       (!luminance && (v->swizzle_g != PIPE_SWIZZLE_Y || v->swizzle_b != PIPE_SWIZZLE_Z)) ||
        v->swizzle_a != (rgb_only ? PIPE_SWIZZLE_1 : PIPE_SWIZZLE_W))
       return false;
    const struct softpipe_resource *tex = softpipe_resource(v->texture);
    if (tex->private_rows || tex->dt || !tex->data || tex->userBuffer ||
-       tex->base.width0 < 2 || tex->base.width0 > HQ4_MAX_SIDE ||
-       tex->base.height0 < 2 || tex->base.height0 > HQ4_MAX_SIDE || !tex->pot)
+       tex->base.width0 < 2 || tex->base.width0 > HQ4_SCENE_SIDE ||
+       tex->base.height0 < 2 || tex->base.height0 > HQ4_SCENE_SIDE ||
+       tex->base.width0 * tex->base.height0 > HQ4_IMAGE_TEXELS || !tex->pot)
       return false;
    if (rgb_only)
-      return v->format == PIPE_FORMAT_B4G4R4X4_UNORM ||
+      return luminance || v->format == PIPE_FORMAT_B4G4R4X4_UNORM ||
              v->format == PIPE_FORMAT_B8G8R8X8_UNORM ||
              v->format == PIPE_FORMAT_R8G8B8X8_UNORM;
    return v->format == PIPE_FORMAT_R8G8B8A8_UNORM ||

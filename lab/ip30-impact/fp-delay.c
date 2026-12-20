@@ -1,4 +1,4 @@
-/* Check the MIPS branch-delay return used by NetBSD libm during lighting. */
+/* Check MIPS FP emulation during fixed-function lighting. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,6 +34,14 @@ main(void)
 	z = powf(x, y);
 	if (z != 0x1p-149f) {
 		fprintf(stderr, "unexpected subnormal powf result %a\n", z);
+		return EXIT_FAILURE;
+	}
+	/* In a specular MAD, even the smallest highlight must preserve
+	 * the diffuse mantissa in either order of the final addition. */
+	volatile float diffuse = 0x1.820acap-3f;
+	if (diffuse + z != diffuse || z + diffuse != diffuse) {
+		fprintf(stderr, "subnormal add changed diffuse %a to %a or %a\n",
+		    diffuse, diffuse + z, z + diffuse);
 		return EXIT_FAILURE;
 	}
 	puts("IP30_FP_DELAY_PASS");

@@ -26,7 +26,8 @@ stage="$tmp/xsrc/external/mit"
 mkdir -p "$stage" "$tmp/glx" "$tmp/ddx"
 cp -R --reflink=auto "$server" "$stage/"
 ln -s "$xsrc/external/mit/MesaLib.old" "$stage/MesaLib.old"
-cp "$lab/impact-loader.h" "$lab/impact-dispatch.h" "$dev/hq4io.h" "$stage/xorg-server.old/dist/glx/"
+cp "$lab/impact-loader.h" "$lab/impact-dispatch.h" "$lab/impact-run.h" \
+    "$dev/hq4io.h" "$stage/xorg-server.old/dist/glx/"
 (
     cd "$stage/xorg-server.old/dist"
     export GIT_CEILING_DIRECTORIES="$stage/xorg-server.old"
@@ -49,8 +50,11 @@ export MKUNPRIVED=yes MAKE_OBJDIR_CHECK_WRITABLE=no HOST_SH=/bin/sh
 cc="$TOOLDIR/bin/mipseb--netbsd-gcc"
 inc="$sdk/usr/X11R7/include"
 ddx="$ws/dist/src"
+cp "$ddx/wsfb_driver.c" "$tmp/ddx/"
+(cd "$tmp/ddx" && GIT_CEILING_DIRECTORIES="$tmp" git apply "$lab/impact-wsfb.patch")
 for name in wsfb_driver wsfb_cursor impact-present; do
     src="$ddx/$name.c"
+    if [ "$name" = wsfb_driver ]; then src="$tmp/ddx/$name.c"; fi
     if [ "$name" = impact-present ]; then src="$lab/$name.c"; fi
     "$cc" --sysroot="$sdk" -std=gnu99 -O2 -fPIC -D_NETBSD_SOURCE -DHAVE_CONFIG_H \
         -include xorg-server.h -I"$ddx" -I"$dev" -I"$ws/include" -I"$inc/xorg" \
@@ -66,9 +70,9 @@ cp "$tmp/glx/libglx.so.0" "$out/modules/extensions/libglx.so"
 mkdir "$out/checks"
 "$cc" --sysroot="$sdk" -std=c99 -D_NETBSD_SOURCE -O2 -Wall \
     "$lab/launch-demo.c" -o "$out/checks/launch-demo"
-for name in glx-timing glx-color glx-depth32 glx-mixed glx-rows glx-materials glx-packed window-cycle; do
+for name in glx-timing glx-color glx-depth32 glx-mixed glx-rows glx-materials glx-packed window-cycle gamma-ramp; do
     case "$name" in
-        glx-materials|glx-packed) src="$lab/$name.c" ;;
+        glx-materials|glx-packed|gamma-ramp) src="$lab/$name.c" ;;
         glx-rows|window-cycle) src="$lab/../newport-glx/$name.c" ;;
         *) src="$lab/../newport-xaa/$name.c" ;;
     esac

@@ -6,6 +6,20 @@
 
 enum { W = 256, H = 192 };
 
+static GLXContext
+new_context(Display *d, XVisualInfo *v, GLXContext old)
+{
+    if (old) {
+        if (!glXMakeCurrent(d, None, NULL))
+            exit(1);
+        glXDestroyContext(d, old);
+    }
+    GLXContext ctx = glXCreateContext(d, v, NULL, False);
+    if (!ctx || glXIsDirect(d, ctx))
+        exit(1);
+    return ctx;
+}
+
 /* Mapping the back buffer to read pixels gives up private storage on
  * that drawable. Use a fresh window so each case can submit work. */
 static Window
@@ -68,6 +82,282 @@ readback(FILE *out)
         exit(1);
 }
 
+/* A wide RGB4 image, a non-nibble luminance, an alpha overlay, then
+ * rebinding the first image behind the second one. Retain the same
+ * depth buffer and primitive order across all four texture binds. */
+static void
+large_scene(Display *d, Window win, FILE *out)
+{
+    static GLubyte slab[128][1024][3];
+    GLubyte gray[4][4], blue[4][4][4];
+    GLuint ids[3];
+    glGenTextures(3, ids);
+    for (int y = 0; y < 128; ++y)
+        for (int x = 0; x < 1024; ++x) {
+            slab[y][x][0] = x < 512 ? 153 : 34;
+            slab[y][x][1] = x < 512 ? 85 : 221;
+            slab[y][x][2] = x < 512 ? 238 : 68;
+        }
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x) {
+            gray[y][x] = 125;
+            blue[y][x][0] = blue[y][x][1] = 0;
+            blue[y][x][2] = 255;
+            blue[y][x][3] = 128;
+        }
+    glViewport(0, 0, W, H);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_TEXTURE_2D);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glBindTexture(GL_TEXTURE_2D, ids[0]);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB4, 1024, 128, 0, GL_RGB, GL_UNSIGNED_BYTE, slab);
+    quad(-1, 0, 0);
+    glBindTexture(GL_TEXTURE_2D, ids[1]);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, 4, 4, 0, GL_LUMINANCE, GL_UNSIGNED_BYTE, gray);
+    quad(0, 1, .25f);
+    texture(ids[2], GL_NEAREST, 4, 4, &blue[0][0][0]);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    quad(0, .5f, -.5f);
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glBindTexture(GL_TEXTURE_2D, ids[0]);
+    quad(.5f, 1, .75f);
+    glXSwapBuffers(d, win);
+    glFinish();
+    XImage *img = XGetImage(d, win, 0, 0, W, H, AllPlanes, ZPixmap);
+    if (!img)
+        exit(1);
+    sample(img, 24, 80, 153, 85, 238);
+    sample(img, 91, 80, 34, 221, 68);
+    sample(img, 150, 80, 62, 62, 190);
+    sample(img, 208, 80, 125, 125, 125);
+    XDestroyImage(img);
+    glDeleteTextures(3, ids);
+    readback(out);
+}
+
+/* Exercise one directional and one positional light in the same context.
+ * Alternate the winding and vary the texture matrix, coordinate source,
+ * material and light position. The last case adds attenuation, which
+ * must remain in Mesa's ordinary vertex interpreter. */
+/* A complete first 4095-vertex block, clipping in the second, then a
+ * visible tail. Replaying a prefix would apply its alpha twice. */
+static void
+triangle_list(FILE *out)
+{
+    const GLfloat rgba[] = { .9f, .5f, .25f, .5f };
+    const GLfloat plain[] = { .8f, .8f, .8f, 1 };
+    GLuint list = glGenLists(1);
+    if (!list)
+        exit(1);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthFunc(GL_LEQUAL);
+    glMaterialfv(GL_FRONT, GL_DIFFUSE, rgba);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glNewList(list, GL_COMPILE);
+    glBegin(GL_TRIANGLES);
+    for (int i = 0; i < 2731; ++i) {
+        GLfloat x = (i%64 - 32)/32.f, y = (i/64 - 24)/24.f;
+        if (i == 1397)
+            x = .99f;
+        glNormal3f(.125f, .25f, 1);
+        glVertex3f(x, y, 0);
+        glVertex3f(x + .03f, y, 0);
+        glVertex3f(x, y + .04f, 0);
+    }
+    glEnd();
+    glEndList();
+    glCallList(list);
+    glDeleteLists(list, 1);
+    readback(out);
+    glMaterialfv(GL_FRONT, GL_DIFFUSE, plain);
+    glDisable(GL_BLEND);
+    glDepthFunc(GL_LESS);
+}
+
+static void
+lighting(FILE *out)
+{
+    static const GLfloat white[] = {1, 1, 1, 1}, back[] = {.7f, .4f, .2f, .5f};
+    static const GLfloat diffuse[] = {.25f, .6f, .45f, 1};
+    static const GLubyte data[] = {
+        255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255
+    };
+    GLuint id;
+    glGenTextures(1, &id);
+    texture(id, GL_NEAREST, 2, 2, data);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_NORMALIZE);
+    glEnable(GL_LIGHT0);
+    glEnable(GL_LIGHT1);
+    glLightfv(GL_LIGHT1, GL_DIFFUSE, diffuse);
+    glLightfv(GL_LIGHT1, GL_SPECULAR, white);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, diffuse);
+    glMaterialfv(GL_BACK, GL_DIFFUSE, back);
+    glMaterialf(GL_BACK, GL_SHININESS, 13);
+    glTexGeni(GL_S, GL_TEXTURE_GEN_MODE, GL_OBJECT_LINEAR);
+    glTexGeni(GL_T, GL_TEXTURE_GEN_MODE, GL_OBJECT_LINEAR);
+    glEnable(GL_DEPTH_TEST);
+    glViewport(0, 0, W, H);
+    for (int i = 0; i < 7; ++i) {
+        const GLfloat pos[] = {i/8.f, .25f, 1.5f, 1};
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
+        glLightfv(GL_LIGHT1, GL_POSITION, pos);
+        glRotatef(11, 0, 1, 0);
+        glTranslatef(0, 0, -.2f);
+        glMaterialf(GL_FRONT, GL_SHININESS, i+2);
+        glMatrixMode(GL_TEXTURE);
+        glLoadIdentity();
+        if (i == 2 || i == 4)
+            glTranslatef(.25f, 0, 0);
+        if (i == 1)
+            glEnable(GL_TEXTURE_2D);
+        if (i == 3) {
+            glEnable(GL_TEXTURE_GEN_S);
+            glEnable(GL_TEXTURE_GEN_T);
+        }
+        if (i == 5) {
+            glDisable(GL_TEXTURE_2D);
+            glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, GL_TRUE);
+        }
+        if (i == 6)
+            glLightf(GL_LIGHT1, GL_LINEAR_ATTENUATION, .25f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glBegin(GL_TRIANGLES);
+        for (int j = 0; j < 2; ++j) {
+            glNormal3f(.2f, .15f, j ? -1 : 1);
+            if (i == 1 || i == 2)
+                glTexCoord2f(0, 0);
+            glVertex3f(0, -.8f, .25f);
+            if (i == 1 || i == 2)
+                glTexCoord2f(1, 0);
+            glVertex3f(j ? -.8f : .8f, -.8f, -.25f);
+            if (i == 1 || i == 2)
+                glTexCoord2f(1, 1);
+            glVertex3f(0, .8f, 0);
+        }
+        glEnd();
+        readback(out);
+        if (i == 0)
+            triangle_list(out);
+    }
+    glDeleteTextures(1, &id);
+}
+
+/* A compiled list keeps adjacent polygons together. Exercise both windings,
+ * nonzero starts, an intervening primitive, clipping and list boundaries.
+ * The last two calls depend on the provoking vertex or the exterior edges. */
+static void
+polygons(FILE *out)
+{
+    const GLfloat back[] = { .3f, .8f, .4f, 1 };
+    const GLfloat xy[][2] = {
+        { -1, -1 }, { 1, -1 }, { 1, .5f }, { .5f, 1 }, { -1, 1 }
+    };
+    GLuint list = glGenLists(1);
+    if (!list)
+        exit(1);
+    glViewport(0, 0, W, H);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_LIGHT0);
+    glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, GL_TRUE);
+    glMaterialfv(GL_BACK, GL_DIFFUSE, back);
+    glNewList(list, GL_COMPILE);
+    for (int i = 0; i < 17*13; ++i) {
+        int n = i == 7 ? 3 : 3 + i % 3;
+        glBegin(i == 7 ? GL_TRIANGLES : GL_POLYGON);
+        for (int j = 0; j < n; ++j) {
+            int k = i & 1 ? n-1-j : j;
+            GLfloat z = (i & 1 ? -1.f : 1.f) * (.5f + j/10.f);
+            glNormal3f(.25f, .25f, z);
+            glVertex3f((i%17 - 8 + .44f * xy[k][0])/8.f,
+                       (i/17 - 6 + .44f * xy[k][1])/6.f, j/8.f);
+        }
+        glEnd();
+    }
+    glEndList();
+    for (int pass = 0; pass < 3; ++pass) {
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glShadeModel(pass == 1 ? GL_FLAT : GL_SMOOTH);
+        glPolygonMode(GL_FRONT_AND_BACK, pass == 2 ? GL_LINE : GL_FILL);
+        glCallList(list);
+        readback(out);
+    }
+    glDeleteLists(list, 1);
+}
+
+/* Cross both GLX request boundaries and Mesa buffer wraps, then consume
+ * the current attributes with no intervening normal or texcoord. Compare
+ * colour and depth with the stock server, including a display-list replay. */
+static void
+stream_scene(FILE *out)
+{
+    const GLubyte pixels[] = {
+        255, 0, 0, 255, 0, 255, 0, 255,
+        0, 0, 255, 255, 255, 255, 255, 255
+    };
+    GLuint id, list = glGenLists(1);
+    if (!list)
+        exit(1);
+    glViewport(0, 0, W, H);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_LIGHT0);
+    glGenTextures(1, &id);
+    texture(id, GL_NEAREST, 2, 2, pixels);
+    glEnable(GL_TEXTURE_2D);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    for (int pass = 0; pass < 2; ++pass) {
+        if (pass)
+            glNewList(list, GL_COMPILE);
+        glBegin(GL_TRIANGLE_STRIP);
+        for (int i = 0; i <= 1024; ++i) {
+            for (int j = 0; j < 2; ++j) {
+                GLfloat s = i / 1024.f, t = j * .75f;
+                GLfloat n = (i & 32) ? .5f : 1.f;
+                if (i & 64) {
+                    glNormal3f(0, 0, n);
+                    glTexCoord2f(s, t);
+                } else {
+                    glTexCoord2f(s, t);
+                    glNormal3f(0, 0, n);
+                }
+                glVertex3f(2 * s - 1, pass + j * .75f - 1, .5f * s);
+            }
+        }
+        glEnd();
+        if (pass) {
+            glEndList();
+            glCallList(list);
+        }
+        GLfloat normal[3], uv[4];
+        glGetFloatv(GL_CURRENT_NORMAL, normal);
+        glGetFloatv(GL_CURRENT_TEXTURE_COORDS, uv);
+        if (normal[0] || normal[1] || normal[2] != 1 ||
+            uv[0] != 1 || uv[1] != .75f || uv[2] || uv[3] != 1)
+            exit(1);
+        glBegin(GL_TRIANGLES);
+        glVertex3f(-.5f, pass - .25f, 0);
+        glVertex3f(.5f, pass - .25f, 0);
+        glVertex3f(0, pass, 0);
+        glEnd();
+    }
+    readback(out);
+    glDeleteLists(list, 1);
+    glDeleteTextures(1, &id);
+}
+
 int
 main(void)
 {
@@ -80,9 +370,7 @@ main(void)
         return 1;
     Window root = RootWindow(d, v->screen);
     Colormap map = XCreateColormap(d, root, v->visual, AllocNone);
-    GLXContext ctx = glXCreateContext(d, v, NULL, False);
-    if (!ctx || glXIsDirect(d, ctx))
-        return 1;
+    GLXContext ctx = new_context(d, v, NULL);
     Window win = drawable(d, v, ctx, map, None);
     FILE *out = fopen("materials.bin", "wb");
     if (!out)
@@ -263,6 +551,18 @@ main(void)
     glDeleteTextures(1, ids);
     glDisable(GL_TEXTURE_2D);
     readback(out);
+    ctx = new_context(d, v, ctx);
+    win = drawable(d, v, ctx, map, win);
+    large_scene(d, win, out);
+    ctx = new_context(d, v, ctx);
+    win = drawable(d, v, ctx, map, win);
+    lighting(out);
+    ctx = new_context(d, v, ctx);
+    win = drawable(d, v, ctx, map, win);
+    stream_scene(out);
+    ctx = new_context(d, v, ctx);
+    win = drawable(d, v, ctx, map, win);
+    polygons(out);
     glXMakeCurrent(d, None, NULL);
     glXDestroyContext(d, ctx);
     XDestroyWindow(d, win);

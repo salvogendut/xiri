@@ -77,6 +77,27 @@ static const struct transform_op transform_two_lights[] = {
 #undef TX_SCALE
 #undef TX_TMP
 
+static bool
+transform_op_matches(const struct tgsi_full_instruction *op, const struct transform_op *want)
+{
+   const struct tgsi_instruction *h = &op->Instruction;
+   if (h->Saturate || h->Precise || h->Memory || h->Texture || h->Label)
+      return false;
+   if (!want)
+      return h->Opcode == TGSI_OPCODE_END && !h->NumDstRegs && !h->NumSrcRegs;
+   if (h->Opcode != want->opcode || h->NumSrcRegs != want->sources ||
+       h->NumDstRegs != 1 || memcmp(&op->Dst[0].Register, &want->dst, sizeof(want->dst)))
+      return false;
+   for (unsigned j = 0; j < want->sources; ++j) {
+      const struct tgsi_full_src_register *s = &op->Src[j];
+      if (memcmp(&s->Register, &want->src[j], sizeof(s->Register)) ||
+          (s->Register.Dimension && (s->Dimension.Index != 0 ||
+           s->Dimension.Indirect || s->Dimension.Dimension)))
+         return false;
+   }
+   return true;
+}
+
 static enum transform_kind
 transform_match(const struct tgsi_exec_machine *m, const struct tgsi_shader_info *info)
 {
@@ -94,7 +115,7 @@ transform_match(const struct tgsi_exec_machine *m, const struct tgsi_shader_info
       return TRANSFORM_NONE;
    const unsigned slots = kind == TRANSFORM_POSITION ? 1 :
                           kind == TRANSFORM_TWO_LIGHTS_TEX ? 3 : 2;
-   unsigned i, j;
+   unsigned i;
    if (!m->Instructions || info->num_inputs != slots || info->num_outputs != slots ||
        info->output_semantic_name[0] != TGSI_SEMANTIC_POSITION ||
        (slots >= 2 && info->output_semantic_name[1] != TGSI_SEMANTIC_COLOR) ||
@@ -102,27 +123,10 @@ transform_match(const struct tgsi_exec_machine *m, const struct tgsi_shader_info
                        info->output_semantic_index[2] != 0)))
       return TRANSFORM_NONE;
    for (i = 0; i < count; ++i) {
-      const struct tgsi_full_instruction *op = &m->Instructions[i];
-      const struct tgsi_instruction *h = &op->Instruction;
-      if (h->Saturate || h->Precise || h->Memory || h->Texture || h->Label)
+      const struct transform_op *want = i == count - 1 ? NULL :
+         i >= 4 && count >= pair ? &transform_two_lights[i-4] : &transform_program[i];
+      if (!transform_op_matches(m->Instructions + i, want))
          return TRANSFORM_NONE;
-      if (i == count - 1) {
-         if (h->Opcode != TGSI_OPCODE_END || h->NumDstRegs || h->NumSrcRegs)
-            return TRANSFORM_NONE;
-         break;
-      }
-      const struct transform_op *want = i >= 4 && count >= pair ?
-         &transform_two_lights[i-4] : &transform_program[i];
-      if (h->Opcode != want->opcode || h->NumSrcRegs != want->sources ||
-          h->NumDstRegs != 1 || memcmp(&op->Dst[0].Register, &want->dst, sizeof(want->dst)))
-         return TRANSFORM_NONE;
-      for (j = 0; j < want->sources; ++j) {
-         const struct tgsi_full_src_register *s = &op->Src[j];
-         if (memcmp(&s->Register, &want->src[j], sizeof(s->Register)) ||
-             (s->Register.Dimension && (s->Dimension.Index != 0 ||
-              s->Dimension.Indirect || s->Dimension.Dimension)))
-            return TRANSFORM_NONE;
-      }
    }
    return kind;
 }
@@ -141,6 +145,26 @@ transform_dot(const float *a, const float *b)
    return a[2] * b[2] + t;
 }
 
+/* Keep LIT's diffuse test, base and exponent bounds. A shininess of
+ * one needs only the base. With all specular coefficients zero the
+ * product is signed zero as long as the factor is finite. For positive
+ * exponents up to 128, 1.5 is a conservative upper bound on the base. */
+static inline float
+transform_specular(float diffuse, float halfway, float power, const float *rgb)
+{
+   if (!(diffuse > 0.0f))
+      return 0.0f;
+   const float base = MAX2(halfway, 0.0f);
+   if (power == 1.0f)
+      return base;
+   if (power == 0.0f)
+      return 1.0f;
+   if (power > 0.0f && base <= 1.5f && rgb[0] == 0.0f &&
+       rgb[1] == 0.0f && rgb[2] == 0.0f)
+      return 0.0f;
+   return powf(base, MAX2(MIN2(power, 128.0f), -128.0f));
+}
+
 /* Mirror micro_mul/mad, exec_dp3, exec_lit and the final color clamp in
  * this build, including the original alpha and the order of the additions.
  */
@@ -152,15 +176,14 @@ transform_light(const float *normal, const float (*c)[4], unsigned lights,
     * six constant vectors for each directional light. */
    float inv = 1.0f / sqrtf(fabsf(transform_dot(normal, normal)));
    float n[3] = { normal[0] * inv, normal[1] * inv, normal[2] * inv };
-   float power = MIN2(c[0][0], 128.0f);
+   float power = c[0][0];
    unsigned k;
-   memcpy(out, c[1], 4 * sizeof(float));
+   COPY_4V(out, c[1]);
    for (unsigned j = 0; j < lights; ++j) {
       const float (*light)[4] = c + 2 + 6*j;
       float diffuse = transform_dot(n, light[0]);
       float halfway = transform_dot(n, light[2]);
-      float specular = diffuse > 0.0f ?
-         powf(MAX2(halfway, 0.0f), MAX2(power, -128.0f)) : 0.0f;
+      float specular = transform_specular(diffuse, halfway, power, light[5]);
       for (k = 0; k < 3; ++k) {
          float t = light[3][k] + out[k];
          t = MAX2(diffuse, 0.0f) * light[4][k] + t;
@@ -209,9 +232,9 @@ transform_run(enum transform_kind kind, const float (*c)[4], boolean clamp,
             transform_color(kind, in[1], c, clamp, lit);
             last = in[1];
          }
-         memcpy(out[1], lit, sizeof(lit));
+         COPY_4V(out[1], lit);
          if (kind == TRANSFORM_TWO_LIGHTS_TEX)
-            memcpy(out[2], in[2], 4 * sizeof(float));
+            COPY_4V(out[2], in[2]);
       }
       in = (const float (*)[4])((const char *)in + input_stride);
       out = (float (*)[4])((char *)out + output_stride);

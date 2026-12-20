@@ -14,6 +14,29 @@
 #include "damage.h"
 #include "hq4io.h"
 
+/* The Octane DAC acts on the final RGB values, independently of window
+ * colormaps. Use the complete per-channel ramp from the server. Installing
+ * the visual's palette instead loses the upper half on this Xorg build. */
+void
+WsfbImpactGamma(ScrnInfoPtr s, int count, int *indices, LOCO *colors, VisualPtr visual)
+{
+    unsigned short r[256], g[256], b[256];
+    unsigned char red[256], green[256], blue[256];
+    struct wsdisplay_cmap map = {
+        .index = 0, .count = 256, .red = red, .green = green, .blue = blue
+    };
+    if (!s->pScreen || xf86GetGammaRampSize(s->pScreen) != 256 ||
+        xf86GetGammaRamp(s->pScreen, 256, r, g, b) != Success)
+        return;
+    for (unsigned i = 0; i < 256; ++i) {
+        red[i] = r[i] >> 8;
+        green[i] = g[i] >> 8;
+        blue[i] = b[i] >> 8;
+    }
+    if (ioctl(WSFBPTR(s)->fd, WSDISPLAYIO_PUTCMAP, &map) == -1)
+        ErrorF("IMPACT: cannot load gamma ramp (%d)\n", errno);
+}
+
 _X_EXPORT Bool
 WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
 {
@@ -38,13 +61,28 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
         src->width != d->width || src->height != d->height)
         return FALSE;
 
-    struct hq4_material_frame draw;
-    if (src->version == HQ4_MATERIAL_VERSION)
-        draw = *(const struct hq4_material_frame *)src;
-    else if (src->version == HQ4_FRAME_VERSION)
-        draw.frame = *src;
-    else
+    /* The three fixed-size ioctl payloads have the same frame prefix.
+     * Copy only the version advertised by the provider. */
+    union {
+        struct hq4_frame frame;
+        struct hq4_material_frame materials;
+        struct hq4_scene scene;
+    } draw;
+    unsigned long request;
+    switch (src->version) {
+    case HQ4_FRAME_VERSION:
+        request = HQ4IO_PRESENT;
+        break;
+    case HQ4_MATERIAL_VERSION:
+        request = HQ4IO_MATERIALS;
+        break;
+    case HQ4_SCENE_VERSION:
+        request = HQ4IO_SCENE;
+        break;
+    default:
         return FALSE;
+    }
+    memcpy(&draw, src, IOCPARM_LEN(request));
     draw.frame.x = b.x1;
     draw.frame.y = b.y1;
     /* In particular, take down a software cursor intersecting the draw
@@ -52,9 +90,7 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
     RegionRec changed;
     REGION_INIT(screen, &changed, &b, 1);
     DamageRegionAppend(d, &changed);
-    int rc = src->version == HQ4_MATERIAL_VERSION ?
-        ioctl(p->fd, HQ4IO_MATERIALS, &draw) :
-        ioctl(p->fd, HQ4IO_PRESENT, &draw.frame);
+    int rc = ioctl(p->fd, request, &draw);
     int error = errno;
     DamageRegionProcessPending(d);
     REGION_UNINIT(screen, &changed);

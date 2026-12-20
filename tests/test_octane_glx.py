@@ -18,14 +18,20 @@ with patch.object(sys, 'path', [str(ROOT/'scripts'), *sys.path]):
     MEDIA = runpy.run_path(str(LAB/'graphics_media.py'))
 
 
-@unittest.skipUnless(which('cc'), 'GLX dispatch check needs a host C compiler')
+@unittest.skipUnless(which('cc'), 'GLX checks need a host C compiler')
 class VectorDispatchTests(unittest.TestCase):
-    def test_exact_native_lengths_and_swapped_fallback(self):
+    def run_check(self, name):
         with TemporaryDirectory() as work:
-            program = Path(work) / 'check-dispatch'
+            program = Path(work) / name
             subprocess.run(['cc', '-std=c99', '-O2', '-Wall', '-Wextra', '-Werror',
-                            ROOT/'lab/impact-glx/check-dispatch.c', '-o', program], check=True)
+                            ROOT/f'lab/impact-glx/{name}.c', '-o', program], check=True)
             subprocess.run([program], check=True)
+
+    def test_exact_native_lengths_and_swapped_fallback(self):
+        self.run_check('check-dispatch')
+
+    def test_impact_color_packing_and_clip_boundaries(self):
+        self.run_check('check-words')
 
 
 class GraphicsMediaTests(unittest.TestCase):
@@ -95,9 +101,14 @@ class GraphicsMediaTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'glx-packed'):
             MEDIA['bundle_files'](self.bundle, tests=True)
         path = self.component('checks/glx-packed')
+        with self.assertRaisesRegex(ValueError, 'gamma-ramp'):
+            MEDIA['bundle_files'](self.bundle, tests=True)
+        ramp = self.component('checks/gamma-ramp')
         files = MEDIA['bundle_files'](self.bundle, tests=True)
         self.assertEqual(files['impact/glx-packed'], path)
+        self.assertEqual(files['impact/gamma-ramp'], ramp)
         self.assertNotIn('impact/glx-packed', self.prepare())
+        self.assertNotIn('impact/gamma-ramp', self.prepare())
         path.write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError, 'glx-packed'):
             MEDIA['bundle_files'](self.bundle, tests=True)
@@ -313,14 +324,34 @@ class GraphicsDisplayTests(unittest.TestCase):
                 self.assertTrue(360 < x < 450)
             self.assertEqual(x, 380)
 
+    def test_scene_acceleration_is_checked_per_demo(self):
+        check = self.timing()['check_scene_counters']
+        ge = dict(frames=2, triangles=24000, blended=12, textured=1722)
+        scenes = {name: dict(ge=ge.copy()) for name in ('Shuttle', 'OctaneIntro')}
+        result = dict(board='highimpact', scenes=scenes)
+        check(result, True)
+        for key in ge:
+            scenes['Shuttle']['ge'][key] = 0
+            with self.assertRaisesRegex(ValueError, 'Shuttle'):
+                check(result, True)
+            check(result, False)
+            scenes['Shuttle']['ge'][key] = ge[key]
+        result['board'] = 'solidimpact'
+        with self.assertRaisesRegex(ValueError, 'without TRAM'):
+            check(result, False)
+        for scene in scenes.values():
+            scene['ge']['textured'] = 0
+        check(result, False)
+
     def test_scene_motion_requires_visible_models_and_an_interior_change(self):
         from PIL import Image
 
         check = self.timing()['check_motion']
         for name, origin, colour, box in (
                 ('Shuttle', (32, 32), (8, 93, 97), (140, 110, 180, 150)),
+                ('Shuttle', (32, 32), (33, 123, 131), (140, 110, 180, 150)),
                 ('OctaneIntro', (100, 100), (150, 100, 100), (500, 400, 540, 440))):
-            with self.subTest(name=name):
+            with self.subTest(name=name, colour=colour):
                 first = Image.new('RGB', (1280, 1024), colour)
                 last = first.copy()
                 last.paste('white', (0, 0, 1280, 32))
@@ -419,6 +450,23 @@ class GraphicsDisplayTests(unittest.TestCase):
         self.assertEqual(expected('patch flip').getpixel((155, 277)), (19, 229, 52))
         self.assertEqual(expected('moved before redraw').getbbox(), (480, 364, 781, 664))
         self.assertIsNone(expected('closed').getbbox())
+
+    def test_display_ramp_requires_all_three_channels_and_the_upper_half(self):
+        from PIL import Image
+
+        match = runpy.run_path(str(LAB/'glx_check.py'))['gamma_matches']
+        linear = (1, 1, 1)
+        frame = Image.new('RGB', (1280, 1024))
+        for i in range(256):
+            frame.putpixel((5*i + 2, 512), (i, 255-i, (73*i + 17) & 255))
+        self.assertTrue(match(frame, linear))
+        self.assertFalse(match(frame, (1.7, 1.2, 2)))
+        for channel in range(3):
+            bad = frame.copy()
+            last = list(frame.getpixel((1277, 512)))
+            last[channel] ^= 1
+            bad.putpixel((1277, 512), tuple(last))
+            self.assertFalse(match(bad, linear))
 
     def test_gears_require_visible_motion_over_the_whole_interval(self):
         measure = runpy.run_path(str(LAB/'glx_check.py'))['visible_gears']

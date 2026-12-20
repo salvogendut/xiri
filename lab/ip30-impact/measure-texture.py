@@ -208,11 +208,23 @@ def measure_texture(guest, out, record, observer, stock, x, y):
     return dict(origin=[left, top], **delta, **result)
 
 
+def check_scene_counters(result, require_ge):
+    """Keep earlier software-only demo disks usable as comparison runs."""
+    for name, scene in result['scenes'].items():
+        delta = scene['ge']
+        if result['board'] == 'solidimpact' and delta['textured']:
+            raise ValueError(f'{name} submitted textures without TRAM: {delta}')
+        if require_ge and any(delta[k] <= 0 for k in ('frames', 'triangles', 'blended', 'textured')):
+            raise ValueError(f'{name} did not use the High IMPACT scene path: {delta}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('emulator', 'bundle', 'observer', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--stock', action='store_true', help='restart xdm with stock Mesa')
+    parser.add_argument('--require-ge', action='store_true',
+                        help='require textured and blended hardware draws in each selected Octane demo')
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--octane-scenes', action='store_true',
                            help='time Shuttle and OctaneIntro in place of Inventor texture')
@@ -229,6 +241,9 @@ def main():
     scenes = tuple(OCTANE_SCENES) if args.octane_scenes else ()
     if args.scene:
         scenes = (args.scene,)
+    if args.require_ge and (not scenes or args.stock or
+                            (args.board or record['board']) != 'highimpact'):
+        parser.error('--require-ge needs an Octane scene and accelerated High IMPACT')
     if not positions.keys() >= set(scenes):
         parser.error('use a demo profile with the optional Octane disc')
     extra = []
@@ -248,6 +263,8 @@ def main():
         lab.close()
     if lab.process.poll() is None or any(sha256(bundle/p) != h for p, h in inputs.items()):
         raise RuntimeError('IRIS still active or original inputs changed')
+    if scenes:
+        check_scene_counters(result, args.require_ge)
     (out/'result.json').write_text(json.dumps(result, indent=2) + '\n')
     print(result)
 

@@ -53,7 +53,31 @@ for mode in stock impact; do
             echo 'Private GLX vector decoder was never used'
             exit 1
         }
+        grep -q 'IMPACT GLX interleaved vertices active' server.out || {
+            echo 'Private GLX vertex stream was never used'
+            exit 1
+        }
         echo IMPACT_VECTOR_DISPATCH_PASS
+        echo IMPACT_VERTEX_STREAM_PASS
+        # glx-materials exercises all six positional-light variants.
+        # A silent fallback could also match the stock GLX readbacks.
+        for program in 1 2 3 4 5 6; do
+            grep -q "IMPACT GLX lighting program $program$" server.out || {
+                echo "Missing IMPACT lighting program $program"
+                exit 1
+            }
+        done
+        echo IMPACT_LIGHTING_PASS
+        grep -q 'IMPACT GLX polygon batch ' server.out || {
+            echo 'Private GLX polygon batch was never used'
+            exit 1
+        }
+        echo IMPACT_POLYGON_PASS
+        grep -q 'IMPACT GLX triangle prefix 4095 of ' server.out || {
+            echo 'Private GLX triangle batch was never split'
+            exit 1
+        }
+        echo IMPACT_SPLIT_PASS
         echo "$before $after" | awk '{print "IMPACT_MATERIALS", $3-$1, $4-$2}'
         # Two complete frames in the first window and one in the second.
         # Stencil writes, a depth-only clear and an oversized batch must fall back.
@@ -73,6 +97,16 @@ for mode in stock impact; do
             sha256 "$file"
         done
         echo IMPACT_READBACK_PASS
+        "$dir/gamma-ramp"
+        echo IMPACT_GAMMA_DEFAULT
+        sleep 3
+        xgamma -rgamma 1.7 -ggamma 1.2 -bgamma 2.0
+        echo IMPACT_GAMMA_CUSTOM
+        sleep 3
+        xgamma -gamma 1.0
+        echo IMPACT_GAMMA_RESET
+        sleep 3
+        xsetroot -solid black
         XIRI_WINDOW_STREAM=1 "$dir/window-cycle"
         echo IMPACT_GEARS_START
         glxgears -geometry 300x300+80+64 >gears.log 2>&1 &

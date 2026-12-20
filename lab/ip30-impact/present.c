@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include "hq4io.h"
 
@@ -45,6 +46,191 @@ capture(const uint32_t *fb, const struct hq4_frame *f, int n)
 	    SHA256_Data((const uint8_t *)fb, SIZE, digest));
 	if (!fgets(input, sizeof(input), stdin))
 		errx(1, "no acknowledgement");
+}
+
+/* Each channel except the last image repeats its high nibble. The
+ * complete scene occupies 7.5 MiB as RGBA8 and fits in 4 MiB of TRAM
+ * only when those exact channels can be stored in four bits. */
+static void
+large_scene(int fd, uint32_t *fb)
+{
+	struct hq4_vertex v[32 * 6];
+	struct hq4_material m[32 * 2] = { 0 };
+	struct hq4_scene p = {
+		.frame = {
+			.vertices = (uintptr_t)v, .version = HQ4_SCENE_VERSION,
+			.triangles = 64, .x = WIDTH - 413, .y = HEIGHT - 239,
+			.width = 413, .height = 239, .depth = HQ4_DEPTH_LEQUAL,
+		},
+		.materials = (uintptr_t)m,
+	};
+	uint32_t *pixels = malloc(4 * HQ4_SCENE_TEXELS);
+	if (!pixels)
+		err(1, "scene textures");
+	unsigned off = 0;
+	for (unsigned i = 0; i < 32; ++i) {
+		const unsigned w = i == 0 ? 1024 : i == 1 ? 512 : i < 28 ? 256 : 128;
+		const unsigned h = w == 256 ? 256 : 128;
+		p.textures[i] = (struct hq4_texture){
+			(uintptr_t)(pixels + off), w, h, HQ4_FILTER_NEAREST
+		};
+		const uint32_t c = i == 31 ? 0x7d36baff :
+		    ((i % 16) << 24 | (i / 16) << 16 | (15 - i % 16) << 8) * 17 + 255;
+		for (unsigned j = 0; j < w*h; j++)
+			pixels[off++] = c;
+		if (i == 31)
+			pixels[off - w*h + 64*w + 64] = 0xc13e87ff;
+		for (unsigned j = 0; j < 2; j++) {
+			unsigned t = 2*i + j;
+			m[t].texture = i + 1;
+			for (unsigned k = 0; k < 3; k++) {
+				unsigned r = j + (k == 2 ? k : k ^ j);
+				union { float f; uint32_t u; } x = {
+					.f = (i + r/2) / 16.f - 1
+				};
+				v[3*t+k] = (struct hq4_vertex){
+					{ x.u, r & 1 ? HALF : NEG|HALF, 0 },
+					{ ONE, ONE, ONE }
+				};
+				m[t].alpha[k] = ONE;
+				/* Aim at the texel centre, away from a nearest
+				 * sampling boundary, for the single-texel edit. */
+				m[t].stq[k][0] = m[t].stq[k][1] =
+				    i == 31 ? 0x3f010000 : HALF;
+				m[t].stq[k][2] = ONE;
+			}
+		}
+	}
+#define BAD_SCENE(code) do { \
+	if (ioctl(fd, HQ4IO_SCENE, &p) != -1 || errno != (code)) \
+		errx(1, "bad scene at line %d, errno %d", __LINE__, errno); \
+} while (0)
+	p.frame.version = HQ4_MATERIAL_VERSION;
+	BAD_SCENE(EINVAL);
+	p.frame.version = HQ4_SCENE_VERSION;
+	p.frame.triangles = HQ4_SCENE_TRIANGLES + 1;
+	BAD_SCENE(EINVAL);
+	p.frame.triangles = 64;
+	p.textures[0].height = 256;
+	BAD_SCENE(EINVAL);
+	p.textures[0].height = 128;
+	for (unsigned i = 2; i < 5; i++)
+		p.textures[i].height = 512;
+	BAD_SCENE(E2BIG);
+	for (unsigned i = 2; i < 5; i++)
+		p.textures[i].height = 256;
+	m[0].texture = 33;
+	BAD_SCENE(EINVAL);
+	m[0].texture = 1;
+	/* One inexact channel in each image makes the layout impossible. */
+	for (unsigned i = 0; i < 32; i++)
+		*(uint32_t *)(uintptr_t)p.textures[i].texels ^= 1;
+	BAD_SCENE(E2BIG);
+	for (unsigned i = 0; i < 32; i++)
+		*(uint32_t *)(uintptr_t)p.textures[i].texels ^= 1;
+	if (ioctl(fd, HQ4IO_SCENE, &p))
+		err(1, "large scene");
+	capture(fb, &p.frame, 10);
+
+	/* A failed copy near the end must leave the entire old layout
+	 * usable. Repeat the scene, then change just the sampled texel
+	 * of the last image without changing its address or dimensions. */
+	uint64_t last = p.textures[31].texels;
+	p.textures[31].texels = 1;
+	BAD_SCENE(EFAULT);
+	p.textures[31].texels = last;
+#undef BAD_SCENE
+	if (ioctl(fd, HQ4IO_SCENE, &p))
+		err(1, "repeated scene");
+	uint32_t *texels = (uint32_t *)(uintptr_t)last;
+	texels[64 * 128 + 64] = 0x1af347ff;
+	if (ioctl(fd, HQ4IO_SCENE, &p))
+		err(1, "changed texel");
+	capture(fb, &p.frame, 11);
+
+	/* Expanding the second image to RGBA8 moves every following
+	 * image. Only the first slot can stay resident in either direction. */
+	for (int i = 12; i <= 13; i++) {
+		*(uint32_t *)(uintptr_t)p.textures[1].texels ^= 1;
+		if (ioctl(fd, HQ4IO_SCENE, &p))
+			err(1, "relocated scene");
+		capture(fb, &p.frame, i);
+	}
+	free(pixels);
+}
+
+static void
+black_window(int fd, uint32_t *fb)
+{
+	/* Odd stride at the lower right, with untouched pixels on two sides.
+	 * Moving the triangle must also erase the parts that it vacated. */
+	struct hq4_vertex tri[] = { scene[0], scene[1], scene[2] };
+	struct hq4_frame f = {
+		.vertices = (uintptr_t)tri, .version = HQ4_FRAME_VERSION,
+		.triangles = 1, .x = WIDTH - 413, .y = HEIGHT - 239,
+		.width = 413, .height = 239, .depth = HQ4_DEPTH_LEQUAL,
+	};
+	for (unsigned i = 0; i < 3; i++)
+		for (unsigned j = 0; j < 3; j++)
+			tri[i].rgb[j] = ONE;
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "black clear");
+	capture(fb, &f, 7);
+	tri[0].xyz[0] = 0;
+	tri[1].xyz[0] = ONE;
+	tri[2].xyz[0] = HALF;
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "move triangle");
+	capture(fb, &f, 8);
+
+	/* Consecutive triangles share two vertices. At x=0 both the position
+	 * and colour still match, but the texture coordinates change. */
+	static const uint32_t x[] = { NEG|ONE, NEG|HALF, 0, HALF, ONE };
+	static const uint32_t pixels[] = {
+		0xff0000ff, 0x0000ffff, 0xff0000ff, 0x0000ffff
+	};
+	struct hq4_vertex v[24];
+	struct hq4_material m[8] = { 0 };
+	struct hq4_material_frame p = { .frame = f, .materials = (uintptr_t)m };
+	p.frame.version = HQ4_MATERIAL_VERSION;
+	p.frame.triangles = 8;
+	p.frame.vertices = (uintptr_t)v;
+	p.textures[0] = (struct hq4_texture){
+		(uintptr_t)pixels, 2, 2, HQ4_FILTER_NEAREST
+	};
+	for (unsigned i = 0; i < 8; i++) {
+		m[i].texture = 1;
+		for (unsigned k = 0; k < 3; k++) {
+			unsigned j = i + (k == 2 ? k : k ^ (i & 1));
+			v[3*i+k] = (struct hq4_vertex){
+				{ x[j/2], j & 1 ? HALF : NEG|HALF, 0 },
+				{ ONE, ONE, ONE }
+			};
+			m[i].alpha[k] = ONE;
+			m[i].stq[k][0] = i < 4 ? 0x3e800000 : 0x3f400000;
+			m[i].stq[k][1] = HALF;
+			m[i].stq[k][2] = ONE;
+		}
+	}
+	if (ioctl(fd, HQ4IO_MATERIALS, &p)) {
+		if (errno != EOPNOTSUPP)
+			err(1, "strip with texture seam");
+	} else {
+		capture(fb, &f, 9);
+		/* Version 2 uses RGBA8, version 3 can represent this exact
+		 * texture in RGBA4. Compare the entire framebuffer. */
+		struct hq4_scene q = { .frame = p.frame, .materials = p.materials };
+		q.frame.version = HQ4_SCENE_VERSION;
+		q.textures[0] = p.textures[0];
+		char a[SHA256_DIGEST_STRING_LENGTH], b[SHA256_DIGEST_STRING_LENGTH];
+		SHA256_Data((const uint8_t *)fb, SIZE, a);
+		if (ioctl(fd, HQ4IO_SCENE, &q))
+			err(1, "compact scene");
+		SHA256_Data((const uint8_t *)fb, SIZE, b);
+		if (strcmp(a, b))
+			errx(1, "compact scene mismatch");
+		large_scene(fd, fb);
+	}
 }
 
 static void
@@ -140,6 +326,10 @@ main(void)
 		REJECT(EPERM);
 		if (ioctl(fd, HQ4IO_MATERIALS, &p) != -1 || errno != EPERM)
 			errx(1, "unprivileged material submission");
+		struct hq4_scene q = { .frame = f };
+		q.frame.version = HQ4_SCENE_VERSION;
+		if (ioctl(fd, HQ4IO_SCENE, &q) != -1 || errno != EPERM)
+			errx(1, "unprivileged scene submission");
 		_exit(0);
 	}
 	int status;
@@ -192,6 +382,7 @@ main(void)
 	    (t1.tv_usec - t0.tv_usec) / 1000));
 	capture(fb, &f, 3);
 	materials(fd, fb, &f);
+	black_window(fd, fb);
 	mode = WSDISPLAYIO_MODE_EMUL;
 	if (munmap(fb, SIZE) || ioctl(fd, WSDISPLAYIO_SMODE, &mode))
 		err(1, "restore");

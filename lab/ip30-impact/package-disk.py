@@ -97,9 +97,18 @@ For comparison, Solid IMPACT draws the texture demo in software.
     if octane:
         controls += '''
 The optional Octane disc adds OctaneIntro, Shuttle, Sphere and VKI.
-Keep OctaneIntro fully visible and use High IMPACT for its textured logo.
-Solid IMPACT renders the logo in software.
-Shuttle can take several seconds to draw.
+Use High IMPACT for the textured logo in OctaneIntro and for Shuttle.
+Keep each window fully visible. Wait for the model before dragging it
+with the left mouse button. Solid IMPACT renders these scenes in software.
+
+The private Octane X server starts with linear colours. To try the
+brightness of the IRIX 6.5.30f reference desktop, run this in winterm
+
+    /usr/X11R7/bin/xgamma -gamma 1.7
+
+This affects the whole screen. To restore the starting colours, run
+
+    /usr/X11R7/bin/xgamma -gamma 1.0
 '''
     (dest/'README.txt').write_text(f'''Xiri for Octane R10000, IRIX {release}, {board}.
 

@@ -2,6 +2,7 @@
  * rendering with stock Xorg. Here we can exhaust the 16-bit lengths. */
 #include <assert.h>
 #include <stdint.h>
+#include <string.h>
 
 typedef int Bool;
 typedef uint16_t CARD16;
@@ -28,6 +29,95 @@ record(int *dispatch, int opcode, const GLfloat *v)
 
 #include "impact-dispatch.h"
 
+/* Stand in for the private DRI extension. All inputs below contain 32-bit
+ * words. The real GLX and Mesa modules are exercised by glx-materials. */
+#define IMPACT_VERTEX_WORDS 11
+struct impact_stream {
+    unsigned (*submit)(void *, const uint32_t *, const uint32_t *,
+                       const uint32_t *, unsigned);
+};
+#include "impact-run.h"
+
+static unsigned capacity, offered;
+static const uint32_t *expected;
+
+static unsigned
+submit(void *dispatch, const uint32_t *tex, const uint32_t *normal,
+       const uint32_t *position, unsigned count)
+{
+    assert(dispatch == GET_DISPATCH() && count && !offered);
+    for (unsigned i = 0; i < count; ++i) {
+        unsigned off = i * IMPACT_VERTEX_WORDS;
+        assert(tex[off] == 10 + i && tex[off + 1] == 20 + i);
+        assert(normal[off] == 30 + i && normal[off + 2] == 50 + i);
+        assert(position[off] == 60 + i && position[off + 2] == 80 + i);
+    }
+    assert(position == expected + 8);
+    offered = count;
+    return count < capacity ? count : capacity;
+}
+
+static void
+check_runs(Bool texture_first)
+{
+    uint32_t words[3 * IMPACT_VERTEX_WORDS];
+    const GLbyte *pc = (const GLbyte *)words;
+    const struct impact_stream driver = { submit };
+    const unsigned tex = texture_first ? 0 : 4;
+    const unsigned normal = texture_first ? 3 : 0;
+    const CARD16 opcode = texture_first ? 54 : 30;
+    const int stride = IMPACT_VERTEX_WORDS * sizeof(uint32_t);
+    expected = words;
+    for (unsigned i = 0; i < 3; ++i) {
+        uint32_t *p = words + IMPACT_VERTEX_WORDS * i;
+        const CARD16 t[] = {12, 54}, n[] = {16, 30}, v[] = {16, 70};
+        memcpy(p + tex, t, 4);
+        p[tex + 1] = 10 + i;
+        p[tex + 2] = 20 + i;
+        memcpy(p + normal, n, 4);
+        memcpy(p + 7, v, 4);
+        for (unsigned j = 0; j < 3; ++j) {
+            p[normal + 1 + j] = 30 + i + j * 10;
+            p[8 + j] = 60 + i + j * 10;
+        }
+    }
+
+    for (int left = 0; left <= 3 * stride; ++left) {
+        int next = left;
+        offered = 0;
+        capacity = 3;
+        assert(!impactRun(NULL, pc, left, opcode, &next));
+        assert(!impactRun(&driver, pc, left, 70, &next));
+        assert(!impactRun(&driver, pc + 1, left, opcode, &next));
+        assert(impactRun(&driver, pc, left, opcode, &next) == (unsigned)(left / stride));
+        assert(offered == (unsigned)(left / stride));
+        assert(next == left % stride);
+    }
+    /* A wrong length or opcode must leave that command with the standard
+     * dispatcher, even when complete triples follow it. */
+    const unsigned headers[] = {tex, normal, 7};
+    for (unsigned i = 0; i < 3; ++i) {
+        for (unsigned bit = 0; bit < 32; ++bit) {
+            uint32_t *h = words + IMPACT_VERTEX_WORDS + headers[i];
+            *h ^= UINT32_C(1) << bit;
+            int next = 3 * stride;
+            offered = 0;
+            assert(impactRun(&driver, pc, 3 * stride, opcode, &next) == 1);
+            assert(next == 2 * stride);
+            assert(!impactRun(&driver, pc + stride, next, opcode, &next));
+            *h ^= UINT32_C(1) << bit;
+        }
+    }
+    for (capacity = 0; capacity < 3; ++capacity) {
+        int next = 3 * stride;
+        offered = 0;
+        assert(impactRun(&driver, pc, 3 * stride, opcode, &next) == capacity);
+        assert(offered == 3 && next == 0);
+        assert(!impactRun(&driver, pc + stride, 2 * stride, opcode, &next));
+    }
+    expected = NULL;
+}
+
 static void
 check(Bool swapped, CARD16 opcode, CARD16 length, int expected)
 {
@@ -39,6 +129,8 @@ check(Bool swapped, CARD16 opcode, CARD16 length, int expected)
 int
 main(void)
 {
+    check_runs(FALSE);
+    check_runs(TRUE);
     for (unsigned i = 0; i <= UINT16_MAX; ++i) {
         check(FALSE, 30, i, i == 16 ? 30 : 0);
         check(FALSE, 54, i, i == 12 ? 54 : 0);
