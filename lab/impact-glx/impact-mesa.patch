@@ -54,7 +54,7 @@
  
  #include "row-visibility.h"
  #include "row-raster.h"
-+#include "impact-mesa.h"
++static bool impact_line_quad(struct setup_context *, const struct quad_header *);
  
  
  
@@ -67,15 +67,56 @@
        sp->quad.first->run( sp->quad.first, &quad, 1 );
     }
  }
-@@ -867,6 +870,8 @@
+@@ -287,6 +290,17 @@
+ }
+ #endif
  
-    setup_tri_coefficients( setup );
-    setup_tri_edges( setup );
++
++static inline void
++setup_tri_deltas(struct setup_context *setup)
++{
++   setup->ebot.dx = setup->vmid[0][0] - setup->vmin[0][0];
++   setup->ebot.dy = setup->vmid[0][1] - setup->vmin[0][1];
++   setup->emaj.dx = setup->vmax[0][0] - setup->vmin[0][0];
++   setup->emaj.dy = setup->vmax[0][1] - setup->vmin[0][1];
++   setup->etop.dx = setup->vmax[0][0] - setup->vmid[0][0];
++   setup->etop.dy = setup->vmax[0][1] - setup->vmid[0][1];
++}
+ 
+ /**
+  * Sort the vertices from top to bottom order, setting up the triangle
+@@ -352,12 +366,7 @@
+       }
+    }
+ 
+-   setup->ebot.dx = setup->vmid[0][0] - setup->vmin[0][0];
+-   setup->ebot.dy = setup->vmid[0][1] - setup->vmin[0][1];
+-   setup->emaj.dx = setup->vmax[0][0] - setup->vmin[0][0];
+-   setup->emaj.dy = setup->vmax[0][1] - setup->vmin[0][1];
+-   setup->etop.dx = setup->vmax[0][0] - setup->vmid[0][0];
+-   setup->etop.dy = setup->vmax[0][1] - setup->vmid[0][1];
++   setup_tri_deltas(setup);
+ 
+    /*
+     * Compute triangle's area.  Use 1/area to compute partial
+@@ -724,6 +733,8 @@
+ }
+ 
+ 
++#include "impact-mesa.h"
++
+ /**
+  * Render the upper or lower half of a triangle.
+  * Scissoring/cliprect is applied here too.
+@@ -865,6 +876,8 @@
+    if (!setup_sort_vertices( setup, det, v0, v1, v2 ))
+       return;
+ 
 +   if (impact_tri(setup, v0, v1, v2))
 +      return;
+    setup_tri_coefficients( setup );
+    setup_tri_edges( setup );
     if (setup->rows) {
-       row_color_prepare(setup, det);
-       row_depth_prepare(setup);
 --- a/gallium/drivers/softpipe/sp_texture.c
 +++ b/gallium/drivers/softpipe/sp_texture.c
 @@ -214,6 +214,7 @@

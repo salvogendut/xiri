@@ -32,5 +32,6 @@ if [ -z "${XIRI_IRIS:-}" ]; then
     done
 fi
 unset IRIS_CHD_DIFF_DIR
-export IRIS_NO_IDLE=1
+# The IRIS environment registry renamed the negative switch to IRIS_IDLE.
+export IRIS_NO_IDLE=1 IRIS_IDLE=0
 exec "${XIRI_IRIS:-iris}" --config iris.toml "$@"

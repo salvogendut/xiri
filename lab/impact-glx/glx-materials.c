@@ -229,6 +229,40 @@ main(void)
     XDestroyImage(img);
     glDeleteTextures(2, ids);
     readback(out);
+
+    /* Exercise the three fixed-size GLX commands interleaved with other
+     * commands. Change lighting, shading and the texture before reading
+     * back. A retained strip must use its own vertices and provoking color.
+     * No swap here, so both boards must return the exact software image. */
+    const GLfloat light[] = {.4f, .25f, .1f, 1};
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glGenTextures(1, ids);
+    texture(ids[0], GL_NEAREST, 2, 2, pixels);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_LIGHT0);
+    glEnable(GL_LIGHT1);
+    glLightfv(GL_LIGHT1, GL_DIFFUSE, light);
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glFrustum(-1, 1, -1, 1, 1, 8);
+    for (int strip = 0; strip < 2; ++strip) {
+        glShadeModel(strip ? GL_FLAT : GL_SMOOTH);
+        glBegin(GL_TRIANGLE_STRIP);
+        for (int i = 0; i <= 12; ++i) {
+            for (int j = 0; j < 2; ++j) {
+                glNormal3f(.6f, 0, (i + j) & 1 ? .8f : -.8f);
+                glTexCoord2f(i / 8.f, j * .75f);
+                glVertex3f(i * .25f - 1.5f, strip + j - 1.f, -2 - j);
+            }
+        }
+        glEnd();
+    }
+    glShadeModel(GL_SMOOTH);
+    glDisable(GL_LIGHTING);
+    glDeleteTextures(1, ids);
+    glDisable(GL_TEXTURE_2D);
+    readback(out);
     glXMakeCurrent(d, None, NULL);
     glXDestroyContext(d, ctx);
     XDestroyWindow(d, win);

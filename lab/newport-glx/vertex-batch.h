@@ -9,22 +9,37 @@
 
 /* Softpipe has growable storage. Its regular fetch/clip/emit path also
  * lets the primitive splitter send up to 4096 vertices to this renderer.
- * Only accept tightly packed, aligned XYZ or XYZ+normal float streams. */
+ * The two-light shaders also accept interleaved XYZ, normal and ST.
+ * The order in the buffer can change between draws. Mesa can leave ST
+ * in the source buffer when the current program only reads XYZ and N. */
 static const float *
-batch_input(struct draw_context *draw, unsigned start, unsigned count, unsigned slots)
+batch_input(struct draw_context *draw, unsigned start, unsigned count,
+            enum transform_kind kind, unsigned slots)
 {
-   if (draw->pt.nr_vertex_buffers != 1 || draw->pt.nr_vertex_elements != slots)
+   unsigned elements = draw->pt.nr_vertex_elements;
+   const bool pair = kind == TRANSFORM_TWO_LIGHTS || kind == TRANSFORM_TWO_LIGHTS_TEX;
+   if (draw->pt.nr_vertex_buffers != 1 ||
+       (elements != slots && !(kind == TRANSFORM_TWO_LIGHTS && elements == 3)))
       return NULL;
-   for (unsigned i = 0; i < slots; ++i) {
-      const struct pipe_vertex_element *e = &draw->pt.vertex_element[i];
-      if (e->vertex_buffer_index || e->instance_divisor || e->src_offset != 12*i ||
-          e->src_format != PIPE_FORMAT_R32G32B32_FLOAT)
-         return NULL;
-   }
    const struct pipe_vertex_buffer *b = &draw->pt.vertex_buffer[0];
    const struct draw_vertex_buffer *v = &draw->pt.user.vbuffer[0];
-   if (!v->map || b->stride != slots * 12)
+   if (!v->map || b->stride != (elements == 3 ? 32 : elements * 12))
       return NULL;
+   unsigned used = 0;
+   for (unsigned i = 0; i < elements; ++i) {
+      const struct pipe_vertex_element *e = &draw->pt.vertex_element[i];
+      unsigned bytes = i == 2 ? 8 : 12;
+      if (e->vertex_buffer_index || e->instance_divisor || (e->src_offset & 3) ||
+          (!pair && e->src_offset != 12*i) ||
+          e->src_offset > b->stride - bytes ||
+          e->src_format != (i == 2 ? PIPE_FORMAT_R32G32_FLOAT : PIPE_FORMAT_R32G32B32_FLOAT))
+         return NULL;
+      /* No overlaps or holes in the packed record. */
+      unsigned words = (i == 2 ? 3u : 7u) << (e->src_offset / 4);
+      if (used & words)
+         return NULL;
+      used |= words;
+   }
    uint64_t offset = (uint64_t)b->buffer_offset + (uint64_t)b->stride * start;
    if (offset + count * b->stride > v->size)
       return NULL;
@@ -63,16 +78,15 @@ draw_exec_batch(struct draw_context *draw, unsigned prim, unsigned start, unsign
    }
    vs_exec_prepare(vs, draw);
    const float (*constants)[4] = draw->pt.user.vs_constants[0];
-   /* The direct emitter handles only XYZ or XYZ plus a normal. The
-    * two-light programs need the normal matrix and full vertex fetch. */
-   if ((evs->kind != TRANSFORM_POSITION && evs->kind != TRANSFORM_LIT) ||
+   if (evs->kind == TRANSFORM_NONE ||
        evs->machine->Tokens != vs->state.tokens || !constants ||
        draw->pt.user.vs_constants_size[0] <
           transform_constants(evs->kind) * 4 * sizeof(float))
       return false;
-   const unsigned slots = evs->kind == TRANSFORM_LIT ? 2 : 1;
+   const unsigned slots = evs->kind == TRANSFORM_POSITION ? 1 :
+                          evs->kind == TRANSFORM_TWO_LIGHTS_TEX ? 3 : 2;
    const unsigned stride = 16 * slots;
-   const float *input = batch_input(draw, start, count, slots);
+   const float *input = batch_input(draw, start, count, evs->kind, slots);
    if (!input || !r->draw_arrays)
       return false;
    draw_do_flush(draw, DRAW_FLUSH_BACKEND);
@@ -91,24 +105,36 @@ draw_exec_batch(struct draw_context *draw, unsigned prim, unsigned start, unsign
       return false;
    }
    const struct pipe_viewport_state *vp = &draw->viewports[0];
+   const struct pipe_vertex_element *e = draw->pt.vertex_element;
+   const unsigned step = draw->pt.vertex_buffer[0].stride / sizeof(float);
    bool complete = true;
    const float *last = NULL;
    float lit[4];
-   for (unsigned i = 0; i < count; ++i, input += slots * 3) {
+   for (unsigned i = 0; i < count; ++i, input += step) {
+      const float *pos = input + e[0].src_offset / sizeof(float);
       float *p = out[i * slots];
       for (unsigned k = 0; k < 4; ++k) {
-         float t = input[0] * constants[0][k];
-         t = input[1] * constants[1][k] + t;
-         t = input[2] * constants[2][k] + t;
+         float t = pos[0] * constants[0][k];
+         t = pos[1] * constants[1][k] + t;
+         t = pos[2] * constants[2][k] + t;
          p[k] = constants[3][k] + t;
       }
-      if (slots == 2) {
-         const float *n = input + 3;
+      if (slots >= 2) {
+         const float *n = input + e[1].src_offset / sizeof(float);
          if (!last || memcmp(last, n, 12)) {
-            transform_light(n, constants + 4, 1, draw->rasterizer->clamp_vertex_color, lit);
+            transform_color(evs->kind, n, constants, draw->rasterizer->clamp_vertex_color, lit);
             last = n;
          }
          memcpy(out[i * slots + 1], lit, sizeof(lit));
+      }
+      if (slots == 3) {
+         /* Expand R32G32_FLOAT exactly as the regular vertex fetch does. */
+         const float *st = input + e[2].src_offset / sizeof(float);
+         float *tc = out[i * slots + 2];
+         tc[0] = st[0];
+         tc[1] = st[1];
+         tc[2] = 0.0f;
+         tc[3] = 1.0f;
       }
       float w = p[3];
       if (!(w > 0x1p-120f && w < 0x1p120f && fabsf(p[0]) <= w &&
@@ -125,7 +151,7 @@ draw_exec_batch(struct draw_context *draw, unsigned prim, unsigned start, unsign
       /* Run the ordinary path as well. Compare the packed output after
        * TGSI, clipping, viewport conversion and format translation. */
       if (!evs->expected)
-         evs->expected = MALLOC(4096 * 32);
+         evs->expected = MALLOC(4096 * 3 * sizeof(*out));
       if (evs->expected) {
          memcpy(evs->expected, out, count * stride);
          evs->expected_count = count;

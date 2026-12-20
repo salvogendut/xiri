@@ -4,6 +4,14 @@ For the current installation and launch commands, see the [image guide](XIRI-IMA
 The [roadmap](ROADMAP.md) tracks outstanding work and the [results directory](results/)
 holds measurements and screenshots for individual builds.
 
+## December 20, 2026
+
+The [OctaneIntro frame profile](results/2026-12-20-octane-dispatch.md)
+separates indirect GLX, Mesa drawing and IMPACT presentation. The Octane
+X server now dispatches three common OpenGL commands directly. Mesa
+batches two-light vertices and computes software rasterization data
+only when a draw needs it. Both IRIX releases retain software fallback.
+
 ## December 19, 2026
 
 The [Octane demo tests](results/2026-12-19-octane-materials.md) exercise

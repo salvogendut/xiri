@@ -155,7 +155,7 @@ def measure_scene(guest, out, observer, name, x, y, position, stock):
                 changed_pixels=changed, ge=delta, **motion)
 
 
-def exercise(lab, out, record, observer, stock, octane_scenes=False):
+def exercise(lab, out, record, observer, stock, scenes=()):
     lab.start(boot=False)
     lab.wait('Starting xdm.', 360)
     if stock:
@@ -173,11 +173,11 @@ def exercise(lab, out, record, observer, stock, octane_scenes=False):
     click(guest, x+420, y+461)
     guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: Demos"', 60)
     time.sleep(3)
-    if octane_scenes:
+    if scenes:
         positions = catalog(record['components'])
         result = {'scenes': {name: measure_scene(guest, out, observer, name, x, y,
                                                   positions[name], stock)
-                             for name in OCTANE_SCENES}}
+                             for name in scenes}}
     else:
         result = measure_texture(guest, out, record, observer, stock, x, y)
     lab.send('halt')
@@ -213,8 +213,11 @@ def main():
     for name in ('emulator', 'bundle', 'observer', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--stock', action='store_true', help='restart xdm with stock Mesa')
-    parser.add_argument('--octane-scenes', action='store_true',
-                        help='time Shuttle and OctaneIntro in place of Inventor texture')
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--octane-scenes', action='store_true',
+                           help='time Shuttle and OctaneIntro in place of Inventor texture')
+    selection.add_argument('--scene', choices=OCTANE_SCENES,
+                           help='time one Octane demo on a fresh desktop')
     parser.add_argument('--board', choices=BOARDS,
                         help='override the IMPACT board for this boot only')
     args = parser.parse_args()
@@ -223,7 +226,10 @@ def main():
     positions = catalog(record['components'])
     if 'texture' not in positions:
         parser.error('use an Octane bundle built with --demos')
-    if args.octane_scenes and not positions.keys() >= OCTANE_SCENES.keys():
+    scenes = tuple(OCTANE_SCENES) if args.octane_scenes else ()
+    if args.scene:
+        scenes = (args.scene,)
+    if not positions.keys() >= set(scenes):
         parser.error('use a demo profile with the optional Octane disc')
     extra = []
     if args.board:
@@ -236,7 +242,7 @@ def main():
                     extra_iris_args=extra, working_directory=out, scsi1_from_config=True)
     try:
         active = dict(record, board=args.board or record['board'])
-        result = exercise(lab, out, active, args.observer, args.stock, args.octane_scenes)
+        result = exercise(lab, out, active, args.observer, args.stock, scenes)
         result['default_board'] = record['board']
     finally:
         lab.close()

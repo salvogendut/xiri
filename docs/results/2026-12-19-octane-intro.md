@@ -101,6 +101,9 @@ multiple ordered batches that keep depth across texture changes.
 
 ## Next performance check
 
+The [December 20 follow-up](2026-12-20-octane-dispatch.md) records the
+frame timings, new disks and paired measurements for this check.
+
 The 6.5.30 result is still about 19% of the visible motion measured on
 original IRIX. Start by measuring how much time each frame spends in
 indirect GLX command processing, Mesa vertex and triangle setup, and

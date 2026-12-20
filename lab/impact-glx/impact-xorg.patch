@@ -121,3 +121,39 @@
      if (provider == NULL)
  	return NULL;
      GlxPushProvider(provider);
+--- a/glx/glxcmds.c
++++ b/glx/glxcmds.c
+@@ -1871,6 +1871,8 @@
+ ** client library to send batches of GL rendering commands.
+ */
+ 
++#include "impact-dispatch.h"
++
+ /*
+ ** Execute all the drawing commands in a request.
+ */
+@@ -1925,6 +1927,16 @@
+         if (left < cmdlen)
+             return BadLength;
+ 
++        if (impactVector(client->swapped, opcode, cmdlen, pc)) {
++            static Bool traced;
++            if (!traced) {
++                if (getenv("XIRI_IMPACT_TIMING"))
++                    ErrorF("IMPACT GLX vector dispatch active\n");
++                traced = TRUE;
++            }
++            goto consumed;
++        }
++
+ 	/*
+ 	** Check for core opcodes and grab entry data.
+ 	*/
+@@ -1964,6 +1976,7 @@
+ 	** and achieve the required alignment.
+ 	*/
+ 	(*proc)(pc + __GLX_RENDER_HDR_SIZE);
++consumed:
+ 	pc += cmdlen;
+ 	left -= cmdlen;
+ 	commandsDone++;

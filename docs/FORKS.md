@@ -83,6 +83,28 @@ Only the opt-in `XIRI_IP30_HQ4_DMA` configuration uses the test code.
 
 ## IRIS upstream updates
 
+On December 20 we fetched [upstream `b39d6f2f`](https://github.com/techomancer/iris/commit/b39d6f2f132eebcc513568124a5b9d4fe49be8d9).
+[IRIS PR 19](https://github.com/salvogendut/iris/pull/19) integrates 12 commits
+on top of `10429892`. The candidate `7bf557eb` carries the fork's CPU options,
+diagnostics and MGRAS memory handling through the workspace split. New builds
+use `IRIS_IDLE=0` to disable idle parking. The Octane launcher also sets
+`IRIS_NO_IDLE=1` for the earlier binaries.
+
+The locked workspace suite passed serially with 6,512 tests and 125 ignored.
+The JIT equivalence suite passed 295 tests with each setting of
+`IRIS_TEST_SGIEMU`. The first parallel run crashed in `iris-display` on
+the default adapter. All 58 enabled display tests passed with two workers
+on Mesa lavapipe and serially on the default adapter. The cause of the
+parallel failure is still open.
+
+The accelerated Linux binaries in
+`.work/emulators/iris-xiri-7bf557eb/accelerated/` passed the 6.5.22f Solid
+and 6.5.30f High IMPACT Octane desktop checks on disposable copies of the
+December 19 disks. Both reached 1280×1024 xdm, 4Dwm, Maze, ctwm and clean
+halt with the input disks unchanged. The High IMPACT test needed a repeat
+after a pointer overshoot. The harness now checks winterm's active title
+before typing. Keep `6377124f` for the paired renderer measurements.
+
 For the December 19 [Octane demos and materials](results/2026-12-19-octane-materials.md)
 we fetched [upstream `cd6fbc9b`](https://github.com/techomancer/iris/commit/cd6fbc9be254e2b73fee14346568de28564deec2).
 The fork's [`xiri` tip `10429892`](https://github.com/salvogendut/iris/commit/104298928da91c0ea3deffe81834d0dbde4042a3)

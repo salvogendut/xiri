@@ -47,6 +47,13 @@ for mode in stock impact; do
         test "$before" = "$after"
     fi
     if [ "$mode" = impact ]; then
+        # A stock Xorg can otherwise shadow the private module's decoder
+        # while still loading our DRI provider and passing the pixel checks.
+        grep -q 'IMPACT GLX vector dispatch active' server.out || {
+            echo 'Private GLX vector decoder was never used'
+            exit 1
+        }
+        echo IMPACT_VECTOR_DISPATCH_PASS
         echo "$before $after" | awk '{print "IMPACT_MATERIALS", $3-$1, $4-$2}'
         # Two complete frames in the first window and one in the second.
         # Stencil writes, a depth-only clear and an oversized batch must fall back.
