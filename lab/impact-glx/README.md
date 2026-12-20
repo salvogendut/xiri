@@ -6,7 +6,8 @@ the server side of indirect GLX. The renderer submits eligible triangles
 through the emulated Octane's HQ4 interface. This is specific to the
 single-CPU IRIS Octane and its Solid and High IMPACT models.
 
-[Shuttle and OctaneIntro timings and test disks](../../docs/results/2026-12-20-octane-pipeline.md)
+[Shuttle and OctaneIntro timings and test disks](../../docs/results/2026-12-20-octane-motion.md)
+ · [Scene submission and gamma](../../docs/results/2026-12-20-octane-pipeline.md)
  · [GLX dispatch timings](../../docs/results/2026-12-20-octane-dispatch.md)
  · [OctaneIntro and packed depth](../../docs/results/2026-12-19-octane-intro.md)
  · [SGI demos, textures and blending](../../docs/results/2026-12-19-octane-materials.md)
@@ -89,20 +90,25 @@ geometry. It pairs 256×256 and 2×2 textures with repeating projective
 coordinates and verifies fallback when the sampler switches to clamping.
 Each test uses a new drawable because CPU readback can end
 private buffer ownership. Compare both XGetImage samples and the full
-back-buffer colour and depth readback. The eight output files must
+back-buffer colour and depth readback. The nine output files must
 match stock Mesa. Expect the driver counters to increase by six blended
 and 18 textured triangles on High IMPACT, two blended and zero textured
 on Solid IMPACT. The check requires the private GLX decoder, packed
 vertex stream, all six positional-light programs, grouped polygons and
 a split triangle list to run. The list includes clipping after the first
 4,095 vertices and uses blending to reveal accidental double drawing.
+The motion case checks winding and culling, two-sided lighting, clipped
+tails and separate strips with shared positions and different texture
+coordinates. The log must show the new draw paths actually ran.
 
 The [native presentation test](../ip30-impact/present.c) checks every
 displayed pixel against the mapped framebuffer. On High IMPACT it packs
 32 images, tries a bad user pointer, changes a single texel at the same
 address, and moves 30 images twice by changing an earlier image's format.
 Expect 99 loads and 65 reuses for the complete test. On Solid IMPACT both
-counters must stay at zero.
+counters must stay at zero. Both boards also move a triangle off a
+reused black page and write to the window through the 2D driver.
+Inspect all 16 High or 10 Solid captures for stale image data.
 
 [glx-packed](glx-packed.c) also compares the displayed pixels and the
 entire colour, depth and stencil buffers of a 24-bit depth visual.
@@ -298,6 +304,15 @@ older builds that rendered Shuttle in software. Add `--stock` to check
 that the same scenes still move with zero GE submissions. On Solid
 IMPACT the textured triangle counter must always stay at zero.
 
+For a pixel comparison, replace `--octane-scenes` with
+`--shuttle-poses --require-ge` on each High IMPACT disk. Keep the
+board, gamma, emulator and mouse settings the same. Compare
+`scenes.Shuttle.pose_rgb_sha256` in the two `result.json` files.
+The first entry covers the stationary model. The next 12 cover a
+button press and relative movements with the button held. At least
+ten views must be distinct. This test pauses for each pose and gives
+no timing result.
+
 ## Rendering and fallback
 
 * [The private GLX decoder](impact-dispatch.h) handles native-order
@@ -332,6 +347,12 @@ IMPACT the textured triangle counter must always stay at zero.
   [Polygon lists](impact-polygons.h) group adjacent complete, smooth
   two-sided polygons in Mesa's triangle order. Flat shading, outlines,
   split polygons and unsupported state keep the normal path.
+  The [geometry helpers](impact-geometry.h) compare packed positions
+  and normals bit for bit within one draw. They cull eligible faces
+  before lighting, and choose front or back colours independently for
+  each triangle of a two-sided quad. Complete textured strips can
+  share a transform pass. A restart separates each pair of strips
+  and resets winding. Texture coordinates are always read afresh.
   The [batch path](../newport-glx/vertex-batch.h) accepts tightly packed,
   aligned float positions, normals and optional ST in one buffer. It
   checks the layout, sizes and clipping before sending complete strips
@@ -343,7 +364,10 @@ IMPACT the textured triangle counter must always stay at zero.
   `-ffp-contract=off`. They caused Xorg to exit on both boards while
   drawing the red Esprit in SGI Performer. Set
   `SOFTPIPE_TRANSFORM_AUDIT=true` in the Xorg environment to compare
-  the specialised results with the interpreter. Leave it off for timing.
+  the specialised results with the interpreter. The audit disables
+  early face rejection, the direct two-sided path and strip grouping.
+  Use the material and pose tests to check those paths with auditing
+  off. Leave it off for timing too.
 * [impact-texture.h](impact-texture.h) matches specific fixed-function
   shader instructions for REPLACE and MODULATE. Version 2 accepts two
   level-zero images up to 256×256. Version 3 accepts up to 32, with

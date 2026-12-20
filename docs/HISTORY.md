@@ -6,6 +6,14 @@ holds measurements and screenshots for individual builds.
 
 ## December 20, 2026
 
+The [Octane motion tests](results/2026-12-20-octane-motion.md) cover
+earlier face culling, two-sided lighting, grouped triangle strips and
+the cost of clearing and reading the back page. A new test replays
+the same Shuttle drag against two disks. All 13 sampled views matched.
+On both IMPACT boards a separate [GE11 test](results/2026-12-20-octane-motion.md#ge11-transform-and-lighting-test)
+reproduced the reference image using the geometry engine for transforms
+and lighting. The desktop still performs those operations in Mesa.
+
 The [Octane graphics comparison](results/2026-12-20-octane-pipeline.md)
 now covers accelerated Shuttle and OctaneIntro on both IRIX release
 lines with High IMPACT. Mesa submits larger scenes in order, and the IP30
