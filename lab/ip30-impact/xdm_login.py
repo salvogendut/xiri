@@ -22,14 +22,26 @@ def type_line(lab, text):
     time.sleep(.4)
 
 
-def focus_terminal(lab, wm):
-    # Xorg uses a software pointer. On this profile these PS/2 deltas
-    # reach winterm's exposed title bar even with File Manager in front.
-    movement = '635 22' if wm == '4Dwm' else '200 100'
-    for command in ('ps2 mouse -1700 -1700 0', 'ps2 mouse ' + movement + ' 0',
-                    'ps2 mouse 0 0 1', 'ps2 mouse 0 0 0'):
-        lab.monitor_command(command)
-        time.sleep(.4)
+def focus_terminal(lab, wm, frame):
+    # Pointer acceleration varies with the timing of the PS/2 reports.
+    # Check winterm's active title before sending keys. Try its exposed
+    # right edge first, then the middle if the first click overshot.
+    def active():
+        image = frame()
+        return any(image.getpixel((x, 36)) == (196, 192, 168)
+                   for x in (640, 680, 720))
+
+    if wm == '4Dwm' and active():
+        return
+    moves = ('635 22', '440 32', '635 110') if wm == '4Dwm' else ('200 100',)
+    for movement in moves:
+        for command in ('ps2 mouse -1700 -1700 0', 'ps2 mouse ' + movement + ' 0',
+                        'ps2 mouse 0 0 1', 'ps2 mouse 0 0 0'):
+            lab.monitor_command(command)
+            time.sleep(.4)
+        if wm != '4Dwm' or active():
+            return
+    raise TimeoutError('winterm did not take keyboard focus')
 
 
 def qualify(lab, out, *, measure_redraw=False, before_shutdown=None,
@@ -87,7 +99,7 @@ def qualify(lab, out, *, measure_redraw=False, before_shutdown=None,
         wait_screen(wm)
         # Let saved applications finish mapping before taking keyboard focus.
         time.sleep(30 if wm == '4Dwm' else 3)
-        focus_terminal(lab, wm)
+        focus_terminal(lab, wm, frame)
 
     if not xdm_started:
         lab.wait('Starting xdm.', 480)
@@ -104,7 +116,7 @@ def qualify(lab, out, *, measure_redraw=False, before_shutdown=None,
     for user, wm, home, uid, shot in sessions:
         login(user, wm)
         for attempt in range(3):
-            focus_terminal(lab, wm)
+            focus_terminal(lab, wm, frame)
             # A late window can steal focus halfway through a quoted command.
             lab.monitor_command('key Ctrl+c')
             key(f'(id -un; id -u; echo "$HOME"; pwd; id -Gn; pgrep -u $(id -u) -lf {wm}; '
@@ -122,7 +134,7 @@ def qualify(lab, out, *, measure_redraw=False, before_shutdown=None,
             if time.monotonic() >= deadline:
                 raise TimeoutError('verification terminal did not close')
             time.sleep(1)
-        focus_terminal(lab, wm)
+        focus_terminal(lab, wm, frame)
         key(f'clear; cat "$HOME/{proof_file}"; /sbin/sysctl hw.model')
         time.sleep(3)
         save(shot)
@@ -130,7 +142,7 @@ def qualify(lab, out, *, measure_redraw=False, before_shutdown=None,
             import maze_check
             results['maze'] = maze_check.exercise(
                 lab, out, maze_observer, key, frame, save, proof_file + '.maze')
-            focus_terminal(lab, wm)
+            focus_terminal(lab, wm, frame)
         if measure_redraw and wm == '4Dwm':
             from redraw import measure
             results['redraw'] = measure(lab, out)

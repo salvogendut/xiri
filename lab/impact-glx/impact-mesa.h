@@ -1,7 +1,7 @@
 /* Included by Mesa softpipe sp_setup.c after its edge and plane setup.
- * Keep the existing softpipe edges, texture images,
- * depth plane and perspective coefficients until both attachments are
- * cleared, so a read, clipped swap or mixed draw can still use the CPU.
+ * Save the sorted inputs instead of constructing CPU rasterization
+ * planes for every hardware triangle. A read, clipped swap or mixed
+ * draw can still reconstruct them after all GL state has changed.
  */
 #include "hq4io.h"
 #include "impact-texture.h"
@@ -12,13 +12,27 @@ struct impact_primitive {
    bool left, uniform;
 };
 
+/* Thin lines already have coverage and a constant value per pixel.
+ * Triangles need the original floats, not HQ4's quantized colors. */
+struct impact_pending {
+   bool pixel;
+   union {
+      struct impact_primitive point;
+      struct {
+         float v[3][3][4]; /* sorted vertex, position/color/STQ, component */
+         float oneoverarea;
+         bool uniform;
+      } tri;
+   };
+};
+
 struct impact_batch {
    struct hq4_material_frame draw;
    struct hq4_material *materials;
    struct pipe_resource *source[HQ4_MAX_TEXTURES];
    unsigned stamp[HQ4_MAX_TEXTURES];
    struct hq4_vertex *vertices;
-   struct impact_primitive *primitives;
+   struct impact_pending *primitives;
    unsigned capacity;
    bool offered;
    struct softpipe_tile_cache *color, *depth;
@@ -183,11 +197,10 @@ impact_modulate(const struct hq4_texture *t, float u, float v, float *rgba)
  * Advance the long edge exactly as subtriangle does. */
 static void
 impact_half(const struct impact_batch *b, const struct impact_primitive *p,
-            struct edge *major, const struct edge *side)
+            const struct hq4_material *m, struct edge *major, const struct edge *side)
 {
    const uint32_t mask = b->depth->surface->format == PIPE_FORMAT_Z24_UNORM_S8_UINT ?
                          IMPACT_Z24_MASK : UINT32_MAX;
-   const struct hq4_material *m = &b->materials[p-b->primitives];
    const struct edge *l = p->left ? major : side;
    const struct edge *r = p->left ? side : major;
    for (int dy = 0; dy < side->lines; ++dy) {
@@ -239,6 +252,45 @@ impact_half(const struct impact_batch *b, const struct impact_primitive *p,
    major->sy += side->lines;
 }
 
+/* Only half-pixel, unclipped surfaces with a constant or unwrapped
+ * perspective color and optional unwrapped texture reach this path.
+ * Use Mesa's own edge rounding and interpolation, with no live shader,
+ * texture, vertex pointer or mutable draw state needed for replay. */
+static void
+impact_planes(const struct impact_pending *saved, bool textured,
+              struct impact_primitive *p)
+{
+   struct setup_context s;
+   s.vmin = saved->tri.v[0];
+   s.vmid = saved->tri.v[1];
+   s.vmax = saved->tri.v[2];
+   s.oneoverarea = saved->tri.oneoverarea;
+   s.pixel_offset = 0.5f;
+   setup_tri_deltas(&s);
+   setup_tri_edges(&s);
+   p->major = s.emaj;
+   p->bottom = s.ebot;
+   p->top = s.etop;
+   p->left = s.oneoverarea < 0;
+   p->uniform = saved->tri.uniform;
+   if (p->uniform)
+      memcpy(p->color.a0, s.vmin[1], 4 * sizeof(float));
+   for (unsigned j = 0; j < 4; ++j) {
+      if (j >= 2) {
+         float v[] = {s.vmin[0][j], s.vmid[0][j], s.vmax[0][j]};
+         tri_linear_coeff(&s, &p->pos, j, v);
+      }
+      if (!p->uniform) {
+         float v[] = {s.vmin[1][j], s.vmid[1][j], s.vmax[1][j]};
+         tri_persp_coeff(&s, &p->color, j, v);
+      }
+      if (textured && j != 2) {
+         float v[] = {s.vmin[2][j], s.vmid[2][j], s.vmax[2][j]};
+         tri_persp_coeff(&s, &p->coord, j, v);
+      }
+   }
+}
+
 void
 sp_impact_resolve(struct impact_batch *b)
 {
@@ -246,10 +298,17 @@ sp_impact_resolve(struct impact_batch *b)
    sp_flush_tile_cache(b->color);
    sp_flush_tile_cache(b->depth);
    for (unsigned i = 0; i < b->draw.frame.triangles; ++i) {
-      const struct impact_primitive *p = &b->primitives[i];
+      const struct hq4_material *m = &b->materials[i];
+      const struct impact_pending *saved = &b->primitives[i];
+      struct impact_primitive tri;
+      const struct impact_primitive *p = &saved->point;
+      if (!saved->pixel) {
+         impact_planes(saved, m->texture != 0, &tri);
+         p = &tri;
+      }
       struct edge major = p->major;
-      impact_half(b, p, &major, &p->bottom);
-      impact_half(b, p, &major, &p->top);
+      impact_half(b, p, m, &major, &p->bottom);
+      impact_half(b, p, m, &major, &p->top);
    }
 }
 
@@ -331,7 +390,8 @@ impact_begin(struct setup_context *s, const float **uniform, int *coord,
 
    /* Mesa has already picked the provoking vertex for flat lighting. */
    if (!*uniform && sp->setup_info.attrib[0].interp == SP_INTERP_CONSTANT)
-      *uniform = s->coef[0].a0;
+      *uniform = line_pixels ? s->coef[0].a0 :
+                 s->vprovoke[sp->setup_info.attrib[0].src_index];
    unsigned depth = ds->depth.func == PIPE_FUNC_LESS ? HQ4_DEPTH_LESS : HQ4_DEPTH_LEQUAL;
    if (!spr->impact)
       spr->impact = calloc(1, sizeof(*spr->impact));
@@ -423,21 +483,23 @@ impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
       if (!mat->texture)
          return false;
    }
-   struct impact_primitive *p = &batch->primitives[n];
    if (mat->flags || mat->texture)
       batch->draw.frame.version = HQ4_MATERIAL_VERSION;
-   if (coord >= 0)
-      p->coord = s->coef[coord];
-   p->major = s->emaj;
-   p->bottom = s->ebot;
-   p->top = s->etop;
-   p->left = s->oneoverarea < 0;
-   p->pos = s->posCoef;
-   p->uniform = uniform != NULL;
+   struct impact_pending *saved = &batch->primitives[n];
+   const float (*sorted[3])[4] = {s->vmin, s->vmid, s->vmax};
+   saved->pixel = false;
+   saved->tri.oneoverarea = s->oneoverarea;
+   saved->tri.uniform = uniform != NULL;
+   for (unsigned i = 0; i < 3; i++) {
+      float (*dst)[4] = saved->tri.v[i];
+      memcpy(dst[0], sorted[i][0], sizeof(dst[0]));
+      if (!uniform)
+         memcpy(dst[1], sorted[i][sp->setup_info.attrib[0].src_index], sizeof(dst[1]));
+      if (coord >= 0)
+         memcpy(dst[2], sorted[i][sp->setup_info.attrib[coord].src_index], sizeof(dst[2]));
+   }
    if (uniform)
-      memcpy(p->color.a0, uniform, 4 * sizeof(float));
-   else
-      p->color = s->coef[0];
+      memcpy(saved->tri.v[0][1], uniform, 4 * sizeof(float));
    ++batch->draw.frame.triangles;
    color->impact = z->impact = batch;
    softpipe_resource(fb->cbufs[0]->texture)->held_rows = color;
@@ -471,7 +533,8 @@ impact_line_quad(struct setup_context *s, const struct quad_header *q)
       float w = uniform ? 1 : row_plane(&s->posCoef, 3, x, y);
       if (!isfinite(w) || w <= 0)
          return false;
-      struct impact_primitive *p = &b->primitives[n];
+      b->primitives[n].pixel = true;
+      struct impact_primitive *p = &b->primitives[n].point;
       *p = (struct impact_primitive){
          .major = { .sx = x, .sy = y },
          .bottom = { .sx = x+1, .sy = y, .lines = 1 },

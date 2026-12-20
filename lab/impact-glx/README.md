@@ -6,7 +6,8 @@ the server side of indirect GLX. The renderer submits eligible triangles
 through the emulated Octane's HQ4 interface. This is specific to the
 single-CPU IRIS Octane and its Solid and High IMPACT models.
 
-[OctaneIntro and packed depth](../../docs/results/2026-12-19-octane-intro.md)
+[OctaneIntro frame timings and test disks](../../docs/results/2026-12-20-octane-dispatch.md)
+ · [OctaneIntro and packed depth](../../docs/results/2026-12-19-octane-intro.md)
  · [SGI demos, textures and blending](../../docs/results/2026-12-19-octane-materials.md)
  · [Original Maze results](../../docs/results/2026-12-18-octane-glx.md)
  · [Triangle and depth diagnostic](../../docs/results/2026-12-18-octane-geometry.md)
@@ -67,7 +68,7 @@ Use a new work directory or unique output names for each run. The harness
 copies the disk and firmware and uses an ephemeral write overlay.
 
 ```sh
-export IRIS_NO_IDLE=1 IRIS_MGRAS_ENGINES=2
+export IRIS_NO_IDLE=1 IRIS_IDLE=0 IRIS_MGRAS_ENGINES=2
 python3 "$lab/check.py" --xorg --present --check-frame --impact-glx "$work/glx" \
     --netbsd "$NETBSD" --board "$BOARD" --kernel "$work/tftp/netbsd" \
     --firmware "$SERIAL_FW" --emulator "$IRIS_BIN" \
@@ -241,7 +242,9 @@ for this boot. The result records the original and selected boards.
 
 For a disk that also includes the Octane demos, add `--octane-scenes` to
 measure [Shuttle and OctaneIntro](../../docs/results/2026-12-19-octane-scenes.md).
-Use a fresh output directory for each run.
+To start one demo on a fresh desktop, replace that switch with
+`--scene OctaneIntro` or `--scene Shuttle`. Use a new output directory
+for each run and keep other guests stopped while measuring performance.
 
 ```sh
 xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' \
@@ -264,6 +267,14 @@ zero GE submissions.
 
 ## Rendering and fallback
 
+* [The private GLX decoder](impact-dispatch.h) handles native-order
+  Normal3fv, TexCoord2fv and Vertex3fv with exact payload lengths after
+  Xorg has checked the request, context and remaining bytes. Swapped
+  clients, other commands and length mismatches use Xorg's regular
+  decoder. The private module binds its own GLX tables with
+  `-Bsymbolic` because the server executable exports copies of them.
+  The [guest check](check.sh) requires a first-use message under
+  `XIRI_IMPACT_TIMING=1` and compares readbacks with stock Xorg.
 * [impact-mesa.h](impact-mesa.h) records depth-tested triangles after
   softpipe vertex setup. The private 32-bit colour and Z32 or Z24S8
   attachments must start with a full colour and depth clear. A Z24S8
@@ -278,7 +289,10 @@ zero GE submissions.
 * [The vertex transform](../newport-glx/transform.h) recognises two more
   fixed-function programs when IMPACT is enabled. Both use a normal
   matrix and two lights. One also passes through texture coordinates.
-  Other programs keep their previous paths. Set
+  The [batch path](../newport-glx/vertex-batch.h) accepts tightly packed,
+  aligned float positions, normals and optional ST in one buffer. It
+  checks the layout, sizes and clipping before sending complete strips
+  to softpipe. Unsupported input uses Mesa's ordinary fetch and emit. Set
   `SOFTPIPE_TRANSFORM_AUDIT=true` in the Xorg environment to compare
   the specialised results with the interpreter. Leave it off for timing.
 * [impact-texture.h](impact-texture.h) matches specific fixed-function
@@ -287,8 +301,11 @@ zero GE submissions.
   two from 2 through 256. S and T repeat with identical nearest or linear
   filters. Solid IMPACT declines any frame that needs texture memory.
   Alpha testing, mipmapping and volume textures stay in software.
-* Mesa keeps the original edge and interpolation data until both buffers
-  are cleared. It snapshots texels so replacing or deleting a texture
+* Mesa saves the sorted vertices, reciprocal area and original floats
+  instead of computing software rasterisation planes for every hardware
+  triangle. It retains the provoking colour for flat shading and the exact
+  coverage of thin lines. Software replay uses Mesa's edge rounding and
+  interpolation functions. It snapshots texels so replacing or deleting a texture
   cannot change an earlier draw. A read, partial update, unsupported draw
   or declined swap can resolve the deferred pixels using software.
   Mesa can reuse an unchanged frame for a repeated swap.

@@ -18,6 +18,16 @@ with patch.object(sys, 'path', [str(ROOT/'scripts'), *sys.path]):
     MEDIA = runpy.run_path(str(LAB/'graphics_media.py'))
 
 
+@unittest.skipUnless(which('cc'), 'GLX dispatch check needs a host C compiler')
+class VectorDispatchTests(unittest.TestCase):
+    def test_exact_native_lengths_and_swapped_fallback(self):
+        with TemporaryDirectory() as work:
+            program = Path(work) / 'check-dispatch'
+            subprocess.run(['cc', '-std=c99', '-O2', '-Wall', '-Wextra', '-Werror',
+                            ROOT/'lab/impact-glx/check-dispatch.c', '-o', program], check=True)
+            subprocess.run([program], check=True)
+
+
 class GraphicsMediaTests(unittest.TestCase):
     def setUp(self):
         work = TemporaryDirectory()
@@ -221,6 +231,23 @@ class MazeEvidenceTests(unittest.TestCase):
 
 @unittest.skipUnless(find_spec('PIL'), 'Scanout checks use Pillow')
 class GraphicsDisplayTests(unittest.TestCase):
+    def test_winterm_focus_retries_a_missed_click_and_keeps_active_window(self):
+        with patch.object(sys, 'path', [str(ROOT/'scripts'), *sys.path]):
+            focus = runpy.run_path(str(LAB/'xdm_login.py'))['focus_terminal']
+        lab, image = Mock(), Mock()
+        inactive, active = (168, 168, 168), (196, 192, 168)
+        image.getpixel.side_effect = [inactive] * 6 + [active, active]
+        with patch('time.sleep'):
+            focus(lab, '4Dwm', lambda: image)
+            self.assertEqual(lab.monitor_command.call_count, 8)
+            lab.monitor_command.reset_mock()
+            focus(lab, '4Dwm', lambda: image)
+            lab.monitor_command.assert_not_called()
+            image.getpixel.side_effect = None
+            image.getpixel.return_value = inactive
+            with self.assertRaisesRegex(TimeoutError, 'keyboard focus'):
+                focus(lab, '4Dwm', lambda: image)
+
     def test_demo_lookup_retries_transient_incomplete_and_hidden_windows(self):
         lookup = runpy.run_path(str(LAB/'demo_check.py'))['demo_window']
         guest = Mock()

@@ -172,6 +172,20 @@ transform_light(const float *normal, const float (*c)[4], unsigned lights,
          out[k] = CLAMP(out[k], 0.0f, 1.0f);
 }
 
+static inline void
+transform_color(enum transform_kind kind, const float *normal,
+                const float (*c)[4], boolean clamp, float *lit)
+{
+   if (kind == TRANSFORM_LIT) {
+      transform_light(normal, c + 4, 1, clamp, lit);
+   } else {
+      float eye[3];
+      for (unsigned k = 0; k < 3; ++k)
+         eye[k] = transform_dot(normal, c[4+k]);
+      transform_light(eye, c + 7, 2, clamp, lit);
+   }
+}
+
 static void
 transform_run(enum transform_kind kind, const float (*c)[4], boolean clamp,
               const float (*in)[4], float (*out)[4], unsigned count,
@@ -192,14 +206,7 @@ transform_run(enum transform_kind kind, const float (*c)[4], boolean clamp,
           * across calls, where the material or light can have changed.
           */
          if (!last || memcmp(last, in[1], 3 * sizeof(float))) {
-            if (kind == TRANSFORM_LIT) {
-               transform_light(in[1], c + 4, 1, clamp, lit);
-            } else {
-               float normal[3];
-               for (k = 0; k < 3; ++k)
-                  normal[k] = transform_dot(in[1], c[4+k]);
-               transform_light(normal, c + 7, 2, clamp, lit);
-            }
+            transform_color(kind, in[1], c, clamp, lit);
             last = in[1];
          }
          memcpy(out[1], lit, sizeof(lit));

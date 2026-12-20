@@ -17,6 +17,7 @@ server="$xsrc/external/mit/xorg-server.old"
 test -s "$dev/hq4io.h"
 (cd "$ws" && sha256sum -c "$lab/wsfb-inputs.sha256")
 (cd "$server/dist" && sha256sum -c "$lab/../newport-glx/glx-inputs.sha256")
+(cd "$server/dist" && sha256sum -c "$lab/glx-inputs.sha256")
 mkdir "$5"
 out=$(directory "$5")
 tmp=$(mktemp -d "$out/build.XXXXXX")
@@ -25,7 +26,7 @@ stage="$tmp/xsrc/external/mit"
 mkdir -p "$stage" "$tmp/glx" "$tmp/ddx"
 cp -R --reflink=auto "$server" "$stage/"
 ln -s "$xsrc/external/mit/MesaLib.old" "$stage/MesaLib.old"
-cp "$lab/impact-loader.h" "$dev/hq4io.h" "$stage/xorg-server.old/dist/glx/"
+cp "$lab/impact-loader.h" "$lab/impact-dispatch.h" "$dev/hq4io.h" "$stage/xorg-server.old/dist/glx/"
 (
     cd "$stage/xorg-server.old/dist"
     export GIT_CEILING_DIRECTORIES="$stage/xorg-server.old"
@@ -37,10 +38,14 @@ sh "$lab/../newport-xaa/build-softpipe.sh" --impact \
 export NETBSDSRCDIR="$netbsd" TOOLDIR="$tools" MAKEOBJDIR="$tmp/glx"
 export MACHINE=sgimips MACHINE_ARCH=mipseb MAKEWRAPPERMACHINE=sgimips
 export MKUNPRIVED=yes MAKE_OBJDIR_CHECK_WRITABLE=no HOST_SH=/bin/sh
+# NetBSD's Xorg also exports the GLX extension and dispatch tables. Keep
+# the private module's entry points, tables and context state together.
 "$TOOLDIR/bin/nbmake" -m "$NETBSDSRCDIR/share/mk" \
     -C "$NETBSDSRCDIR/external/mit/xorg/server/xorg-server.old/hw/xfree86/dixmods/glx" \
     -j "${JOBS:-6}" X11SRCDIR="$tmp/xsrc" DESTDIR="$sdk" MKX11=yes MKDEBUG=no \
-    MKPROFILE=no MKPICLIB=no MKLINT=no DPADD= libglx.so.0
+    MKPROFILE=no MKPICLIB=no MKLINT=no DPADD= LDFLAGS.libglx=-Wl,-Bsymbolic \
+    COPTS.glxcmds.c=-Werror=implicit-function-declaration libglx.so.0
+"$TOOLDIR/bin/mipseb--netbsd-readelf" -d "$tmp/glx/libglx.so.0" | grep -q SYMBOLIC
 cc="$TOOLDIR/bin/mipseb--netbsd-gcc"
 inc="$sdk/usr/X11R7/include"
 ddx="$ws/dist/src"
