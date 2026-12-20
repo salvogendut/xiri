@@ -362,6 +362,41 @@ class GraphicsDisplayTests(unittest.TestCase):
                 f'hq4fb0 GE {k}    {v}   0 misc\n' for k, v in expected.items())
             self.assertEqual(counters(guest), expected)
 
+    def test_shuttle_comparison_checks_the_controls_and_saved_model(self):
+        from PIL import Image
+        compare = runpy.run_path(str(LAB/'compare-shuttle.py'))['compare']
+        with TemporaryDirectory() as work:
+            left, right = Path(work)/'left', Path(work)/'right'
+            scene = dict(origin=[0, 0], region=[75, 42], pose_rgb_sha256=[],
+                         steps=[[i, 0] for i in range(12)])
+            record = dict(irix='6.5.30', board='highimpact', scenes={'Shuttle': scene})
+            left.mkdir()
+            right.mkdir()
+            for i, label in enumerate(['rest'] + [f'pose-{i:02}' for i in range(12)]):
+                frame = Image.new('RGB', (516, 426), (i, i, i))
+                model = frame.crop((75, 42, 375, 342))
+                scene['pose_rgb_sha256'].append(hashlib.sha256(model.tobytes()).hexdigest())
+                frame.save(left/f'Shuttle-{label}.png')
+                frame.putpixel((515, 0), (255, 0, 0))  # outside the comparison area
+                if label == 'rest':
+                    frame.putpixel((0, 0), (1, 0, 1))
+                    frame.putpixel((514, 425), (2, 0, 0))
+                frame.save(right/f'Shuttle-{label}.png')
+            for folder in (left, right):
+                (folder/'result.json').write_text(json.dumps(record))
+            result = compare(left, right)
+            self.assertEqual(result['compared_pixels'], 2852070)
+            self.assertEqual(result['different_pixels'], [2] + [0]*12)
+            self.assertEqual(result['larger_than_one'], [1] + [0]*12)
+            self.assertEqual(result['maximum_channel_differences'], [2] + [0]*12)
+            frame.save(right/'Shuttle-rest.png')
+            with self.assertRaisesRegex(ValueError, 'saved digest'):
+                compare(left, right)
+            scene['steps'][0][0] = 100
+            (right/'result.json').write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, 'mouse steps'):
+                compare(left, right)
+
     def test_shuttle_poses_hash_only_the_model_and_release_the_mouse(self):
         from PIL import Image
         poses = self.timing()['shuttle_poses']

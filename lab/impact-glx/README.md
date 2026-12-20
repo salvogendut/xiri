@@ -329,8 +329,18 @@ button press and relative movements with the button held. Each move
 must produce a changed image and two successive captures must agree.
 At least ten views must be distinct. When comparing board and Mesa
 lighting, measure the per-channel differences across the full window
-as well. A single level of rounding changes the digest. Use separate
-continuous runs for timing.
+as well. Use separate continuous runs for timing.
+
+Run the [comparison](../ip30-impact/compare-shuttle.py) with the two
+output directories. It checks the stored model hashes against the PNGs
+and compares a 515×426 rectangle from the client origin in each view.
+It requires exact agreement by default. Add `--allow-rounding` only
+when comparing lighting implementations that differ by at most one
+RGB level. Both modes report the number of differing pixels per view.
+
+```sh
+python3 "$lab/compare-shuttle.py" "$work/control-poses" "$work/candidate-poses"
+```
 
 ## Rendering and fallback
 
