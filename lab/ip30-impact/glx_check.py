@@ -109,9 +109,9 @@ def check(lab, ci, out, observer=None, board=None):
 
     materials = wait(r'IMPACT_MATERIALS (\d+) (\d+)')
     blended, textured = map(int, materials.groups())
-    # The third window combines texturing and blending. Solid IMPACT
-    # declines that entire frame and only blends in the first window.
-    expected_counts = (4, 10) if board == 'highimpact' else (2, 0)
+    # Two tests combine textures and blending. Solid IMPACT
+    # declines both frames and only blends in the first window.
+    expected_counts = (6, 18) if board == 'highimpact' else (2, 0)
     if (blended, textured) != expected_counts:
         raise ValueError(f'{board} drew {blended} blended and {textured} textured triangles')
     packed = wait(r'IMPACT_PACKED (\d+) (\d+)')

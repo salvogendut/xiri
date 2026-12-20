@@ -38,13 +38,28 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
         src->width != d->width || src->height != d->height)
         return FALSE;
 
-    struct hq4_material_frame draw;
-    if (src->version == HQ4_MATERIAL_VERSION)
-        draw = *(const struct hq4_material_frame *)src;
-    else if (src->version == HQ4_FRAME_VERSION)
-        draw.frame = *src;
-    else
+    /* The three fixed-size ioctl payloads have the same frame prefix.
+     * Copy only the version advertised by the provider. */
+    union {
+        struct hq4_frame frame;
+        struct hq4_material_frame materials;
+        struct hq4_scene scene;
+    } draw;
+    unsigned long request;
+    switch (src->version) {
+    case HQ4_FRAME_VERSION:
+        request = HQ4IO_PRESENT;
+        break;
+    case HQ4_MATERIAL_VERSION:
+        request = HQ4IO_MATERIALS;
+        break;
+    case HQ4_SCENE_VERSION:
+        request = HQ4IO_SCENE;
+        break;
+    default:
         return FALSE;
+    }
+    memcpy(&draw, src, IOCPARM_LEN(request));
     draw.frame.x = b.x1;
     draw.frame.y = b.y1;
     /* In particular, take down a software cursor intersecting the draw
@@ -52,9 +67,7 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, const struct hq4_frame *src)
     RegionRec changed;
     REGION_INIT(screen, &changed, &b, 1);
     DamageRegionAppend(d, &changed);
-    int rc = src->version == HQ4_MATERIAL_VERSION ?
-        ioctl(p->fd, HQ4IO_MATERIALS, &draw) :
-        ioctl(p->fd, HQ4IO_PRESENT, &draw.frame);
+    int rc = ioctl(p->fd, request, &draw);
     int error = errno;
     DamageRegionProcessPending(d);
     REGION_UNINIT(screen, &changed);

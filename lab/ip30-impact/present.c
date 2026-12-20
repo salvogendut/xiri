@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include "hq4io.h"
 
@@ -47,6 +48,88 @@ capture(const uint32_t *fb, const struct hq4_frame *f, int n)
 		errx(1, "no acknowledgement");
 }
 
+/* Each channel except the last image repeats its high nibble. The
+ * complete scene occupies 7.5 MiB as RGBA8 and fits in 4 MiB of TRAM
+ * only when those exact channels can be stored in four bits. */
+static void
+large_scene(int fd, uint32_t *fb)
+{
+	struct hq4_vertex v[32 * 6];
+	struct hq4_material m[32 * 2] = { 0 };
+	struct hq4_scene p = {
+		.frame = {
+			.vertices = (uintptr_t)v, .version = HQ4_SCENE_VERSION,
+			.triangles = 64, .x = WIDTH - 413, .y = HEIGHT - 239,
+			.width = 413, .height = 239, .depth = HQ4_DEPTH_LEQUAL,
+		},
+		.materials = (uintptr_t)m,
+	};
+	uint32_t *pixels = malloc(4 * HQ4_SCENE_TEXELS);
+	if (!pixels)
+		err(1, "scene textures");
+	unsigned off = 0;
+	for (unsigned i = 0; i < 32; ++i) {
+		const unsigned w = i == 0 ? 1024 : i == 1 ? 512 : i < 28 ? 256 : 128;
+		const unsigned h = w == 256 ? 256 : 128;
+		p.textures[i] = (struct hq4_texture){
+			(uintptr_t)(pixels + off), w, h, HQ4_FILTER_NEAREST
+		};
+		const uint32_t c = i == 31 ? 0x7d36baff :
+		    ((i % 16) << 24 | (i / 16) << 16 | (15 - i % 16) << 8) * 17 + 255;
+		for (unsigned j = 0; j < w*h; j++)
+			pixels[off++] = c;
+		for (unsigned j = 0; j < 2; j++) {
+			unsigned t = 2*i + j;
+			m[t].texture = i + 1;
+			for (unsigned k = 0; k < 3; k++) {
+				unsigned r = j + (k == 2 ? k : k ^ j);
+				union { float f; uint32_t u; } x = {
+					.f = (i + r/2) / 16.f - 1
+				};
+				v[3*t+k] = (struct hq4_vertex){
+					{ x.u, r & 1 ? HALF : NEG|HALF, 0 },
+					{ ONE, ONE, ONE }
+				};
+				m[t].alpha[k] = ONE;
+				m[t].stq[k][0] = m[t].stq[k][1] = HALF;
+				m[t].stq[k][2] = ONE;
+			}
+		}
+	}
+#define BAD_SCENE(code) do { \
+	if (ioctl(fd, HQ4IO_SCENE, &p) != -1 || errno != (code)) \
+		errx(1, "bad scene at line %d, errno %d", __LINE__, errno); \
+} while (0)
+	p.frame.version = HQ4_MATERIAL_VERSION;
+	BAD_SCENE(EINVAL);
+	p.frame.version = HQ4_SCENE_VERSION;
+	p.frame.triangles = HQ4_SCENE_TRIANGLES + 1;
+	BAD_SCENE(EINVAL);
+	p.frame.triangles = 64;
+	p.textures[0].height = 256;
+	BAD_SCENE(EINVAL);
+	p.textures[0].height = 128;
+	for (unsigned i = 2; i < 5; i++)
+		p.textures[i].height = 512;
+	BAD_SCENE(E2BIG);
+	for (unsigned i = 2; i < 5; i++)
+		p.textures[i].height = 256;
+	m[0].texture = 33;
+	BAD_SCENE(EINVAL);
+	m[0].texture = 1;
+	/* One inexact channel in each image makes the layout impossible. */
+	for (unsigned i = 0; i < 32; i++)
+		*(uint32_t *)(uintptr_t)p.textures[i].texels ^= 1;
+	BAD_SCENE(E2BIG);
+	for (unsigned i = 0; i < 32; i++)
+		*(uint32_t *)(uintptr_t)p.textures[i].texels ^= 1;
+#undef BAD_SCENE
+	if (ioctl(fd, HQ4IO_SCENE, &p))
+		err(1, "large scene");
+	capture(fb, &p.frame, 10);
+	free(pixels);
+}
+
 static void
 black_window(int fd, uint32_t *fb)
 {
@@ -58,6 +141,9 @@ black_window(int fd, uint32_t *fb)
 		.triangles = 1, .x = WIDTH - 413, .y = HEIGHT - 239,
 		.width = 413, .height = 239, .depth = HQ4_DEPTH_LEQUAL,
 	};
+	for (unsigned i = 0; i < 3; i++)
+		for (unsigned j = 0; j < 3; j++)
+			tri[i].rgb[j] = ONE;
 	if (ioctl(fd, HQ4IO_PRESENT, &f))
 		err(1, "black clear");
 	capture(fb, &f, 7);
@@ -102,6 +188,19 @@ black_window(int fd, uint32_t *fb)
 			err(1, "strip with texture seam");
 	} else {
 		capture(fb, &f, 9);
+		/* Version 2 uses RGBA8, version 3 can represent this exact
+		 * texture in RGBA4. Compare the entire framebuffer. */
+		struct hq4_scene q = { .frame = p.frame, .materials = p.materials };
+		q.frame.version = HQ4_SCENE_VERSION;
+		q.textures[0] = p.textures[0];
+		char a[SHA256_DIGEST_STRING_LENGTH], b[SHA256_DIGEST_STRING_LENGTH];
+		SHA256_Data((const uint8_t *)fb, SIZE, a);
+		if (ioctl(fd, HQ4IO_SCENE, &q))
+			err(1, "compact scene");
+		SHA256_Data((const uint8_t *)fb, SIZE, b);
+		if (strcmp(a, b))
+			errx(1, "compact scene mismatch");
+		large_scene(fd, fb);
 	}
 }
 
@@ -198,6 +297,10 @@ main(void)
 		REJECT(EPERM);
 		if (ioctl(fd, HQ4IO_MATERIALS, &p) != -1 || errno != EPERM)
 			errx(1, "unprivileged material submission");
+		struct hq4_scene q = { .frame = f };
+		q.frame.version = HQ4_SCENE_VERSION;
+		if (ioctl(fd, HQ4IO_SCENE, &q) != -1 || errno != EPERM)
+			errx(1, "unprivileged scene submission");
 		_exit(0);
 	}
 	int status;

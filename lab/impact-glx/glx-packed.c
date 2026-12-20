@@ -146,12 +146,12 @@ main(void)
             /* Clearing depth alone retains the lines and their colours. */
             glClear(GL_DEPTH_BUFFER_BIT);
         } else if (test == 4) {
-            /* Run past the 8,192-triangle budget in the middle of a line.
+            /* Run past the 32,768-triangle budget in the middle of a line.
              * Check the resolved prefix and remaining software pixels. */
             glColor3f(1, 0, 1);
             glBegin(GL_LINES);
-            for (int i = 0; i < 40; ++i) {
-                float y = i / 32.f - .5f;
+            for (int i = 0; i < 160; ++i) {
+                float y = i / 128.f - .5f;
                 glVertex3f(-.9f, y, -.875f);
                 glVertex3f(.9f, y, -.875f);
             }

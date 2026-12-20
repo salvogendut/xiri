@@ -27,13 +27,13 @@ struct impact_pending {
 };
 
 struct impact_batch {
-   struct hq4_material_frame draw;
+   struct hq4_scene draw;
    struct hq4_material *materials;
-   struct pipe_resource *source[HQ4_MAX_TEXTURES];
-   unsigned stamp[HQ4_MAX_TEXTURES];
+   struct pipe_resource *source[HQ4_SCENE_TEXTURES];
+   unsigned stamp[HQ4_SCENE_TEXTURES];
    struct hq4_vertex *vertices;
    struct impact_pending *primitives;
-   unsigned capacity;
+   unsigned capacity, texels;
    bool offered;
    struct softpipe_tile_cache *color, *depth;
 };
@@ -95,7 +95,7 @@ impact_snapshot(struct impact_batch *b, const struct softpipe_context *sp)
    struct softpipe_resource *tex = softpipe_resource(view->texture);
    unsigned filter = sp->samplers[PIPE_SHADER_FRAGMENT][0]->min_img_filter ==
                      PIPE_TEX_FILTER_LINEAR ? HQ4_FILTER_LINEAR : HQ4_FILTER_NEAREST;
-   for (unsigned i = 0; i < HQ4_MAX_TEXTURES; ++i) {
+   for (unsigned i = 0; i < HQ4_SCENE_TEXTURES; ++i) {
       struct hq4_texture *t = &b->draw.textures[i];
       if (b->source[i] == view->texture && b->stamp[i] == tex->timestamp &&
           t->filter == filter)
@@ -103,6 +103,8 @@ impact_snapshot(struct impact_batch *b, const struct softpipe_context *sp)
       if (t->texels)
          continue;
       unsigned w = tex->base.width0, h = tex->base.height0;
+      if (w*h > HQ4_SCENE_TEXELS - b->texels)
+         return 0;
       uint8_t *pixels = malloc(4*w*h);
       if (!pixels)
          return 0;
@@ -112,6 +114,7 @@ impact_snapshot(struct impact_batch *b, const struct softpipe_context *sp)
                            tex->stride[0], 0, 0, w, h);
       pipe_resource_reference(&b->source[i], view->texture);
       b->stamp[i] = tex->timestamp;
+      b->texels += w*h;
       *t = (struct hq4_texture){ (uintptr_t)pixels, w, h, filter };
       return i + 1;
    }
@@ -122,7 +125,7 @@ void
 sp_impact_free(struct impact_batch *b)
 {
    if (b) {
-      for (unsigned i = 0; i < HQ4_MAX_TEXTURES; ++i) {
+      for (unsigned i = 0; i < HQ4_SCENE_TEXTURES; ++i) {
          pipe_resource_reference(&b->source[i], NULL);
          free((void *)(uintptr_t)b->draw.textures[i].texels);
       }
@@ -136,7 +139,7 @@ sp_impact_free(struct impact_batch *b)
 static void
 impact_unlink(struct impact_batch *b)
 {
-   for (unsigned i = 0; i < HQ4_MAX_TEXTURES; ++i)
+   for (unsigned i = 0; i < HQ4_SCENE_TEXTURES; ++i)
       pipe_resource_reference(&b->source[i], NULL);
    b->color->impact = b->depth->impact = NULL;
    softpipe_resource(b->color->transfer[0]->resource)->held_rows = NULL;
@@ -155,8 +158,18 @@ sp_impact_frame(struct softpipe_tile_cache *c)
 {
    if (!c || !c->impact || c->impact->color != c)
       return NULL;
-   c->impact->offered = true;
-   return &c->impact->draw.frame;
+   struct impact_batch *b = c->impact;
+   struct hq4_frame *f = &b->draw.frame;
+   const struct hq4_texture *t = b->draw.textures;
+   /* Keep the established ioctls for small frames. The loader will fall
+    * back to swrast if either the DDX or kernel declines a larger one. */
+   if (f->triangles > HQ4_MAX_TRIANGLES || t[HQ4_MAX_TEXTURES].texels)
+      f->version = HQ4_SCENE_VERSION;
+   for (unsigned i = 0; i < HQ4_MAX_TEXTURES; ++i)
+      if (t[i].width > HQ4_MAX_SIDE || t[i].height > HQ4_MAX_SIDE)
+         f->version = HQ4_SCENE_VERSION;
+   b->offered = true;
+   return f;
 }
 
 static inline float
@@ -318,7 +331,7 @@ impact_reserve(struct impact_batch *b, unsigned count)
    /* Each call appends one triangle or up to four covered line pixels. */
    if (b->draw.frame.triangles + count <= b->capacity)
       return true;
-   if (b->capacity >= HQ4_MAX_TRIANGLES)
+   if (b->capacity >= HQ4_SCENE_TRIANGLES)
       return false;
    unsigned n = b->capacity ? 2 * b->capacity : 128;
    void *p = realloc(b->primitives, n * sizeof(*b->primitives));
@@ -402,7 +415,8 @@ impact_begin(struct setup_context *s, const float **uniform, int *coord,
       if (z->impact)
          return NULL;
       batch->offered = false;
-      for (unsigned i = 0; i < HQ4_MAX_TEXTURES; ++i) {
+      batch->texels = 0;
+      for (unsigned i = 0; i < HQ4_SCENE_TEXTURES; ++i) {
          free((void *)(uintptr_t)batch->draw.textures[i].texels);
          batch->draw.textures[i] = (struct hq4_texture){0};
       }

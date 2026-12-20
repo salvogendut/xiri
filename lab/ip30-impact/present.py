@@ -22,7 +22,7 @@ def check_present(lab, ci, out, board):
     cases = []
     tram = board == 'highimpact'
     windows = [(117, 203, 413, 239)] * 2 + [(867, 785, 413, 239)] + [(0, 0, 896, 696)] * 4
-    windows += [(867, 785, 413, 239)] * (3 if tram else 2)
+    windows += [(867, 785, 413, 239)] * (4 if tram else 2)
     for i, (x, y, w, h) in enumerate(windows):
         if i == 5:
             wait(f'HQ4_TRAM {int(tram)}')
@@ -66,7 +66,12 @@ def check_present(lab, ci, out, board):
             black, white = (0, 0, 0), (255, 255, 255)
             samples[x, y] = samples[x+w-1, y+h-1] = black
             samples[x+w//2, y+h-1] = black
-            if i == 9:
+            if i == 10:
+                samples.pop((x+w//2, y+h//2))
+                for j in range(32):
+                    color = (17*(j % 16), 17*(j // 16), 17*(15 - j % 16))
+                    samples[x+w*(2*j+1)//64, y+h//2] = color if j < 31 else (125, 54, 186)
+            elif i == 9:
                 # Check both sides of the texture seam, away from edges.
                 samples.pop((x+w//2, y+h//2))
                 for dx in (15, 98, 186, 218, 278, 395):

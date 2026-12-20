@@ -8,7 +8,8 @@
 
 struct impact_loader {
    __DRIextension base;
-   /* A version 2 frame heads a complete struct hq4_material_frame.
+   /* A version 2 frame heads a struct hq4_material_frame, version 3 a
+    * struct hq4_scene. Both start with the version 1 frame layout.
     * All arrays belong to the drawable for the duration of this call.
     * A declined frame must go through the normal, clipped swrast swap. */
    int (*present)(void *, const struct hq4_frame *);
