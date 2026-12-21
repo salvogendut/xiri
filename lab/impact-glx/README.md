@@ -486,6 +486,26 @@ including validation of new mappings. These counters describe guest
 traffic. On a GPU-backed IRIS run, compare `mgras stats` before and
 after the same interval for host readbacks.
 
+For a regression run use `measure-texture.py --octane-scenes --board
+highimpact --require-resident` with the bundle, emulator, observer
+and output arguments above. This requires every measured GE frame
+to use deferred readback and each demo to supersede more unread
+bands than it downloads. The normal GE scene checks still apply.
+
+On an isolated display with hardware rendering, add `--raster wgpu`
+or `--raster cpu` to compare IRIS rasterizers with the same wgpu
+presenter. Use a build with both rasterizers. Check the adapter name
+in `emulator.log`. The two `*-stats` files per timed demo contain
+`mgras stats` immediately before and after the observer, with both
+screenshots outside the interval. The test checks the GPU unit is
+present only in GPU mode. Fixed Shuttle poses have no timing interval.
+
+The emulator pair must match the SHA-256 values recorded at disk
+creation. A disk that predates the GPU build can record the second
+pair under `raster_emulator` in `installation.json`, with the same
+`iris` and `iris-ci` keys as `components`. Only explicit `--raster`
+runs select that pair. The disk digest is always checked.
+
 ### Keeping the pointer off the framebuffer
 
 The private wsfb module uses the standard wsdisplay cursor interface.

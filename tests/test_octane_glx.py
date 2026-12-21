@@ -482,6 +482,36 @@ class GraphicsDisplayTests(unittest.TestCase):
                                             70, 106, 13, 60)
             rgb.assert_called_once_with(out/'observed', seconds=12, minimum=100)
 
+    def test_resident_checks_each_demo_and_requires_counter_evidence(self):
+        check = self.timing()['check_resident']
+        counters = dict(frames=10, deferred=10, superseded=90, downloads=10)
+        scenes = {name: dict(ge=counters.copy()) for name in ('Shuttle', 'OctaneIntro')}
+        check(scenes)
+        for bad in (dict(frames=10), dict(counters, deferred=9), dict(counters, downloads=90),
+                    dict(counters, frames=0, deferred=0), dict(counters, downloads=-1)):
+            scenes['OctaneIntro']['ge'] = bad
+            with self.assertRaisesRegex(ValueError, 'OctaneIntro'):
+                check(scenes)
+
+    def test_board_sample_confirms_rasterizer(self):
+        sample = self.timing()['board_sample']
+        guest = Mock()
+        with TemporaryDirectory() as work:
+            trace = Path(work)/'Shuttle.trace'
+            guest.lab.args.raster = 'cpu'
+            guest.monitor.return_value = 'DMA: register writes 123'
+            sample(guest, trace, 'begin')
+            self.assertEqual((trace.parent/'Shuttle-begin-stats').read_text(), guest.monitor.return_value)
+            guest.lab.args.raster = 'wgpu'
+            with self.assertRaisesRegex(ValueError, 'wgpu'):
+                sample(guest, trace, 'end')
+            guest.monitor.return_value += '\nGPU unit: 235 records'
+            sample(guest, trace, 'end')
+            self.assertEqual((trace.parent/'Shuttle-end-stats').read_text(), guest.monitor.return_value)
+            guest.lab.args.raster = 'cpu'
+            with self.assertRaisesRegex(ValueError, 'cpu'):
+                sample(guest, trace, 'end')
+
     def test_animation_leaves_mouse_alone_and_failed_drag_releases_it(self):
         observe = self.timing()['observe']
         guest = Mock()

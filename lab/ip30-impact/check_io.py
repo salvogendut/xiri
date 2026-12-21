@@ -261,7 +261,7 @@ def run(probe, bundle, work, record, result, size, require_dma):
         print(f'{phase}: passed, IRIS stopped', flush=True)
 
 
-def verified_profile(bundle, emulator):
+def verified_profile(bundle, emulator, *, raster=False):
     record = json.loads((bundle/'installation.json').read_text())
     probe = load_probe()
     probe.TOOLBOX = []
@@ -269,9 +269,14 @@ def verified_profile(bundle, emulator):
     probe.CI = emulator.resolve()/'iris-ci'
     inputs = {path: sha256(bundle/path) for path in
               ('iris.toml', 'flash.bin', 'nvram.bin', 'netbsd-xiri.chd')}
+    # A reference disk can predate IRIS's GPU rasterizer. Only explicitly
+    # selected raster tests may use the separately recorded pair.
+    digests = record['components']
+    if raster:
+        digests = record.get('raster_emulator', digests)
     if (record['chd_sha256'] != inputs['netbsd-xiri.chd'] or
-            record['components'].get('iris') != sha256(probe.IRIS) or
-            record['components'].get('iris-ci') != sha256(probe.CI)):
+            digests.get('iris') != sha256(probe.IRIS) or
+            digests.get('iris-ci') != sha256(probe.CI)):
         raise ValueError('use the recorded installation disk and IRIS binaries')
     return probe, record, inputs
 
