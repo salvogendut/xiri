@@ -81,7 +81,11 @@ python3 "$lab/check.py" --xorg --present --check-frame --impact-glx "$work/glx" 
 This tests the MIPS delay slot, subnormal addition, negative ioctl cases,
 the genfb mapping, whole-screen flips, a stock Mesa comparison, all
 256 entries of the display gamma ramp, eight window states and
-moving gears. It then runs the ordinary Xorg input test and returns to
+moving gears. During an unread swap, `--present` writes the last
+screen pixel three times through two mappings. Each write must appear
+on the display beside an intact triangle before the guest hashes the
+framebuffer. Reading that mapping first would fetch the unread pixels.
+The test then runs the ordinary Xorg input check and returns to
 the framed console. For a separate 2D regression, substitute
 `--uploads dma` for `--present --impact-glx "$work/glx"`.
 
@@ -502,7 +506,11 @@ Compare `vmstat -ev | grep '^hq4fb0 GE '` before and after the
 animation. `deferred` counts frames, `superseded` counts unread bands
 replaced by the next frame and `downloads` counts actual framebuffer
 DMA reads. `faults` counts bands fetched via the device mapping,
-including validation of new mappings. These counters describe guest
+including validation of new mappings. On kernels with page tracking,
+`skipped` counts clean 16-row bands the 2D worker could leave alone.
+An X11 program to the right of a 3D window can trigger a readback
+when both share a band. The [clock experiment](../../docs/results/2026-12-21-octane-readback.md)
+shows how to check this on the desktop. These counters describe guest
 traffic. On a GPU-backed IRIS run, compare `mgras stats` before and
 after the same interval for host readbacks.
 

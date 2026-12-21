@@ -72,6 +72,17 @@ together. Both use version 2 of the private vertex stream. Xiri
 The [test record](results/2026-12-20-octane-raster.json) identifies
 the builds by hash.
 
+For the [Octane framebuffer checks](results/2026-12-21-octane-readback.md)
+we fetched [IRIS upstream](https://github.com/techomancer/iris/commit/6fdbccc3275e6532fbc7ee1d7e70e79a2e77b249)
+on December 21 and 22. Both checks found `6fdbccc3` at the tip, already
+an ancestor of `54a7fb22` in [IRIS PR 22](https://github.com/salvogendut/iris/pull/22).
+There was nothing further to integrate. We used `54a7fb22` for the
+Vulkan comparison with original IRIX and the CPU raster tests on both
+XiriBSD releases. The native scanout and desktop checks used `6377124f`.
+The [IP30 display driver](https://github.com/salvogendut/NetBSD-xiri/pull/34)
+at `780ebd6c` builds on NetBSD `4279edb6`. The Xiri checks start at
+`3bc440c2`.
+
 The [desktop lighting tests](results/2026-12-20-octane-transform.md)
 use Xiri `9c6405d6` and [NetBSD PR 30](https://github.com/salvogendut/NetBSD-xiri/pull/30)
 at `09211a59d8a`. The latter starts at
