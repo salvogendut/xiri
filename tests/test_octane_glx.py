@@ -335,7 +335,7 @@ class GraphicsDisplayTests(unittest.TestCase):
                        (1550, 3), (1890, 5), (1900, 5), (2010, 6)]
             path.write_text('us hash red green blue\n' + ''.join(
                 f'{ms*1000} {n:016x} 0 0 50\n' for ms, n in samples))
-            motion = measure(path, seconds=1, warmup=1, minimum=0, report_gaps=True)
+            motion = measure(path, seconds=1, warmup=1, minimum=0, report_span=True)
             self.assertEqual(motion['changes'], 3)
             self.assertEqual(motion['gaps'], dict(count=2, median_ms=300,
                              p95_ms=350, longest_ms=350, over_250ms_end_us=[900000]))

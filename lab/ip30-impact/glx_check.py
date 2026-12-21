@@ -41,8 +41,11 @@ def visible_gears(path):
     return visible_rgb(path, seconds=8, minimum=250)
 
 
-def visible_rgb(path, *, seconds, minimum, warmup=0, report_span=False, report_gaps=False):
-    """Count RGB images that survive two host polls after the warmup."""
+def visible_rgb(path, *, seconds, minimum, warmup=0, report_span=False):
+    """Count RGB images that survive two host polls after the warmup.
+
+    For the Octane scenes, also report colour span and time between changes.
+    """
     lines = path.read_text().splitlines()
     if not lines or lines[0] != 'us hash red green blue':
         raise ValueError('expected an observe-window --gears trace')
@@ -67,17 +70,16 @@ def visible_rgb(path, *, seconds, minimum, warmup=0, report_span=False, report_g
         if len(counts) != 3 or min(counts) < minimum or sum(counts) > 150**2:
             raise ValueError(f'partial or missing RGB model at {t} us')
         if digest == previous and stable != digest:
-            if stable is not None:
-                changes += 1
-                if report_gaps:
-                    times.append(t - start)
-            stable = digest
+            changes += stable is not None
             if report_span:
+                if stable is not None:
+                    times.append(t - start)
                 # The change in any one colour count is a lower bound on
                 # the number of sampled pixels that changed classification.
                 for i, count in enumerate(counts):
                     low[i] = min(low[i], count)
                     high[i] = max(high[i], count)
+            stable = digest
         samples += 1
         previous = digest
     if not changes or last_time < stop:
@@ -85,7 +87,7 @@ def visible_rgb(path, *, seconds, minimum, warmup=0, report_span=False, report_g
     result = dict(changes=changes, seconds=seconds, samples=samples, visible_fps=changes/seconds)
     # Only use gaps between two confirmed changes. The first and last
     # partial intervals cannot be timed from this observation.
-    if report_gaps and len(times) > 1:
+    if report_span and len(times) > 1:
         intervals = [(b-a, b) for a, b in zip(times, times[1:])]
         ordered = sorted(elapsed for elapsed, _ in intervals)
         result['gaps'] = dict(count=len(ordered), median_ms=median(ordered)/1000,

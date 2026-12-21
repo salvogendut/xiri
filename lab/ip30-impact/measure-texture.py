@@ -215,16 +215,14 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
         motion = shuttle_poses(guest, snapshot, ox, oy)
     else:
         trace = out / f'{name}.trace'
-        seconds = guest.lab.args.scene_seconds
-        events = observe(guest, out, observer, trace, ox, oy, WARMUP+seconds, rate)
+        events = observe(guest, out, observer, trace, ox, oy, WARMUP+SAMPLE, rate)
         final = snapshot('after')
     after = counters(guest)
     delta = {key: value-before[key] for key, value in after.items()}
     if stock and any(delta.values()):
         raise ValueError(f'unexpected GE usage with stock Mesa: {delta}')
     if not poses:
-        motion = visible_rgb(trace, seconds=seconds, minimum=0, warmup=WARMUP,
-                             report_span=True, report_gaps=True)
+        motion = visible_rgb(trace, seconds=SAMPLE, minimum=0, warmup=WARMUP, report_span=True)
         if name == 'Shuttle':
             motion['path'] = guest.lab.args.shuttle_path
         changed = check_motion(name, initial, final, left, top, motion['channel_span'])
@@ -326,8 +324,6 @@ def main():
                            help='record exact interior pixels at fixed Shuttle positions')
     parser.add_argument('--shuttle-path', choices=('sweep', 'slow', 'orbit'),
                         help='24 Hz horizontal sweep (default), half speed or continuous circle')
-    parser.add_argument('--scene-seconds', type=int,
-                        help='seconds per timed Octane scene after warmup (default 20)')
     parser.add_argument('--board', choices=BOARDS,
                         help='override the IMPACT board for this boot only')
     parser.add_argument('--raster', choices=('cpu', 'wgpu'),
@@ -337,12 +333,6 @@ def main():
     args = parser.parse_args()
     if args.shuttle_path and not (args.octane_scenes or args.scene == 'Shuttle'):
         parser.error('--shuttle-path needs --scene Shuttle or --octane-scenes')
-    if args.scene_seconds is not None:
-        if not (args.scene or args.octane_scenes):
-            parser.error('--scene-seconds needs --scene or --octane-scenes')
-        # The observer accepts 300 seconds including warmup and the final poll.
-        if not 1 <= args.scene_seconds <= 300-WARMUP-1:
-            parser.error('--scene-seconds must be between 1 and 295')
     if args.require_resident:
         args.require_ge = True
     out, bundle = args.output.resolve(), args.bundle.resolve()
@@ -372,8 +362,7 @@ def main():
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     config = copy_bundle(bundle, out).replace('ci = true', 'ci = true\nci_display = true')
     options = SimpleNamespace(mode='ci', debugger=False, raster=args.raster,
-                              shuttle_path=args.shuttle_path or 'sweep',
-                              scene_seconds=args.scene_seconds or SAMPLE)
+                              shuttle_path=args.shuttle_path or 'sweep')
     lab = probe.Lab(options, out, config_text=config,
                     extra_iris_args=extra, working_directory=out, scsi1_from_config=True)
     try:
