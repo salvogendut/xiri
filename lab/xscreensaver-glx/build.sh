@@ -1,8 +1,13 @@
 #!/bin/sh
 # Build windowed clients only. Nothing here installs or starts a screen locker.
 set -eu
+fixed=no
+if [ "${1:-}" = --fixed-scenes ]; then
+    fixed=yes
+    shift
+fi
 [ "$#" -eq 4 ] || {
-    echo "usage: $0 ARCHIVE_DIR DESTDIR TOOLDIR NEW_OUTPUT" >&2
+    echo "usage: $0 [--fixed-scenes] ARCHIVE_DIR DESTDIR TOOLDIR NEW_OUTPUT" >&2
     exit 2
 }
 umask 022
@@ -26,6 +31,10 @@ png=libpng-1.6.59
 tar --no-same-owner -xzf "$archives/$xs.tar.gz"
 tar --no-same-owner -xzf "$archives/$png.tar.gz"
 (cd "$xs" && GIT_CEILING_DIRECTORIES="$stage" git apply --unidiff-zero "$lab/rgba.patch")
+if [ "$fixed" = yes ]; then
+    # Match the starting geometry across independent renderer tests.
+    (cd "$xs" && GIT_CEILING_DIRECTORIES="$stage" git apply --unidiff-zero "$lab/fixed-scenes.patch")
+fi
 tool=$tools/bin/mipseb--netbsd
 export PATH="$tools/bin:$PATH" AR="$tool-ar" RANLIB="$tool-ranlib" NM="$tool-nm"
 export CC="$tool-gcc --sysroot=$sdk"
@@ -109,7 +118,13 @@ chmod 755 run
 mkdir source
 cp "$archives/$xs.tar.gz" "$archives/$png.tar.gz" "$lab/sources.sha256" source/
 cp "$lab/rgba.patch" source/
+if [ "$fixed" = yes ]; then
+    cp "$lab/fixed-scenes.patch" source/
+    printf '\nThis comparison build starts every scene with seed 617.\n' >>README.txt
+fi
 cp "$stage/$png/LICENSE" LICENSE.png
+# Preserve guest readability and tar modes even with a private checkout.
+chmod 644 README.txt LICENSE.png source/*
 sha256sum run README.txt LICENSE.png $demos >SHA256
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 \
     -czf ../clients.tgz SHA256 run README.txt LICENSE.png $demos

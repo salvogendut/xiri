@@ -45,6 +45,28 @@ class GLXTrialTests(unittest.TestCase):
                 self.assertRegex(require(board, 'stairs', drawn), 'no textured')
                 self.assertIsNone(require(board, 'stairs', dict(drawn, textured=12)))
 
+    def test_repeatable_scenes_need_both_random_initialisers(self):
+        fixed = CHECK['fixed_scenes']
+        with tempfile.TemporaryDirectory() as work:
+            media = Path(work)
+            self.assertFalse(fixed(media))
+            marker = media / 'disc/source/fixed-scenes.patch'
+            marker.parent.mkdir(parents=True)
+            patch = (LAB / marker.name).read_text()
+            self.assertEqual(patch.count('+  ya_rand_init (617);'), 2)
+            marker.write_text(patch[patch.index('--- a/hacks/screenhack.c'):])
+            with self.assertRaisesRegex(ValueError, 'rebuild'):
+                fixed(media)
+            marker.write_text(patch)
+            self.assertTrue(fixed(media))
+
+    def test_stock_mesa_rejects_any_geometry_submission(self):
+        require = CHECK['check_acceleration']
+        self.assertIsNone(require('high', 'gears', dict(frames=0, triangles=0), stock=True))
+        for name in ('gears', 'stairs', 'glmatrix'):
+            for key in ('frames', 'triangles', 'blended', 'textured', 'lit', 'retained'):
+                self.assertIn('stock Mesa', require('high', name, {key: 1}, stock=True))
+
     def test_board_counters(self):
         guest = Mock()
         guest.read_text.return_value = ('hq4fb0 GE frames   7 0 misc\n'
@@ -65,11 +87,11 @@ class GLXTrialTests(unittest.TestCase):
                 exe = root / name
                 exe.write_text('#!/bin/sh\nprintf "%s\\n" "$PWD" "${0##*/}" "$LIBGL_ALWAYS_INDIRECT" "$@"\n')
                 exe.chmod(0o755)
-                p = subprocess.run(['sh', script, name, '-geometry', '200x200'],
+                p = subprocess.run(['sh', script, name, '-geometry', '200x200', '-delay', '0'],
                                    capture_output=True, check=True, text=True, env=env)
                 self.assertEqual(p.stdout.splitlines(), [
                     str(root), name, '1', '-window', '-geometry', '320x320', '-no-fps',
-                    '-geometry', '200x200'])
+                    '-geometry', '200x200', '-delay', '0'])
             for unknown in ([], ['../gears'], ['unlisted'], ['-root']):
                 p = subprocess.run(['sh', script, *unknown], capture_output=True)
                 self.assertEqual(p.returncode, 2)

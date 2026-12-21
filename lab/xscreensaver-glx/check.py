@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'lab/ip30-impact'), str(ROOT / 'scripts')]
 from check_io import copy_bundle, verified_profile
 from desktop_check import login, move, saver
+from maze_check import use_stock_xdm
 from xiri_lab import Guest, sha256
 
 
@@ -25,8 +26,21 @@ DEMOS = 'gears pipes morph3d superquadrics rubik cage stairs moebius hypertorus 
 ACCELERATED = frozenset(('gears', 'pipes', 'morph3d', 'superquadrics', 'rubik'))
 
 
-def check_acceleration(board, name, ge):
+def fixed_scenes(media):
+    """Only label the comparison disc repeatable if it seeds both initialisers."""
+    patch = media / 'disc/source/fixed-scenes.patch'
+    if not patch.is_file():
+        return False
+    expected = Path(__file__).with_name('fixed-scenes.patch')
+    if patch.read_bytes() != expected.read_bytes():
+        raise ValueError('rebuild the comparison disc with the current fixed-scenes.patch')
+    return True
+
+
+def check_acceleration(board, name, ge, *, stock=False):
     """Require known working paths while allowing more clients to gain them."""
+    if stock:
+        return f'{name} submitted geometry with stock Mesa' if any(ge.values()) else None
     textured = name == 'stairs' and board in ('high', 'highimpact')
     if name in ACCELERATED or textured:
         if not (ge['frames'] and ge['triangles']):
@@ -87,11 +101,12 @@ def locate(guest, name):
 
 def measure(guest, args, name):
     out = args.output
+    delay = " -delay 0" if args.no_delay else ""
     # The disposable disk supplies the authenticated unprivileged user.
     # Run the same launcher and disc contents used in a manual test.
     guest.command(f'test "$(sha256 -q /CDROM/{name})" = {sha256(args.media/"disc"/name)}')
     guest.command(f'su xiritest -c "exec env DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY '
-                  f'sh /CDROM/run {name} -geometry 320x320+452+312" '
+                  f'sh /CDROM/run {name} -geometry 320x320+452+312{delay}" '
                   f'</dev/null >"$xslogs/{name}.log" 2>&1 & xsrunner=$!')
     window, x, y = locate(guest, name)
 
@@ -140,8 +155,13 @@ def main():
     for flag in ('emulator', 'bundle', 'media', 'observer', 'output'):
         parser.add_argument('--' + flag, type=Path, required=True)
     parser.add_argument('--board', choices=('high', 'solid'))
-    parser.add_argument('--require-ge', action='store_true',
-                        help='also require the known GE11 paths on the selected board')
+    renderer = parser.add_mutually_exclusive_group()
+    renderer.add_argument('--require-ge', action='store_true',
+                          help='also require the known GE11 paths on the selected board')
+    renderer.add_argument('--stock', action='store_true',
+                          help='select stock Mesa on the guest overlay and require zero GE draws')
+    parser.add_argument('--no-delay', action='store_true',
+                        help='pass -delay 0 to each windowed client')
     parser.add_argument('--seconds', default=12, type=int)
     parser.add_argument('--demos', nargs='+', choices=DEMOS, default=DEMOS)
     args = parser.parse_args()
@@ -166,10 +186,14 @@ def main():
                     scsi1_from_config=True)
     result = dict(release=record['irix'], board=args.board or record['board'],
                   inputs=inputs, iso=sha256(image), tests={}, failures=[])
+    result.update(stock=args.stock, no_delay=args.no_delay, fixed_scenes=fixed_scenes(args.media))
     try:
         lab.start(boot=False)
         lab.wait('Starting xdm.', 360)
-        lab.wait('login: ', 300)
+        if args.stock:
+            use_stock_xdm(lab)
+        else:
+            lab.wait('login: ', 300)
         lab.send('root')
         lab.wait('xiri-indy# ', 45)
         lab.logged_in = True
@@ -179,13 +203,16 @@ def main():
         guest.command('xset m 1/1 0 && xset s off')
         move(guest, 1200, 900)
         guest.command(f'test "$(sha256 -q /CDROM/run)" = {sha256(args.media/"disc/run")}')
+        if result['fixed_scenes']:
+            patch = args.media/'disc/source/fixed-scenes.patch'
+            guest.command(f'test "$(sha256 -q /CDROM/source/fixed-scenes.patch)" = {sha256(patch)}')
         for name in args.demos:
             row = measure(guest, args, name)
             result['tests'][name] = row
             if not row['moving']:
                 result['failures'].append(f'{name} showed no confirmed motion')
-            if args.require_ge:
-                reason = check_acceleration(result['board'], name, row['ge'])
+            if args.stock or args.require_ge:
+                reason = check_acceleration(result['board'], name, row['ge'], stock=args.stock)
                 if reason:
                     result['failures'].append(reason)
             print(name, row['changes'], 'visible changes,', row['ge']['frames'], 'GE frames', flush=True)

@@ -112,3 +112,41 @@ client, halts the guest and verifies the original disk and firmware.
 Those counters have slightly different time boundaries. Visible changes
 can include partial redraws. The observer never sends a GLX request to the
 guest. Keep the output private because it contains a copy of the test disk.
+
+## Compare the same scene on High IMPACT and stock Mesa
+
+Gears randomises the number and shape of its gears. A normal cold start
+can therefore change the amount of work. For a comparison, build a second
+disc with the optional [fixed seed](fixed-scenes.patch). Both
+`xlockmore_setup` and the main window loop initialise the generator.
+The second call adds to its existing state. The patch passes 617 to
+both calls. The ordinary build still chooses a new seed at each launch.
+
+Use a qualified **Octane** bundle with the private IMPACT overlay and
+its matching Xorg fallback. Run these checks one at a time on the same
+host. Use the same `emulator`, `bundle`, `SDK`, `MIPSEB`, `src` and
+`media` variables as above. The paired test uses the same clients, window
+size and board in both boots. `--no-delay` passes `-delay 0` to remove
+the usual rest between draws.
+
+```sh
+fixed=$PWD/.work/xscreensaver-fixed
+sh lab/xscreensaver-glx/build.sh --fixed-scenes "$src" "$SDK" "$MIPSEB" "$fixed"
+for renderer in stock require-ge
+do
+  IRIS_IDLE=0 IRIS_MGRAS_ENGINES=2 LIBGL_ALWAYS_SOFTWARE=1 \
+    xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' \
+    python3 lab/xscreensaver-glx/check.py --emulator "$emulator" \
+      --bundle "$bundle" --media "$fixed" --observer "$media/observe" \
+      --board high --seconds 14 --no-delay --"$renderer" \
+      --output "$fixed/$renderer" --demos gears stairs morph3d || break
+done
+```
+
+`--stock` selects the documented software fallback on the disposable
+overlay and verifies the Xorg module paths. It rejects any geometry
+engine work during the sample. `--require-ge` requires the board paths
+described above. The fixed seed controls starting geometry. The sample
+begins after a window has drawn, so the first sampled image and animation
+phase may still differ. Compare the number of visible changes over the
+same interval and keep the counters as an independent check.
