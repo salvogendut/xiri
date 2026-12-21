@@ -404,6 +404,23 @@ class GraphicsDisplayTests(unittest.TestCase):
         scene['display'] = display(guest, 'OctaneIntro')
         check(result, False, require_local=True)
 
+    def test_repeat_intro_rejects_an_xorg_restart_and_keeps_each_result(self):
+        timing = self.timing()
+        reopen = timing['reopen_intro']
+        guest = Mock()
+        memory = '4 67840 45670'
+        guest.read_text.side_effect = [memory] * 3 + ['8 67840 45670']
+        run = dict(display='unix', open=dict(pid=4), ge={'textured': 0})
+        with TemporaryDirectory() as work, patch.dict(
+                reopen.__globals__, measure_scene=Mock(side_effect=lambda *a, **k: run.copy())), \
+                patch('builtins.print'):
+            result = reopen(guest, Path(work), 0, 0, (0, 0), False, 2)
+            self.assertEqual(list(result['scenes']), ['OctaneIntro-01', 'OctaneIntro-02'])
+            self.assertEqual(result['scenes']['OctaneIntro-02']['closed']['virtual_kib'], 67840)
+            with self.assertRaisesRegex(ValueError, 'Xorg restarted'):
+                guest.read_text.side_effect = [memory, '8 67840 45670']
+                reopen(guest, Path(work)/'OctaneIntro-01', 0, 0, (0, 0), False, 2)
+
     def test_scene_acceleration_is_checked_per_demo(self):
         check = self.timing()['check_scene_counters']
         ge = dict(frames=2, triangles=24000, blended=12, textured=1722)
