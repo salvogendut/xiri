@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import signal
@@ -28,7 +29,26 @@ WARMUP = 4
 SAMPLE = 20
 
 
-def drag(lab, rate=60, seconds=13):
+def shuttle_step(path, i):
+    """At 24 Hz, reverse every half second, every second or circle continuously."""
+    if path == 'sweep':
+        return (4 if i % 24 < 12 else -4), 0
+    if path == 'slow':
+        return (2 if i % 48 < 24 else -2), 0
+    if path == 'orbit':
+        # The pointer starts 20 pixels right of the observed area. Keep
+        # its hotspot outside that area, with nearly four pixels per step.
+        def point(j):
+            angle = math.pi * (j % 24) / 12
+            return round(15 * math.sin(angle)), round(15 * (1 - math.cos(angle)))
+
+        x, y = point(i)
+        u, v = point(i + 1)
+        return u-x, v-y
+    raise ValueError(f'unknown Shuttle path {path}')
+
+
+def drag(lab, rate=60, seconds=13, path='sweep'):
     # A synchronous monitor round trip can take 40 ms on loopback. Keep
     # the PS/2 input cadence independent of the prompt and check every
     # acknowledgement before issuing another command.
@@ -39,8 +59,8 @@ def drag(lab, rate=60, seconds=13):
         start = time.monotonic()
         for i in range(rate*seconds):
             time.sleep(max(0, start+i/rate-time.monotonic()))
-            dx = 4 if i % 24 < 12 else -4
-            sock.sendall(f'ps2 mouse {dx} 0 1\n'.encode('ascii'))
+            dx, dy = shuttle_step(path, i)
+            sock.sendall(f'ps2 mouse {dx} {dy} 1\n'.encode('ascii'))
         elapsed = time.monotonic()-start
         replies = 0
         while replies < rate*seconds:
@@ -80,7 +100,8 @@ def observe(guest, out, observer, trace, x, y, duration, rate):
                                         '--gears'], stdout=stream)
             try:
                 if rate:
-                    events = drag(guest.lab, rate=rate, seconds=duration)
+                    events = drag(guest.lab, rate=rate, seconds=duration,
+                                  path=guest.lab.args.shuttle_path)
                 else:
                     time.sleep(duration)
                 if process.wait(timeout=10):
@@ -194,14 +215,18 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
         motion = shuttle_poses(guest, snapshot, ox, oy)
     else:
         trace = out / f'{name}.trace'
-        events = observe(guest, out, observer, trace, ox, oy, WARMUP+SAMPLE, rate)
+        seconds = guest.lab.args.scene_seconds
+        events = observe(guest, out, observer, trace, ox, oy, WARMUP+seconds, rate)
         final = snapshot('after')
     after = counters(guest)
     delta = {key: value-before[key] for key, value in after.items()}
     if stock and any(delta.values()):
         raise ValueError(f'unexpected GE usage with stock Mesa: {delta}')
     if not poses:
-        motion = visible_rgb(trace, seconds=SAMPLE, minimum=0, warmup=WARMUP, report_span=True)
+        motion = visible_rgb(trace, seconds=seconds, minimum=0, warmup=WARMUP,
+                             report_span=True, report_gaps=True)
+        if name == 'Shuttle':
+            motion['path'] = guest.lab.args.shuttle_path
         changed = check_motion(name, initial, final, left, top, motion['channel_span'])
         motion.update(events=events, warmup_seconds=WARMUP, changed_pixels=changed)
     guest.command(f'xkill -id {client} && xdpyinfo >/dev/null')
@@ -299,6 +324,10 @@ def main():
                            help='time one Octane demo on a fresh desktop')
     selection.add_argument('--shuttle-poses', action='store_true',
                            help='record exact interior pixels at fixed Shuttle positions')
+    parser.add_argument('--shuttle-path', choices=('sweep', 'slow', 'orbit'),
+                        help='24 Hz horizontal sweep (default), half speed or continuous circle')
+    parser.add_argument('--scene-seconds', type=int,
+                        help='seconds per timed Octane scene after warmup (default 20)')
     parser.add_argument('--board', choices=BOARDS,
                         help='override the IMPACT board for this boot only')
     parser.add_argument('--raster', choices=('cpu', 'wgpu'),
@@ -306,6 +335,14 @@ def main():
     parser.add_argument('--require-resident', action='store_true',
                         help='require GE draws and more replaced bands than downloads per demo')
     args = parser.parse_args()
+    if args.shuttle_path and not (args.octane_scenes or args.scene == 'Shuttle'):
+        parser.error('--shuttle-path needs --scene Shuttle or --octane-scenes')
+    if args.scene_seconds is not None:
+        if not (args.scene or args.octane_scenes):
+            parser.error('--scene-seconds needs --scene or --octane-scenes')
+        # The observer accepts 300 seconds including warmup and the final poll.
+        if not 1 <= args.scene_seconds <= 300-WARMUP-1:
+            parser.error('--scene-seconds must be between 1 and 295')
     if args.require_resident:
         args.require_ge = True
     out, bundle = args.output.resolve(), args.bundle.resolve()
@@ -334,7 +371,9 @@ def main():
     os.environ.pop('IRIS_CHD_DIFF_DIR', None)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     config = copy_bundle(bundle, out).replace('ci = true', 'ci = true\nci_display = true')
-    options = SimpleNamespace(mode='ci', debugger=False, raster=args.raster)
+    options = SimpleNamespace(mode='ci', debugger=False, raster=args.raster,
+                              shuttle_path=args.shuttle_path or 'sweep',
+                              scene_seconds=args.scene_seconds or SAMPLE)
     lab = probe.Lab(options, out, config_text=config,
                     extra_iris_args=extra, working_directory=out, scsi1_from_config=True)
     try:

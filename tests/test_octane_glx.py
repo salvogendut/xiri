@@ -306,6 +306,40 @@ class GraphicsDisplayTests(unittest.TestCase):
             (root/'lock').write_text('9999\n')
             self.assertNotEqual(subprocess.run(['sh', '-c', script], cwd=root).returncode, 0)
 
+    def test_shuttle_paths_keep_the_observer_clear(self):
+        step = self.timing()['shuttle_step']
+        for path, period in (('sweep', 24), ('slow', 48), ('orbit', 24)):
+            x, y = 395, 192
+            for i in range(period):
+                dx, dy = step(path, i)
+                self.assertEqual(step(path, i+period), (dx, dy))
+                if path == 'orbit':
+                    self.assertTrue(3 <= (dx*dx + dy*dy)**.5 <= 5)
+                else:
+                    size = 4 if path == 'sweep' else 2
+                    self.assertEqual((dx, dy), (size if i < period//2 else -size, 0))
+                x, y = x+dx, y+dy
+                self.assertTrue(375 < x < 450 and 0 < y < 360)
+            self.assertEqual((x, y), (395, 192))
+        with self.assertRaises(ValueError):
+            step('unknown', 0)
+
+    def test_gaps_ignore_warmup_one_poll_changes_and_partial_endpoints(self):
+        measure = self.timing()['visible_rgb']
+        with TemporaryDirectory() as work:
+            path = Path(work)/'observed'
+            # The first confirmed image sets the baseline. The next three
+            # changes give two complete gaps of 250 and 350 ms.
+            samples = [(100, 8), (900, 8), (1010, 1), (1020, 1),
+                       (1290, 2), (1300, 2), (1400, 4), (1540, 3),
+                       (1550, 3), (1890, 5), (1900, 5), (2010, 6)]
+            path.write_text('us hash red green blue\n' + ''.join(
+                f'{ms*1000} {n:016x} 0 0 50\n' for ms, n in samples))
+            motion = measure(path, seconds=1, warmup=1, minimum=0, report_gaps=True)
+            self.assertEqual(motion['changes'], 3)
+            self.assertEqual(motion['gaps'], dict(count=2, median_ms=300,
+                             p95_ms=350, longest_ms=350, over_250ms_end_us=[900000]))
+
     def test_texture_input_stays_outside_observed_region_and_checks_replies(self):
         drag = self.timing()['drag']
         lab = Mock()
@@ -528,11 +562,12 @@ class GraphicsDisplayTests(unittest.TestCase):
                                                        '25', '--gears'])
             guest.monitor.assert_not_called()
             process.poll.return_value = None
+            guest.lab.args.shuttle_path = 'orbit'
             drag = Mock(side_effect=ValueError('bad acknowledgement'))
             with patch.dict(observe.__globals__, drag=drag):
                 with self.assertRaisesRegex(ValueError, 'bad acknowledgement'):
                     observe(*args, rate=24)
-            drag.assert_called_once_with(guest.lab, rate=24, seconds=24)
+            drag.assert_called_once_with(guest.lab, rate=24, seconds=24, path='orbit')
             process.kill.assert_called_once()
             self.assertEqual([call.args[0] for call in guest.monitor.call_args_list],
                              ['ps2 mouse 0 0 1', 'ps2 mouse 0 0 0'])
