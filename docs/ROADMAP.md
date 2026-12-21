@@ -848,6 +848,7 @@ SCSI into native xdm and pass authenticated 4Dwm and ctwm sessions.
 - [x] Connect indirect GLX to IMPACT on the emulated Octane. Check colour and depth reads, covered windows, moves, real application launches and over 20 visible FPS in [Inventor Maze on both releases](results/2026-12-18-octane-glx.md).
 - [x] Check [source-alpha blending, High IMPACT texture mapping and software fallback](results/2026-12-19-octane-materials.md) on both releases. Run the SGI Inventor, Performer and Octane demos from Icon Catalog.
 - [x] [Profile OctaneIntro and Shuttle](results/2026-12-19-octane-scenes.md) against original IRIX and identify where each demo falls back to software.
+- [x] [Keep complete 3D windows on IMPACT](results/2026-12-21-octane-resident.md) until the CPU needs their pixels. Check mapped reads, partial writes, coverage, window moves, the VC3 pointer and fallback on both Octane release lines.
 - [x] Submit [Shuttle on High IMPACT](results/2026-12-20-octane-pipeline.md#shuttle) with a single ordered scene and retain matching textures between frames. Verify depth, blending, edited textures and Solid IMPACT fallback.
 - [ ] Measure Rendo's volume rendering against original IRIX and investigate SGI texture colour tables, mipmapped and alpha-tested scenes. Physical Octane geometry startup and firmware remain separate work.
 - [ ] Investigate [VPro on Octane and Octane2](SGI-DRIVER-REFERENCES.md#octane-and-octane2-with-vpro) as a separate Odyssey target. Start with XIO detection, a visible rectangle, 2D uploads and the cursor.

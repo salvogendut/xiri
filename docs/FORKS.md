@@ -114,6 +114,14 @@ read-only M4a kernel.
 (`c7ade7a0880`) adds a separate [HQ4 DMA diagnostic](results/2026-12-18-octane-hq4-dma.md).
 Only the opt-in `XIRI_IP30_HQ4_DMA` configuration uses the test code.
 
+For [on-demand readback and the VC3 pointer](results/2026-12-21-octane-resident.md)
+pair [NetBSD PR 32](https://github.com/salvogendut/NetBSD-xiri/pull/32)
+at `069f2fd9e34` with the wsfb driver at Xiri `8254101f`. Both desktop
+releases retain the local GLX transport from Xiri PR 44 and NetBSD
+PR 31. The December 21 upstream check found `6fdbccc3` already in
+[IRIS PR 22](https://github.com/salvogendut/iris/pull/22) at `54a7fb22`.
+The comparison uses that build for both CPU and Vulkan rasterization.
+
 ## IRIS upstream updates
 
 The December 20 desktop lighting cycle rechecked

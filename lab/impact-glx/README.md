@@ -462,6 +462,9 @@ python3 "$lab/compare-shuttle.py" "$work/control-poses" "$work/candidate-poses"
 
 ### Keeping complete frames on IMPACT
 
+See the [desktop comparison and launch commands](../../docs/results/2026-12-21-octane-resident.md)
+for the two release lines.
+
 Build wsfb with the matching NetBSD `hq4io.h`. On an eligible swap
 the driver sets `HQ4_FRAME_DEFER`. An older kernel returns `EINVAL`
 before drawing. The driver retries the original version once and
@@ -513,7 +516,7 @@ On the paired IP30 kernel, the VC3 adds two-colour pointers up to
 32 by 32 pixels at scanout. Dragging over a 3D window then needs no
 software save of the pixels beneath the pointer. Xorg can still use
 its software cursor for larger or unsupported shapes and on older
-kernels. To force a comparison, add `Option "SWCursor" "true"` to
+kernels. To force a comparison, add `Option "HWCursor" "false"` to
 the wsfb device section of `/usr/local/share/xiri/xorg.conf` and
 restart Xorg.
 
