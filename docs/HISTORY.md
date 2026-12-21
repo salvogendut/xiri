@@ -4,6 +4,14 @@ For the current installation and launch commands, see the [image guide](XIRI-IMA
 The [roadmap](ROADMAP.md) tracks outstanding work and the [results directory](results/)
 holds measurements and screenshots for individual builds.
 
+## December 21, 2026
+
+The [XScreenSaver lab](results/2026-12-21-xscreensaver.md) runs ten native
+NetBSD GLX programs in windows on the 4Dwm desktop. It checks visible motion
+and records Octane GE11 counters separately. The cross build corrects PNG
+texture byte order on big-endian MIPS. The normal desktop screen saver and
+lock settings stay unchanged.
+
 ## December 20, 2026
 
 The [next Octane build](results/2026-12-20-octane-raster.md) skips

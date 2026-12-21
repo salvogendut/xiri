@@ -1,0 +1,14 @@
+#!/bin/sh
+# Launch one native client from a mounted CD or its extracted directory.
+set -eu
+cd "$(dirname "$0")"
+case "${1:-}" in
+    gears|pipes|morph3d|superquadrics|rubik|cage|stairs|moebius|hypertorus|glmatrix) ;;
+    *) echo "usage: sh run <demo> [options]" >&2
+       echo "gears pipes morph3d superquadrics rubik cage stairs moebius hypertorus glmatrix" >&2
+       exit 2 ;;
+esac
+demo=$1
+shift
+export LIBGL_ALWAYS_INDIRECT=1
+exec "./$demo" -window -geometry 320x320 -no-fps "$@"

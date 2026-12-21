@@ -1,0 +1,10 @@
+--- a/hacks/xlockmore.c
++++ b/hacks/xlockmore.c
+@@ -59 +59 @@
+-  ya_rand_init (0);
++  ya_rand_init (617);
+--- a/hacks/screenhack.c
++++ b/hacks/screenhack.c
+@@ -1034 +1034 @@
+-  ya_rand_init (0);
++  ya_rand_init (617);

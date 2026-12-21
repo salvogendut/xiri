@@ -1,0 +1,407 @@
+{
+  "emulator": "6377124f",
+  "emulator_sha256": "e768a45c86468e23abbb8c6296b20d0b7646c5ba4e86ffbbba92669dc7b67da5",
+  "xiri": "b898a6c22b1ceac061d4c83685e64c1451ef5185",
+  "netbsd": "4fb6643ced2ee8f245735ba24f316ff304228869",
+  "seed": 617,
+  "delay": 0,
+  "window": [
+    320,
+    320
+  ],
+  "sample_area": [
+    300,
+    300
+  ],
+  "seconds": 14,
+  "boot_order": [
+    "matchedGE30",
+    "matchedStock30",
+    "matchedStock22",
+    "matchedGE22"
+  ],
+  "sha256": {
+    "clients.tgz": "17ead9a035d9dea31bb335035c56f568e4649107b8e39fd68dc34055ff036dc4",
+    "xscreensaver-6.17-sgimips.iso": "f1243105c7ff144184039996202d8052b0ae111a10352b0e7ee7c9ecb08a0d6f",
+    "disc/source/fixed-scenes.patch": "2321c3afe206216c83ce7216ae1b96ebc411584c15a26dcd7540b6de5f31144f",
+    "disc/gears": "85037d4de159b97765ea8ca7bf268ccbaf7f57c99f61f7b1c675190e5e6a00d4",
+    "disc/stairs": "93e2b6c63077b3115fd653269764348fcd61dbeaa091fe4621a4adad8203856c",
+    "disc/morph3d": "95a692e1378204974b0abe2c2305743be93ce65ce62317df6a8a1ba648156989"
+  },
+  "boots": {
+    "matchedGE30": {
+      "release": "6.5.30",
+      "board": "high",
+      "inputs": {
+        "iris.toml": "6726c44cdcfd7eb543a151e8dcd2a1d7dc715d7be2a89346276e9bb5abc0b3e9",
+        "flash.bin": "9cc810faa44fb96050108fe23d8d1a2c03e76138310535e63076c5353fdf9431",
+        "nvram.bin": "91b46feb534794104cd1861c92e640da39c8f0f2073b7034465d3b96c2c6cdcd",
+        "netbsd-xiri.chd": "ff41bf599f3d653af74689e946cfc78464f34791d3eeda2512b5b9b59d8257df"
+      },
+      "iso": "f1243105c7ff144184039996202d8052b0ae111a10352b0e7ee7c9ecb08a0d6f",
+      "tests": {
+        "gears": {
+          "samples": 3446,
+          "changes": 18,
+          "seconds": 14,
+          "origin": [
+            462,
+            322
+          ],
+          "different": 37859,
+          "ge": {
+            "frames": 19,
+            "triangles": 203834,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          },
+          "moving": true,
+          "trace_sha256": "8d697a056e3cd0160cd44567d5fc3f8f7402ff848b347a691555d3a54baa74fb"
+        },
+        "stairs": {
+          "samples": 3441,
+          "changes": 92,
+          "seconds": 14,
+          "origin": [
+            462,
+            322
+          ],
+          "different": 868,
+          "ge": {
+            "frames": 99,
+            "triangles": 109595,
+            "blended": 0,
+            "textured": 9504,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 99
+          },
+          "moving": true,
+          "trace_sha256": "ffe2cb962b25a3d74a6aca4128268d0cf0ee1f9e1528e60dba4816dcfd47b5f9"
+        },
+        "morph3d": {
+          "samples": 3441,
+          "changes": 88,
+          "seconds": 14,
+          "origin": [
+            462,
+            322
+          ],
+          "different": 3193,
+          "ge": {
+            "frames": 96,
+            "triangles": 161404,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          },
+          "moving": true,
+          "trace_sha256": "ddb70e0afbe75d6663c2ad8f39506f01e9858a90bf92cdc7f5efb7df7230ba77"
+        }
+      },
+      "failures": [],
+      "stock": false,
+      "no_delay": true,
+      "fixed_scenes": true,
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true
+    },
+    "matchedStock30": {
+      "release": "6.5.30",
+      "board": "high",
+      "inputs": {
+        "iris.toml": "6726c44cdcfd7eb543a151e8dcd2a1d7dc715d7be2a89346276e9bb5abc0b3e9",
+        "flash.bin": "9cc810faa44fb96050108fe23d8d1a2c03e76138310535e63076c5353fdf9431",
+        "nvram.bin": "91b46feb534794104cd1861c92e640da39c8f0f2073b7034465d3b96c2c6cdcd",
+        "netbsd-xiri.chd": "ff41bf599f3d653af74689e946cfc78464f34791d3eeda2512b5b9b59d8257df"
+      },
+      "iso": "f1243105c7ff144184039996202d8052b0ae111a10352b0e7ee7c9ecb08a0d6f",
+      "tests": {
+        "gears": {
+          "samples": 3439,
+          "changes": 16,
+          "seconds": 14,
+          "origin": [
+            462,
+            322
+          ],
+          "different": 27521,
+          "ge": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          },
+          "moving": true,
+          "trace_sha256": "059b9b39b208968c516b5fb886f932a31bf584d1f6868e986036060f7730bfc4"
+        },
+        "stairs": {
+          "samples": 3443,
+          "changes": 36,
+          "seconds": 14,
+          "origin": [
+            462,
+            322
+          ],
+          "different": 940,
+          "ge": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          },
+          "moving": true,
+          "trace_sha256": "b53bc24931571ac5a051075d9f078d1bcc43d85eab3f61a8c76a7770a05c6f4b"
+        },
+        "morph3d": {
+          "samples": 3441,
+          "changes": 84,
+          "seconds": 14,
+          "origin": [
+            462,
+            322
+          ],
+          "different": 3115,
+          "ge": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          },
+          "moving": true,
+          "trace_sha256": "ef316676ecf8536048f163ae8101ba296bf540ce97b5ad0f0a8740558a7bdbe3"
+        }
+      },
+      "failures": [],
+      "stock": true,
+      "no_delay": true,
+      "fixed_scenes": true,
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true
+    },
+    "matchedStock22": {
+      "release": "6.5.22",
+      "board": "high",
+      "inputs": {
+        "iris.toml": "9066be45c84b227e4c62d3ca77089a10ef413f717e1d207b60e160fecaa500ba",
+        "flash.bin": "9cc810faa44fb96050108fe23d8d1a2c03e76138310535e63076c5353fdf9431",
+        "nvram.bin": "3937d19f28ded0620fe75c69c24880db391e6191dad227ef08d02f349cc85d53",
+        "netbsd-xiri.chd": "47184329524cd013d503149a4bfb281ff2d01b42d3ef6d7e29e17601732c47cb"
+      },
+      "iso": "f1243105c7ff144184039996202d8052b0ae111a10352b0e7ee7c9ecb08a0d6f",
+      "tests": {
+        "gears": {
+          "samples": 3439,
+          "changes": 17,
+          "seconds": 14,
+          "origin": [
+            462,
+            322
+          ],
+          "different": 37082,
+          "ge": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          },
+          "moving": true,
+          "trace_sha256": "718fbd7a0381077be7109d52812e93b8cec89646785c19b80f5ba3e693bd0ea7"
+        },
+        "stairs": {
+          "samples": 3447,
+          "changes": 41,
+          "seconds": 14,
+          "origin": [
+            462,
+            322
+          ],
+          "different": 927,
+          "ge": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          },
+          "moving": true,
+          "trace_sha256": "1ebc07f3e486f20d83ff71756008c673ad810124384461643f210c31e6c39ce7"
+        },
+        "morph3d": {
+          "samples": 3437,
+          "changes": 86,
+          "seconds": 14,
+          "origin": [
+            462,
+            322
+          ],
+          "different": 3158,
+          "ge": {
+            "frames": 0,
+            "triangles": 0,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          },
+          "moving": true,
+          "trace_sha256": "216d524ae6d72f529010232c20a875422a6ce7422ad1e827581d25d96792f556"
+        }
+      },
+      "failures": [],
+      "stock": true,
+      "no_delay": true,
+      "fixed_scenes": true,
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true
+    },
+    "matchedGE22": {
+      "release": "6.5.22",
+      "board": "high",
+      "inputs": {
+        "iris.toml": "9066be45c84b227e4c62d3ca77089a10ef413f717e1d207b60e160fecaa500ba",
+        "flash.bin": "9cc810faa44fb96050108fe23d8d1a2c03e76138310535e63076c5353fdf9431",
+        "nvram.bin": "3937d19f28ded0620fe75c69c24880db391e6191dad227ef08d02f349cc85d53",
+        "netbsd-xiri.chd": "47184329524cd013d503149a4bfb281ff2d01b42d3ef6d7e29e17601732c47cb"
+      },
+      "iso": "f1243105c7ff144184039996202d8052b0ae111a10352b0e7ee7c9ecb08a0d6f",
+      "tests": {
+        "gears": {
+          "samples": 3442,
+          "changes": 19,
+          "seconds": 14,
+          "origin": [
+            462,
+            322
+          ],
+          "different": 36705,
+          "ge": {
+            "frames": 21,
+            "triangles": 225342,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          },
+          "moving": true,
+          "trace_sha256": "68f0517f260e1092893b44fb6ef6855526c66c9ea15d25e197b456a8d64aee84"
+        },
+        "stairs": {
+          "samples": 3443,
+          "changes": 96,
+          "seconds": 14,
+          "origin": [
+            462,
+            322
+          ],
+          "different": 897,
+          "ge": {
+            "frames": 105,
+            "triangles": 116219,
+            "blended": 0,
+            "textured": 10080,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 105
+          },
+          "moving": true,
+          "trace_sha256": "00ec0609be658e7bd509a3bbdd298c6d0b6916ff0c2e717db3f65b430885d0fe"
+        },
+        "morph3d": {
+          "samples": 3446,
+          "changes": 82,
+          "seconds": 14,
+          "origin": [
+            462,
+            322
+          ],
+          "different": 3045,
+          "ge": {
+            "frames": 88,
+            "triangles": 150628,
+            "blended": 0,
+            "textured": 0,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 0
+          },
+          "moving": true,
+          "trace_sha256": "afa6e2bd9466939a66ccc4718cc0fc93d48602a40831b2062664675b1137ecf6"
+        }
+      },
+      "failures": [],
+      "stock": false,
+      "no_delay": true,
+      "fixed_scenes": true,
+      "clean": true,
+      "stopped": true,
+      "originals_unchanged": true
+    }
+  },
+  "same_renderer_across_releases": {
+    "GE": {
+      "gears": {
+        "unique_in_common": 6,
+        "longest_consistent_sequence": 6
+      },
+      "stairs": {
+        "unique_in_common": 93,
+        "longest_consistent_sequence": 93
+      },
+      "morph3d": {
+        "unique_in_common": 82,
+        "longest_consistent_sequence": 82
+      }
+    },
+    "Stock": {
+      "gears": {
+        "unique_in_common": 0,
+        "longest_consistent_sequence": 0
+      },
+      "stairs": {
+        "unique_in_common": 37,
+        "longest_consistent_sequence": 37
+      },
+      "morph3d": {
+        "unique_in_common": 85,
+        "longest_consistent_sequence": 85
+      }
+    }
+  }
+}
