@@ -919,9 +919,16 @@ sp_impact_objects(struct setup_context *s, const struct hq4_lighting *l,
          struct hq4_vertex *obj = &b->vertices[3 * n + k];
          obj->xyz[0] = obj->xyz[2] = 0;
          obj->xyz[1] = fui(CLAMP(1.0f - scale * (*v[k])[1], -1.0f, 1.0f));
-         memcpy(obj->rgb, src + p, sizeof(obj->rgb));
-         for (unsigned d = 0; d < 3; d++)
-            m->stq[k][d] = fui(src[3 - p + d]) ^ (flip ? 0x80000000u : 0);
+         /* Both triples are word aligned. Make that visible to the
+          * MIPS compiler so it can avoid unaligned byte-copy pairs. */
+         const float *position = src + p, *normal = src + (3 - p);
+         const uint32_t sign = flip ? 0x80000000u : 0;
+         obj->rgb[0] = fui(position[0]);
+         obj->rgb[1] = fui(position[1]);
+         obj->rgb[2] = fui(position[2]);
+         m->stq[k][0] = fui(normal[0]) ^ sign;
+         m->stq[k][1] = fui(normal[1]) ^ sign;
+         m->stq[k][2] = fui(normal[2]) ^ sign;
          m->alpha[k] = fui(1.0f);
          COPY_4V(saved->tri.v[k][0], sorted[k][0]);
          saved->tri.order[k] = sorted[k] == v[0] ? 0 : sorted[k] == v[1] ? 1 : 2;
