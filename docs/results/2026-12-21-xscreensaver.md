@@ -93,6 +93,64 @@ Hypertorus managed only one to four changes per run. It passes a basic
 motion check but moves very slowly. Pipes can spend several seconds
 creating display lists before drawing its first image.
 
+## Stock Mesa and High IMPACT on the same scenes
+
+In a separate [controlled comparison](../../lab/xscreensaver-glx/README.md#compare-the-same-scene-on-high-impact-and-stock-mesa)
+we ran one Octane at a time. We used the December 21 desktop disks
+with Xiri `b898a6c2` and NetBSD `4fb6643ced2`, the same IRIS
+`6377124f` executable, two raster threads and the same High IMPACT board
+for both renderers. The stock run selected the original Mesa and GLX
+modules on a disposable disk. The accelerated run used the private
+IMPACT implementation. We reversed the boot order for the second
+release.
+
+The clients used `-delay 0` and the same window positions. An early
+trial fixed the seed in `screenhack.c` but left the earlier
+`xlockmore_setup` call time-dependent. Because `ya_rand_init` adds to
+its state, the two runs could draw different models. We discarded those
+counts and rebuilt with seed 617 at **both** calls. Running the upstream
+generator in three fresh processes then produced identical sequences.
+
+The first frames can still differ because the observer starts after
+the window has drawn. The table counts visible changes during a
+**14-second** sample. The ratio divides the accelerated count by
+the stock count. There was one sample for each combination.
+
+| Client | 6.5.30 stock | IMPACT | Ratio | 6.5.22 stock | IMPACT | Ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| gears | 16 | 18 | 1.12× | 17 | 19 | 1.12× |
+| stairs | 36 | 92 | 2.56× | 41 | 96 | 2.34× |
+| morph3d | 84 | 88 | 1.05× | 86 | 82 | 0.95× |
+
+Stairs showed the clearest benefit. The High IMPACT counters recorded
+96 textured triangles and one resident texture reuse per submitted
+frame. The stock runs recorded zero geometry engine work. Gears and
+Morph3D reached the board, but their small count differences need
+longer runs before drawing conclusions about speed.
+
+The chosen Gears scene has a ring and several meshing gears. The
+6.5.30 accelerated run submitted 203,834 triangles over 19 frames,
+about 10,700 per frame. Morph3D changes the shape and normals of its
+surface, enables two lights and requests two-sided lighting and
+normalisation. Its board lighting counter stayed at zero. This makes
+the two clients useful for distinguishing the cost of geometry
+submission from that of lighting and work inside the application.
+
+Across the two stock boots, the observer found 37 consecutive matching
+sample hashes in Stairs and 85 in Morph3D. In Gears both boots drew
+the same ring and gear assembly at different angles, with no identical
+sample hashes. On the two IMPACT boots the longest matching sequences
+were 93 samples for Stairs, 82 for Morph3D and six for Gears. The
+observer compares alternating rows and columns
+inside the window. They cannot establish pixel identity over the entire
+frame.
+
+The [comparison data](2026-12-21-xscreensaver-pairs.json) includes
+the image, binary and trace hashes, draw counters and independent
+pixel differences. Both boots for each release used identical disk
+and firmware hashes. The ordinary CD still chooses a random seed and
+uses the clients' normal delays.
+
 ## What had to change
 
 * **PNG byte order.** The original GLMatrix showed blue fragments on
