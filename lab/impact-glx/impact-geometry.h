@@ -62,6 +62,46 @@ impact_project(float *win, const float *pos, const float (*c)[4],
    return true;
 }
 
+/* The exact two-light program and the packed eight-word layout have
+ * already been checked. Process adjacent strips together, retaining each
+ * corner's own ST even when a seam shares a normal and position. */
+static bool
+impact_two_light_strips(struct draw_context *draw, const float *base,
+                        const float (*c)[4], float (*out)[4], unsigned count)
+{
+   const struct pipe_viewport_state *vp = &draw->viewports[0];
+   const struct pipe_vertex_element *e = draw->pt.vertex_element;
+   const unsigned p = e[0].src_offset / 4, n = e[1].src_offset / 4;
+   const unsigned t = e[2].src_offset / 4;
+   const boolean clamp = draw->rasterizer->clamp_vertex_color;
+   uint16_t seen[1024] = {0};
+
+   for (unsigned i = 0; i < count; ++i) {
+      const float *v = base + i * 8;
+      const float *normal = v + n;
+      float (*q)[4] = out + i * 3;
+      unsigned h = impact_hash3(normal) >> 22;
+      unsigned j = seen[h];
+      ASSIGN_4V(q[2], v[t], v[t + 1], 0.0f, 1.0f);
+      if (j && impact_equal3(normal, base + (j - 1) * 8 + n)) {
+         /* A fixed viewer and directional lights make the colour
+          * independent of position. */
+         COPY_4V(q[1], out[3 * (j - 1) + 1]);
+         if (impact_equal3(v + p, base + (j - 1) * 8 + p)) {
+            COPY_4V(q[0], out[3 * (j - 1)]);
+            continue;
+         }
+      } else {
+         transform_color(TRANSFORM_TWO_LIGHTS_TEX, normal, c, clamp, q[1]);
+      }
+      seen[h] = i + 1;
+      float pos[4] = { v[p], v[p + 1], v[p + 2], 1.0f };
+      if (!impact_project(q[0], pos, c, vp))
+         return false;
+   }
+   return true;
+}
+
 /* Smooth quads use the (0,1,3),(1,2,3) diagonal. Indexed triangles
  * arrive in their final order. Only consume a complete batch. */
 static bool

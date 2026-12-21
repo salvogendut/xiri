@@ -712,7 +712,7 @@
        return false;
     float (*out)[4] = r->map_vertices(r);
     if (!out) {
-@@ -108,44 +156,148 @@
+@@ -108,44 +156,129 @@
     const struct pipe_vertex_element *e = draw->pt.vertex_element;
     const unsigned step = draw->pt.vertex_buffer[0].stride / sizeof(float);
     bool complete = true;
@@ -827,40 +827,21 @@
 +      complete = point_batch(draw, input, out, constants, count);
 +      if (complete)
 +         point_trace(evs);
++   } else if (runs && evs->kind == TRANSFORM_TWO_LIGHTS_TEX) {
++      complete = impact_two_light_strips(draw, input, constants, out, count);
++      if (complete && evs->trace_batches) {
++         static bool reported;
++         if (!reported) {
++            fprintf(stderr, "IMPACT GLX two-light strips active\n");
++            reported = true;
++         }
++      }
 +   } else {
-+      uint16_t seen[512];
-+      if (runs)
-+         memset(seen, 0, sizeof(seen));
-+      const float *first = input;
 +      const float *last = NULL;
 +      float lit[4];
 +      for (unsigned i = 0; i < count; ++i, input += step) {
 +         const float *pos = input + e[0].src_offset / sizeof(float);
 +         float *p = out[i * slots];
-+         if (runs && slots == 3) {
-+            unsigned off = e[1].src_offset / sizeof(float);
-+            const float *normal = input + off;
-+            /* Shared edges can have different texture coordinates. */
-+            unsigned slot = impact_hash3(normal) >> 23;
-+            unsigned j = seen[slot];
-+            if (j) {
-+               const float *prev = first + step * (j - 1);
-+               if (impact_equal3(normal, prev + off)) {
-+                  /* Two directional lights and a fixed viewer depend
-+                   * only on the normal. Keep each vertex's own ST. */
-+                  if (impact_equal3(pos, prev + e[0].src_offset / sizeof(float))) {
-+                     COPY_4V(p, out[(j - 1) * 3]);
-+                     COPY_4V(out[i * 3 + 1], out[(j - 1) * 3 + 1]);
-+                     const float *st = input + e[2].src_offset / sizeof(float);
-+                     ASSIGN_4V(out[i * 3 + 2], st[0], st[1], 0.0f, 1.0f);
-+                     continue;
-+                  }
-+                  COPY_4V(lit, out[(j - 1) * 3 + 1]);
-+                  last = normal;
-+               }
-+            }
-+            seen[slot] = i + 1;
-+         }
 +         for (unsigned k = 0; k < 4; ++k) {
 +            float t = pos[0] * constants[0][k];
 +            t = pos[1] * constants[1][k] + t;
@@ -899,7 +880,7 @@
     }
     if (complete && evs->audit) {
        /* Run the ordinary path as well. Compare the packed output after
-@@ -162,9 +314,36 @@
+@@ -162,9 +295,36 @@
        }
        complete = false;
     }
@@ -939,7 +920,7 @@
     r->release_vertices(r);
     return complete;
  }
-@@ -189,5 +368,6 @@
+@@ -189,5 +349,6 @@
     evs->expected_count = 0;
     unsigned n = ++evs->checked_batches;
     if (!(n & (n - 1)))
