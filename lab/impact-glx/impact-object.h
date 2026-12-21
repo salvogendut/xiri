@@ -7,7 +7,6 @@
 #include <stdint.h>
 #include "hq4io.h"
 
-struct draw_stage;
 struct pipe_context;
 struct setup_context;
 struct vbuf_render;
@@ -16,7 +15,6 @@ struct vbuf_render;
  * A two-sided shader with identical products can use that layout too. */
 #define IMPACT_LIGHT_VECTORS 25
 
-bool impact_vbuf_idle(struct draw_stage *);
 bool impact_projection(struct pipe_context *, const float (*)[4],
                        const float (*)[4], uint32_t *);
 struct setup_context *sp_impact_setup(struct vbuf_render *);
