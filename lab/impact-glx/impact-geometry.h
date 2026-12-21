@@ -1,20 +1,7 @@
 /* Private IP30 routines included by vertex-batch.h after the exact
- * Mesa fixed-function program matcher. Caches live for one draw only.
- * A hash selects a candidate. Only bit-identical input can be reused. */
+ * Mesa fixed-function program matcher. */
 #include "impact-limits.h"
-
-static inline uint32_t
-impact_hash3(const float *v)
-{
-   return (fui(v[0]) ^ (fui(v[1]) << 2) ^ (fui(v[2]) << 3)) * 0x9e3779b9u;
-}
-
-static inline bool
-impact_equal3(const float *a, const float *b)
-{
-   return fui(a[0]) == fui(b[0]) && fui(a[1]) == fui(b[1]) &&
-          fui(a[2]) == fui(b[2]);
-}
+#include "impact-mesh.h"
 
 /* Use the draw pipeline's operand order. Reversing the subtraction
  * or testing a negated comparison can change almost-flat faces. */
@@ -59,6 +46,46 @@ impact_project(float *win, const float *pos, const float (*c)[4],
    for (unsigned k = 0; k < 3; ++k)
       win[k] = win[k] * inv * vp->scale[k] + vp->translate[k];
    win[3] = inv;
+   return true;
+}
+
+/* The exact two-light program and the packed eight-word layout have
+ * already been checked. Process adjacent strips together, retaining each
+ * corner's own ST even when a seam shares a normal and position. */
+static bool
+impact_two_light_strips(struct draw_context *draw, const float *base,
+                        const float (*c)[4], float (*out)[4], unsigned count)
+{
+   const struct pipe_viewport_state *vp = &draw->viewports[0];
+   const struct pipe_vertex_element *e = draw->pt.vertex_element;
+   const unsigned p = e[0].src_offset / 4, n = e[1].src_offset / 4;
+   const unsigned t = e[2].src_offset / 4;
+   const boolean clamp = draw->rasterizer->clamp_vertex_color;
+   uint16_t seen[1024] = {0};
+
+   for (unsigned i = 0; i < count; ++i) {
+      const float *v = base + i * 8;
+      const float *normal = v + n;
+      float (*q)[4] = out + i * 3;
+      unsigned h = impact_hash3(normal) >> 22;
+      unsigned j = seen[h];
+      ASSIGN_4V(q[2], v[t], v[t + 1], 0.0f, 1.0f);
+      if (j && impact_equal3(normal, base + (j - 1) * 8 + n)) {
+         /* A fixed viewer and directional lights make the colour
+          * independent of position. */
+         COPY_4V(q[1], out[3 * (j - 1) + 1]);
+         if (impact_equal3(v + p, base + (j - 1) * 8 + p)) {
+            COPY_4V(q[0], out[3 * (j - 1)]);
+            continue;
+         }
+      } else {
+         transform_color(TRANSFORM_TWO_LIGHTS_TEX, normal, c, clamp, q[1]);
+      }
+      seen[h] = i + 1;
+      float pos[4] = { v[p], v[p + 1], v[p + 2], 1.0f };
+      if (!impact_project(q[0], pos, c, vp))
+         return false;
+   }
    return true;
 }
 
@@ -188,12 +215,38 @@ impact_relight(const float (*c)[4], const uint32_t *position,
    point_colors(c, pos, n, false, true, v);
 }
 
+/* Only the connectivity survives a change of view. A recycled address
+ * can predict an old link, so validate the current position words first.
+ * Never share a projected vertex or a normal across draws. */
+bool
+impact_project_mesh(struct impact_mesh *mesh, const float *position,
+                    const float (*c)[4], const struct pipe_viewport_state *vp,
+                    float (*out)[4], unsigned count, bool *reused)
+{
+   bool hit;
+   const uint16_t *links = impact_links(mesh, position, count, &hit);
+   bool shared = false;
+   for (unsigned i = 0; i < count; ++i) {
+      unsigned j = impact_previous(links, position, i);
+      if (j) {
+         COPY_4V(out[i], out[j - 1]);
+         shared = true;
+      } else {
+         const float *v = position + i * 6;
+         float pos[4] = {v[0], v[1], v[2], 1.0f};
+         if (!impact_project(out[i], pos, c, vp))
+            return false;
+      }
+   }
+   *reused = hit && shared;
+   return true;
+}
+
 static bool
 impact_objects(struct draw_context *draw, const float *base,
                const float (*src)[4], float (*out)[4], unsigned count,
                bool both, const uint16_t *idx, unsigned fetch)
 {
-   const struct pipe_viewport_state *vp = &draw->viewports[0];
    const struct pipe_rasterizer_state *rs = draw->rasterizer;
    struct setup_context *s = sp_impact_setup(draw->render);
    struct hq4_lighting l;
@@ -231,21 +284,15 @@ impact_objects(struct draw_context *draw, const float *base,
       for (unsigned i = 0; i < count; ++i)
          if (idx[i] >= fetch)
             return false;
-   /* A seam may change the normal without changing where the point
-    * lands. Compare all position bits before sharing a projection. */
-   uint16_t seen[256] = {0};
-   for (unsigned i = 0; i < fetch; ++i) {
-      const float *v = base + i * 6 + p;
-      unsigned slot = impact_hash3(v) >> 24;
-      unsigned j = seen[slot];
-      if (j && impact_equal3(v, base + (j - 1) * 6 + p)) {
-         COPY_4V(out[i], out[j - 1]);
-         continue;
+   bool reused = false;
+   bool queued = sp_impact_objects(s, &l, c, base, p, out, fetch, count,
+                                   both, idx, &reused);
+   if (queued && reused && exec_vertex_shader(draw->vs.vertex_shader)->trace_batches) {
+      static bool reported;
+      if (!reported) {
+         fprintf(stderr, "IMPACT GLX mesh reuse active\n");
+         reported = true;
       }
-      seen[slot] = i + 1;
-      float pos[4] = {v[0], v[1], v[2], 1.0f};
-      if (!impact_project(out[i], pos, c, vp))
-         return false;
    }
-   return sp_impact_objects(s, &l, c, base, p, out, count, both, idx);
+   return queued;
 }

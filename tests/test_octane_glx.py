@@ -33,6 +33,9 @@ class VectorDispatchTests(unittest.TestCase):
     def test_impact_color_packing_and_clip_boundaries(self):
         self.run_check('check-words')
 
+    def test_mesh_links_validate_the_current_draw(self):
+        self.run_check('check-mesh')
+
     def test_strip_restart_boundaries_and_fallback(self):
         self.run_check('check-strips')
 

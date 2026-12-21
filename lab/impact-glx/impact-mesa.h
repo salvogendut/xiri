@@ -6,6 +6,7 @@
 #include "impact-object.h"
 #include "impact-texture.h"
 #include "impact-words.h"
+#include "impact-mesh.h"
 
 struct impact_primitive {
    struct edge major, bottom, top;
@@ -33,6 +34,7 @@ struct impact_batch {
    struct {
       struct hq4_lighting state[HQ4_MAX_LIGHTING];
       float shader[HQ4_MAX_LIGHTING][IMPACT_LIGHT_VECTORS][4];
+      struct impact_mesh mesh;
    } *objects;
    struct hq4_material *materials;
    struct pipe_resource *source[HQ4_SCENE_TEXTURES];
@@ -841,8 +843,8 @@ impact_same_product(const float (*c)[4], const struct hq4_lighting *l)
 bool
 sp_impact_objects(struct setup_context *s, const struct hq4_lighting *l,
                   const float (*c)[4], const float *base, unsigned p,
-                  const float (*pos)[4], unsigned count, bool both,
-                  const uint16_t *idx)
+                  float (*pos)[4], unsigned fetch, unsigned count,
+                  bool both, const uint16_t *idx, bool *reused)
 {
    struct softpipe_context *sp = s->softpipe;
    const struct pipe_framebuffer_state *fb = &sp->framebuffer;
@@ -867,11 +869,16 @@ sp_impact_objects(struct setup_context *s, const struct hq4_lighting *l,
    if (!b || uniform || coord >= 0 || !impact_reserve(b, tris))
       return false;
    if (!b->objects) {
-      b->objects = malloc(sizeof(*b->objects));
+      /* Share one bounded table across the drawable's lit programs.
+       * Its lifetime is that of the existing software replay state. */
+      b->objects = calloc(1, sizeof(*b->objects));
       if (!b->objects)
          return false;
       b->draw.lighting = (uintptr_t)b->objects->state;
    }
+   /* Defer vertex work until this state can actually use IMPACT. */
+   if (!impact_project_mesh(&b->objects->mesh, base + p, c, vp, pos, fetch, reused))
+      return false;
    unsigned index = b->draw.count;
    const size_t size = sizeof(b->objects->shader[0]);
    if (!index || memcmp(b->objects->shader[index - 1], c, size) ||

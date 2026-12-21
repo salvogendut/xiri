@@ -7,7 +7,9 @@
 #include <stdint.h>
 #include "hq4io.h"
 
+struct impact_mesh;
 struct pipe_context;
+struct pipe_viewport_state;
 struct setup_context;
 struct vbuf_render;
 
@@ -20,9 +22,12 @@ bool impact_projection(struct pipe_context *, const float (*)[4],
 struct setup_context *sp_impact_setup(struct vbuf_render *);
 bool sp_impact_groups(struct setup_context *, const float (*)[4],
                       const uint16_t *, unsigned, unsigned);
+bool impact_project_mesh(struct impact_mesh *, const float *, const float (*)[4],
+                         const struct pipe_viewport_state *, float (*)[4],
+                         unsigned, bool *);
 bool sp_impact_objects(struct setup_context *, const struct hq4_lighting *,
                        const float (*)[4], const float *, unsigned,
-                       const float (*)[4], unsigned, bool, const uint16_t *);
+                       float (*)[4], unsigned, unsigned, bool, const uint16_t *, bool *);
 void impact_relight(const float (*)[4], const uint32_t *, const uint32_t *,
                     float (*)[4]);
 

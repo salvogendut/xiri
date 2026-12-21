@@ -643,6 +643,12 @@ objects(Display *d, XVisualInfo *v, GLXContext ctx, Window win, Colormap map)
      * model-view matrix and light. Check both colour and depth. */
     const GLuint single = object_list(GL_FALSE), both = object_list(GL_TRUE);
     for (unsigned i = 0; i < 2; ++i) {
+        /* Revisit the same positions and crease normals from both sides.
+         * Force a fresh colour and depth comparison at each angle. */
+        object_draw(i ? both : single, i, 11);
+        readback(f);
+        object_draw(i ? both : single, i, 154);
+        readback(f);
         object_draw(i ? both : single, i, 19);
         glDeleteLists(i ? both : single, 1);
         glRotatef(22, 0, 0, 1);
