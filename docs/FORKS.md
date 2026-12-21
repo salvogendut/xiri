@@ -122,6 +122,15 @@ PR 31. The December 21 upstream check found `6fdbccc3` already in
 [IRIS PR 22](https://github.com/salvogendut/iris/pull/22) at `54a7fb22`.
 The comparison uses that build for both CPU and Vulkan rasterization.
 
+The [Octane geometry submission checks](results/2026-12-21-octane-submission.md)
+start from the merges of Xiri PR 46 (`9901980a`) and NetBSD PR 32
+(`e4f52259`). Pair Xiri Mesa `10d2bd22` with the IP30 kernel in
+[NetBSD PR 33](https://github.com/salvogendut/NetBSD-xiri/pull/33)
+at `51eaa1a6044`. The December 21 recheck of `techomancer/iris` found
+`6fdbccc3` already in IRIS PR 22. We kept `54a7fb22` for the CPU and
+Vulkan comparisons and `6377124f` for the native and three-boot checks.
+The geometry changes require no additional emulator patch.
+
 ## IRIS upstream updates
 
 The December 20 desktop lighting cycle rechecked

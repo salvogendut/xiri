@@ -460,6 +460,23 @@ python3 "$lab/compare-shuttle.py" "$work/control-poses" "$work/candidate-poses"
   page. No GLX client can program DMA or map registers through this
   interface.
 
+### Submitting lit triangles
+
+The [Octane geometry comparison](../../docs/results/2026-12-21-octane-submission.md)
+uses the existing version 4 lighting interface. The input consists of
+two word-aligned triples, XYZ and normal in either order. Mesa writes
+the six binary32 words directly to the existing records. Two-sided
+lighting toggles the sign bit on each normal component when needed.
+Mesa retains the sorted vertices for software replay.
+
+The [IP30 driver](https://github.com/salvogendut/NetBSD-xiri/blob/51eaa1a6044b1717f337bd71c69a804bdea22432/sys/arch/sgimips/dev/hq4_render.c)
+sends the validated normal and vertex commands in pairs of words.
+It reserves room for the worst case of 24 words per triangle within
+each 64-word burst. A repeated normal costs nothing within a group.
+Projected and textured triangles still use the buffered writer.
+Use `--shuttle-poses` followed by `compare-shuttle.py` to check the
+lit path. OctaneIntro exercises the textured path without GE lighting.
+
 ### Keeping complete frames on IMPACT
 
 See the [desktop comparison and launch commands](../../docs/results/2026-12-21-octane-resident.md)
