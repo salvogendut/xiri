@@ -18,6 +18,30 @@ def check_present(lab, ci, out, board):
             raise ValueError(f'presentation failed: {match[0]}')
         return match
 
+    def scanout(path, sample, expected):
+        deadline = time.monotonic() + 5
+        observed = None
+        while time.monotonic() < deadline:
+            reply = subprocess.run([ci, '--json', '--socket', lab.socket_path,
+                                    'screenshot', path], check=True, timeout=10,
+                                   capture_output=True, text=True)
+            if json.loads(reply.stdout).get('fresh') is True:
+                with Image.open(path) as raw:
+                    rgb = raw.convert('RGB')
+                observed = sample(rgb)
+                if observed == expected:
+                    return rgb
+            time.sleep(.10)
+        raise ValueError(f'{path.name} display {observed} != expected {expected}')
+
+    def digest(rgb):
+        data = bytearray(rgb.tobytes('raw', 'XRGB'))
+        data[::4] = bytes(len(data)//4)
+        return hashlib.sha256(data).hexdigest()
+
+    def store_pixels(rgb):
+        return rgb.getpixel((1279, 1023)), rgb.getpixel((323, 322))
+
     wait('IP30_FP_DELAY_PASS')
     wait('HQ4_REJECT_PASS')
     cases = []
@@ -29,31 +53,23 @@ def check_present(lab, ci, out, board):
     if tram:
         order.extend(range(9, 14))
     order.extend([17, 18])
+    colours = ((24, 64, 98), (72, 96, 114), (120, 128, 130))
     for i in order:
         x, y, w, h = windows[i]
         if i == 5:
             wait(f'HQ4_TRAM {int(tram)}')
             if not tram:
                 continue
+        if i == 17:
+            # Observe the two aliases before the guest hashes the framebuffer.
+            for j, colour in enumerate(colours):
+                wait(f'HQ4_STORE {j}')
+                scanout(out / f'store-{j}.png', store_pixels, (colour, (255, 255, 255)))
+                lab.send('continue')
         match = wait(fr'FRAME {i} ([0-9a-f]{{8}}) ([0-9a-f]{{8}}) ([0-9a-f]{{8}}) ([0-9a-f]{{64}})')
         path = out / f'present-{i}.png'
-        deadline = time.monotonic() + 5
-        observed = None
-        while time.monotonic() < deadline:
-            reply = subprocess.run([ci, '--json', '--socket', lab.socket_path,
-                                    'screenshot', path], check=True, timeout=10,
-                                   capture_output=True, text=True)
-            if json.loads(reply.stdout).get('fresh') is True:
-                with Image.open(path) as raw:
-                    rgb = raw.convert('RGB')
-                data = bytearray(rgb.tobytes('raw', 'XRGB'))
-                data[::4] = bytes(len(data)//4)
-                observed = hashlib.sha256(data).hexdigest()
-                if observed == match[4]:
-                    break
-            time.sleep(.10)
-        if observed != match[4]:
-            raise ValueError(f'frame {i} display {observed} != mapped pixels {match[4]}')
+        observed = match[4]
+        rgb = scanout(path, digest, observed)
         near = (0, 255 if i in (1, 2) else 0, 255)
         samples = {(x, y): (0, 255, 0), (x+w//2, y+h//2): near,
                    (x+w//2, y+h-1): (255, 0, 0), (925, 222): (33, 53, 75)}
@@ -117,6 +133,14 @@ def check_present(lab, ci, out, board):
     if (transfers['deferred'] != 37 or transfers['superseded'] < 30 * 44 or
             not 0 < transfers['faults'] <= transfers['downloads']):
         raise ValueError(f'unexpected deferred readback counters {transfers}')
-    elapsed = int(re.search(r'PRESENT_MS (\d+)', lab.serial_text()[start:])[1])
+    log = lab.serial_text()[start:]
+    # Older kernels perform a full comparison on every worker pass.
+    skipped = re.search(r'(?m)^hq4fb0 GE skipped +(\d+) ', log)
+    if skipped:
+        transfers['skipped'] = int(skipped[1])
+        if not transfers['skipped']:
+            raise ValueError('no clean bands skipped during deferred presentation')
+    elapsed = int(re.search(r'PRESENT_MS (\d+)', log)[1])
     return dict(mapped_xrgb_sha256=cases, repeated_frames=30, milliseconds=elapsed, **transfers,
+                alias_stores=len(colours),
                 lit_triangles=1, source_alpha=True, tram=tram, loaded_images=loads, reused_images=reused)

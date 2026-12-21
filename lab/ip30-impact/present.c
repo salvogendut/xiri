@@ -37,15 +37,23 @@ static struct hq4_vertex scene[] = {
 };
 
 static void
+acknowledge(void)
+{
+	char input[24];
+
+	if (!fgets(input, sizeof(input), stdin))
+		errx(1, "no acknowledgement");
+}
+
+static void
 capture(const uint32_t *fb, const struct hq4_frame *f, int n)
 {
-	char digest[SHA256_DIGEST_STRING_LENGTH], input[24];
+	char digest[SHA256_DIGEST_STRING_LENGTH];
 	printf("FRAME %d %08x %08x %08x %s\n", n, fb[f->y * WIDTH + f->x],
 	    fb[(f->y + f->height / 2) * WIDTH + f->x + f->width / 2],
 	    fb[(f->y + f->height - 1) * WIDTH + f->x + f->width / 2],
 	    SHA256_Data((const uint8_t *)fb, SIZE, digest));
-	if (!fgets(input, sizeof(input), stdin))
-		errx(1, "no acknowledgement");
+	acknowledge();
 }
 
 /* Each channel except the last image repeats its high nibble. The
@@ -398,6 +406,21 @@ resident_window(int fd, uint32_t *fb)
 	if (original[first] != 0xff00 || original[first + 1] != 0xffbb33 ||
 	    original[first - 1] != 0x12579b)
 		errx(1, "partial write through alias");
+	/*
+	 * Leave the rest of the GE window unread. Alternate mappings on
+	 * the last page, waiting for scanout between stores. A full digest
+	 * here would first fault in the entire window and mask lost writes.
+	 */
+	const unsigned last = WIDTH * HEIGHT - 1;
+	uint32_t saved = original[last];
+	usleep(300000);
+	for (unsigned i = 0; i < 3; i++) {
+		volatile uint32_t *p = i == 1 ? alias : original;
+		p[last] = 0x184062 + i * 0x302010;
+		printf("HQ4_STORE %u\n", i);
+		acknowledge();
+	}
+	alias[last] = saved;
 	capture(fb, &f, 17);
 
 	/* Replace the window without reading it, then draw elsewhere.
