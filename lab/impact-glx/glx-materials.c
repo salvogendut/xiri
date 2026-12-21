@@ -495,24 +495,40 @@ strips(FILE *out, Display *d, XVisualInfo *v, GLXContext ctx, Window *win,
     }
     /* Repeated positions on adjacent quads have the same normal except
      * across a crease. Each face has its own texture coordinates. Force
-     * a rejection on the second triangle partway through the last run. */
+     * a rejection on the second triangle partway through pass 2. In a
+     * display list, collapse just the first or the second half of a quad.
+     * In particular, the first quad has no preceding triangle to reuse. */
     const GLfloat pos[] = { .1f, 0, 1.5f, 1 };
     const GLfloat xy[4][2] = { {0, 0}, {1, 0}, {1, 1}, {0, 1} };
-    for (int pass = 0; pass < 3; ++pass) {
+    for (int pass = 0; pass < 4; ++pass) {
         *win = drawable(d, v, ctx, map, *win);
         if (pass)
             glLightfv(GL_LIGHT1, GL_POSITION, pos);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        if (pass == 3)
+            glNewList(list, GL_COMPILE);
         glBegin(GL_QUADS);
         for (int i = 0; i < 192; ++i) {
             for (int j = 0; j < 4; ++j) {
                 GLfloat x = xy[j][0], y = xy[j][1];
                 glTexCoord2f(pass == 2 && i == 79 && j == 2 ? 65537.f : x, y);
                 glNormal3f(.6f, 0, i & 4 ? .8f : .4f);
+                if (pass == 3 && ((i % 7 == 0 && j == 1) || (i % 7 == 1 && j == 2)))
+                    x = 0;
                 glVertex3f((i%16 + x - 8) / 8.f, (i/16 + y - 6) / 6.f, 0);
             }
         }
         glEnd();
+        if (pass == 3) {
+            glEndList();
+            glCallList(list);
+            readback(out);
+            /* The same list must pick up a new filter on the next draw. */
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glCallList(list);
+        }
         readback(out);
     }
     glDeleteLists(list, 1);
