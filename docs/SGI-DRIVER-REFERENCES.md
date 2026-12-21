@@ -50,6 +50,12 @@ through the [NetBSD HQ4 driver](https://github.com/salvogendut/NetBSD-xiri/blob/
 IRIS interprets geometry commands directly. The Linux framebuffer work
 above covers 2D operations. Physical GE firmware startup remains untested.
 
+The [Octane GPU comparison](results/2026-12-21-octane-gpu.md)
+separates the emulated geometry engine, host rasterizer and window
+presenter. Its [optional diagnostic patch](../lab/impact-glx/hq4fb-timing.patch)
+measures how long the driver spends issuing commands, waiting and
+downloading pixels before a page flip.
+
 For texture uploads, compare [IRIS's HQ4 pixel state translation](https://github.com/techomancer/iris/blob/cd6fbc9be254e2b73fee14346568de28564deec2/src/dev/mgras/hq4.rs#L419-L433)
 with [`hq4_ge_upload`](https://github.com/salvogendut/NetBSD-xiri/blob/d02a50961c34933be1d1b2c89d91dfbc25f0f74d/sys/arch/sgimips/dev/hq4_render.c#L112-L139).
 The HQ4 blocks for transfer bounds, destination and element size are
