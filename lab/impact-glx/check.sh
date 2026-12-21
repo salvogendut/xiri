@@ -115,6 +115,13 @@ for mode in stock impact; do
             cmp "../stock/$file" "$file"
             sha256 "$file"
         done
+        # Exercise removal of the context before its window on disconnect.
+        # Alternate a live XID and an explicit destroy of the current context.
+        for run in 1 2 3 4 5; do
+            XIRI_DISCONNECT_PROBE=1 "$dir/glx-materials"
+            XIRI_DISCONNECT_PROBE=1 XIRI_DELETE_CURRENT=1 "$dir/glx-materials"
+        done
+        echo IMPACT_DISCONNECT_PASS
         echo IMPACT_READBACK_PASS
         "$dir/gamma-ramp"
         echo IMPACT_GAMMA_DEFAULT

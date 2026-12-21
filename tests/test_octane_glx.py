@@ -36,6 +36,67 @@ class VectorDispatchTests(unittest.TestCase):
     def test_strip_restart_boundaries_and_fallback(self):
         self.run_check('check-strips')
 
+    def test_demo_display_selection_and_fallback(self):
+        # Exercise the actual launcher without a running X server, a vendor
+        # executable or host X11 development headers.
+        with TemporaryDirectory() as work:
+            src = Path(work)
+            (src/'X11').mkdir()
+            (src/'X11/Xlib.h').write_text("""
+typedef struct { int unused; } Display;
+Display *XOpenDisplay(const char *);
+int XCloseDisplay(Display *);
+""")
+            (src/'check.c').write_text("""
+#include <assert.h>
+#define main demo_main
+#define getprogname test_progname
+const char *test_progname(void) { return "OctaneIntro"; }
+#include "launch-demo.c"
+#undef main
+
+static int allowed, opens, closes;
+static Display connection;
+Display *XOpenDisplay(const char *name) {
+    assert(!strcmp(name, "unix/:0"));
+    opens++;
+    return allowed ? &connection : NULL;
+}
+int XCloseDisplay(Display *d) {
+    assert(d == &connection);
+    closes++;
+    return 0;
+}
+static void check(const char *before, const char *after, int expected) {
+    assert(!setenv("DISPLAY", before, 1));
+    opens = closes = 0;
+    local_display();
+    assert(!strcmp(getenv("DISPLAY"), after));
+    assert(opens == expected && closes == (allowed && opens));
+}
+int main(void) {
+    const char *tcp = "127.0.0.1:0";
+    check(tcp, tcp, 0);
+    assert(!setenv("XIRI_SESSION_DIR", "/example", 1));
+    check(tcp, tcp, 1);
+    allowed = 1;
+    check(tcp, "unix:0", 1);
+    check("127.0.0.1:0.0", "unix:0", 1);
+    check("127.0.0.1:0.1", "127.0.0.1:0.1", 0);
+    check("localhost:10.0", "localhost:10.0", 0);
+    check("unix:0", "unix:0", 0);
+    assert(!setenv("XIRI_GLX_KEEP_DISPLAY", "1", 1));
+    check(tcp, tcp, 0);
+    return 0;
+}
+""")
+            program = src/'check'
+            subprocess.run(['cc', '-std=c99', '-D_POSIX_C_SOURCE=200809L',
+                            '-Wall', '-Wextra', '-Werror', '-I', src,
+                            '-I', ROOT/'lab/impact-glx', src/'check.c',
+                            '-o', program], check=True)
+            subprocess.run([program], env={}, check=True)
+
 
 class GraphicsMediaTests(unittest.TestCase):
     def setUp(self):
@@ -326,6 +387,22 @@ class GraphicsDisplayTests(unittest.TestCase):
                 x += int(call.args[0].split()[2])
                 self.assertTrue(360 < x < 450)
             self.assertEqual(x, 380)
+
+    def test_scene_requires_an_unambiguous_local_display_when_requested(self):
+        timing = self.timing()
+        check, display = timing['check_scene_counters'], timing['demo_display']
+        guest = Mock()
+        scene = dict(ge={'textured': 0})
+        result = dict(board='solidimpact', scenes={'Shuttle': scene})
+        for output in ('loopback', '', 'unix\nunix'):
+            guest.read_text.return_value = output
+            scene['display'] = display(guest, 'Shuttle')
+            check(result, False)
+            with self.assertRaisesRegex(ValueError, 'Shuttle.*local display'):
+                check(result, False, require_local=True)
+        guest.read_text.return_value = 'unix\n'
+        scene['display'] = display(guest, 'OctaneIntro')
+        check(result, False, require_local=True)
 
     def test_scene_acceleration_is_checked_per_demo(self):
         check = self.timing()['check_scene_counters']

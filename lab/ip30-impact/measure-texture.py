@@ -148,6 +148,18 @@ def shuttle_poses(guest, snapshot, ox, oy):
     return dict(pose_rgb_sha256=images, steps=steps)
 
 
+def demo_display(guest, name):
+    """Check the launched demo after timing. Return only the display type."""
+    program = {'OctaneIntro': 'octane_intro', 'Shuttle': 'shuttle'}[name]
+    value = guest.read_text(
+        "ps axeww -o pid,ucomm,command | awk "
+        f"""'$2 == "{program}" {{ for (i=3; i<=NF; i++) {{
+            if ($i == "DISPLAY=unix:0") print "unix"
+            if ($i == "DISPLAY=127.0.0.1:0" || $i == "DISPLAY=127.0.0.1:0.0") print "loopback"
+        }} }}'""").strip()
+    return value if value in ('unix', 'loopback') else 'unknown'
+
+
 def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False):
     click(guest, x+742, y-13)
     dx, dy = position
@@ -191,6 +203,7 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
         motion = visible_rgb(trace, seconds=SAMPLE, minimum=0, warmup=WARMUP, report_span=True)
         changed = check_motion(name, initial, final, left, top, motion['channel_span'])
         motion.update(events=events, warmup_seconds=WARMUP, changed_pixels=changed)
+    motion['display'] = demo_display(guest, name)
     guest.command(f'xkill -id {client} && xdpyinfo >/dev/null')
     guest.wait_for(f'! xwininfo -id {client} >/dev/null 2>&1', 35)
     time.sleep(2)
@@ -250,9 +263,11 @@ def measure_texture(guest, out, record, observer, stock, x, y):
     return dict(origin=[left, top], **delta, **result)
 
 
-def check_scene_counters(result, require_ge):
+def check_scene_counters(result, require_ge, require_local=False):
     """Keep earlier software-only demo disks usable as comparison runs."""
     for name, scene in result['scenes'].items():
+        if require_local and scene.get('display') != 'unix':
+            raise ValueError(f'{name} did not select the local display')
         delta = scene['ge']
         if result['board'] == 'solidimpact' and delta['textured']:
             raise ValueError(f'{name} submitted textures without TRAM: {delta}')
@@ -269,6 +284,8 @@ def main():
     parser.add_argument('--stock', action='store_true', help='restart xdm with stock Mesa')
     parser.add_argument('--require-ge', action='store_true',
                         help='require textured and blended hardware draws in each selected Octane demo')
+    parser.add_argument('--require-local', action='store_true',
+                        help='require each selected Octane demo to use DISPLAY=unix:0')
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--octane-scenes', action='store_true',
                            help='time Shuttle and OctaneIntro in place of Inventor texture')
@@ -289,6 +306,8 @@ def main():
         scenes = (args.scene,)
     if args.shuttle_poses:
         scenes = ('Shuttle',)
+    if args.require_local and not scenes:
+        parser.error('--require-local needs an Octane scene')
     if args.require_ge and (not scenes or args.stock or
                             (args.board or record['board']) != 'highimpact'):
         parser.error('--require-ge needs an Octane scene and accelerated High IMPACT')
@@ -312,7 +331,7 @@ def main():
     if lab.process.poll() is None or any(sha256(bundle/p) != h for p, h in inputs.items()):
         raise RuntimeError('IRIS still active or original inputs changed')
     if scenes:
-        check_scene_counters(result, args.require_ge)
+        check_scene_counters(result, args.require_ge, args.require_local)
     (out/'result.json').write_text(json.dumps(result, indent=2) + '\n')
     print(result)
 

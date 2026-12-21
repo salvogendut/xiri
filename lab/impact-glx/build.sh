@@ -69,8 +69,9 @@ cp "$tmp/mesa/gallium_dri.so.0" "$out/modules/dri/swrast_dri.so"
 cp "$tmp/glx/libglx.so.0" "$out/modules/extensions/libglx.so"
 # The native probes use the same release headers as the modules.
 mkdir "$out/checks"
-"$cc" --sysroot="$sdk" -std=c99 -D_NETBSD_SOURCE -O2 -Wall \
-    "$lab/launch-demo.c" -o "$out/checks/launch-demo"
+"$cc" --sysroot="$sdk" -std=c99 -D_NETBSD_SOURCE -O2 -Wall -I"$inc" \
+    -L"$sdk/usr/X11R7/lib" -Wl,-rpath-link,"$sdk/usr/X11R7/lib" \
+    -Wl,-rpath,/usr/X11R7/lib "$lab/launch-demo.c" -lX11 -o "$out/checks/launch-demo"
 for name in glx-timing glx-color glx-depth32 glx-mixed glx-rows glx-materials glx-packed window-cycle gamma-ramp; do
     case "$name" in
         glx-materials|glx-packed|gamma-ramp) src="$lab/$name.c" ;;
