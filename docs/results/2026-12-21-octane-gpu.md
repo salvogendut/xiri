@@ -194,6 +194,11 @@ driver change.
 
 ## What to change
 
+The measurements above describe the original synchronous driver.
+[NetBSD PR 32](https://github.com/salvogendut/NetBSD-xiri/pull/32)
+implements the first step below for the single-CPU emulated Octane.
+The timing patch in this report targets the earlier kernel.
+
 1. **Keep the displayed 3D window on IMPACT.** Start in NetBSD
    `hq4fb_present` and Xorg's `WsfbImpactSwap2`. Give the driver and
    Xorg an explicit region and generation for pixels whose newest
