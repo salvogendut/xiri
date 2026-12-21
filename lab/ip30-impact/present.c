@@ -369,6 +369,85 @@ lighting(int fd, uint32_t *fb, const struct hq4_frame *f)
 	capture(fb, f, 16);
 }
 
+/* Install two aliases before the swap. A first access that writes a
+ * single pixel must preserve the rest of the window and its neighbours. */
+static void
+resident_window(int fd, uint32_t *fb)
+{
+	struct hq4_frame f = {
+		.vertices = (uintptr_t)scene,
+		.version = HQ4_FRAME_VERSION | HQ4_FRAME_DEFER,
+		.triangles = 1, .x = 117, .y = 203, .width = 413, .height = 239,
+		.clear = { 0, ONE, 0 }, .depth = HQ4_DEPTH_LEQUAL,
+	};
+	unsigned first = f.y * WIDTH + f.x;
+	volatile uint32_t *original = fb;
+	void *map = mmap(NULL, SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	if (map == MAP_FAILED)
+		err(1, "alias");
+	volatile uint32_t *alias = map;
+	original[first - 1] = 0x12579b;
+	alias[first] = 0xabcdef;
+	usleep(300000);
+	f.version |= 0x40000000;
+	REJECT(EINVAL);
+	f.version &= ~0x40000000;
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "deferred swap");
+	alias[first + 1] = 0xffbb33;
+	if (original[first] != 0xff00 || original[first + 1] != 0xffbb33 ||
+	    original[first - 1] != 0x12579b)
+		errx(1, "partial write through alias");
+	capture(fb, &f, 17);
+
+	/* Replace the window without reading it, then draw elsewhere.
+	 * Moving must preserve the latest contents of the old rectangle. */
+	f.clear[0] = ONE;
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "unread swap");
+	f.x = WIDTH - f.width;
+	f.y = HEIGHT - f.height;
+	f.clear[1] = 0;
+	if (ioctl(fd, HQ4IO_PRESENT, &f))
+		err(1, "move unread window");
+	if (alias[first] != 0xffff00 || original[first + 1] != 0xffff00 ||
+	    alias[f.y * WIDTH + f.x] != 0xff0000)
+		errx(1, "stale window after move");
+	capture(fb, &f, 18);
+	/* Leave a final unread swap for the console handoff. */
+	if (ioctl(fd, HQ4IO_PRESENT, &f) || munmap(map, SIZE))
+		err(1, "last swap");
+}
+
+static void
+check_cursor(int fd)
+{
+	struct wsdisplay_curpos limit, pos = { 18, 30 }, got;
+	struct wsdisplay_cursor c = {
+		.which = WSDISPLAY_CURSOR_DOCMAP | WSDISPLAY_CURSOR_DOPOS,
+		.cmap = { .index = 1, .count = 2 },
+		.pos = { 51, 82 },
+	};
+	if (ioctl(fd, WSDISPLAYIO_GCURMAX, &limit) ||
+	    limit.x != 32 || limit.y != 32)
+		errx(1, "wrong VC3 cursor dimensions");
+	if (ioctl(fd, WSDISPLAYIO_SCURPOS, &pos))
+		err(1, "set cursor position");
+	if (ioctl(fd, WSDISPLAYIO_SCURSOR, &c) != -1 || errno != EINVAL)
+		errx(1, "accepted out-of-range palette");
+	c.which = WSDISPLAY_CURSOR_DOSHAPE | WSDISPLAY_CURSOR_DOPOS;
+	c.size = limit;
+	c.size.y++;
+	if (ioctl(fd, WSDISPLAYIO_SCURSOR, &c) != -1 || errno != EINVAL)
+		errx(1, "accepted oversized cursor");
+	c.size = limit;
+	c.image = c.mask = (void *)1;
+	if (ioctl(fd, WSDISPLAYIO_SCURSOR, &c) != -1 || errno != EFAULT)
+		errx(1, "accepted invalid cursor data");
+	if (ioctl(fd, WSDISPLAYIO_GCURPOS, &got) || got.x != pos.x || got.y != pos.y)
+		errx(1, "cursor moved on failed update");
+}
+
 int
 main(void)
 {
@@ -406,12 +485,16 @@ main(void)
 		lit.scene.frame.version = HQ4_LIT_VERSION;
 		if (ioctl(fd, HQ4IO_LIT, &lit) != -1 || errno != EPERM)
 			errx(1, "unprivileged lighting submission");
+		struct wsdisplay_curpos pos = { 0, 0 };
+		if (ioctl(fd, WSDISPLAYIO_SCURPOS, &pos) != -1 || errno != EPERM)
+			errx(1, "unprivileged cursor movement");
 		_exit(0);
 	}
 	int status;
 	if (waitpid(child, &status, 0) != child || !WIFEXITED(status) ||
 	    WEXITSTATUS(status) != 0)
 		errx(1, "unprivileged ioctl rejection failed");
+	check_cursor(fd);
 	uint32_t *fb = mmap(NULL, SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 	if (fb == MAP_FAILED)
 		err(1, "mmap");
@@ -430,6 +513,7 @@ main(void)
 	if (ioctl(fd, HQ4IO_PRESENT, &f))
 		err(1, "first swap");
 	capture(fb, &f, 0);
+	f.version |= HQ4_FRAME_DEFER;
 	fb[0] = 0xf1ad48;
 	usleep(350000);
 	scene[0].rgb[1] = scene[1].rgb[1] = scene[2].rgb[1] = ONE;
@@ -458,8 +542,10 @@ main(void)
 	printf("PRESENT_MS %ld\n", (long)((t1.tv_sec - t0.tv_sec) * 1000 +
 	    (t1.tv_usec - t0.tv_usec) / 1000));
 	capture(fb, &f, 3);
+	f.version = HQ4_FRAME_VERSION;
 	materials(fd, fb, &f);
 	black_window(fd, fb);
+	resident_window(fd, fb);
 	mode = WSDISPLAYIO_MODE_EMUL;
 	if (munmap(fb, SIZE) || ioctl(fd, WSDISPLAYIO_SMODE, &mode))
 		err(1, "restore");

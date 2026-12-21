@@ -56,10 +56,22 @@ def drag(lab, rate=60, seconds=13):
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, previous)
 
 
+def board_sample(guest, trace, mark):
+    """Keep screenshots and their readbacks outside this interval."""
+    raster = getattr(guest.lab.args, 'raster', None)
+    if raster not in ('cpu', 'wgpu'):
+        return
+    stats = guest.monitor('mgras stats')
+    if 'DMA:' not in stats or ('GPU unit:' in stats) != (raster == 'wgpu'):
+        raise ValueError(f'IMPACT counters did not confirm the requested {raster} rasterizer')
+    trace.with_name(f'{trace.stem}-{mark}-stats').write_text(stats)
+
+
 def observe(guest, out, observer, trace, x, y, duration, rate):
     """Sample a 300x300 interior. Rate zero leaves an animation alone."""
     pid = (out/'emulator.pid').read_text().strip()
     events = 0
+    board_sample(guest, trace, 'begin')
     if rate:
         guest.monitor('ps2 mouse 0 0 1')
     try:
@@ -80,6 +92,7 @@ def observe(guest, out, observer, trace, x, y, duration, rate):
     finally:
         if rate:
             guest.monitor('ps2 mouse 0 0 0')
+    board_sample(guest, trace, 'end')
     return events
 
 
@@ -262,6 +275,16 @@ def check_scene_counters(result, require_ge):
             raise ValueError(f'Shuttle did not use GE lighting: {delta}')
 
 
+def check_resident(scenes):
+    """Every demo must have replaced unread pixels during its own run."""
+    for name, scene in scenes.items():
+        delta = scene['ge']
+        downloads = delta.get('downloads', -1)
+        if (delta['frames'] <= 0 or delta.get('deferred') != delta['frames'] or
+                downloads < 0 or delta.get('superseded', 0) <= downloads):
+            raise ValueError(f'{name} did not keep most bands on IMPACT: {delta}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('emulator', 'bundle', 'observer', 'output'):
@@ -278,9 +301,15 @@ def main():
                            help='record exact interior pixels at fixed Shuttle positions')
     parser.add_argument('--board', choices=BOARDS,
                         help='override the IMPACT board for this boot only')
+    parser.add_argument('--raster', choices=('cpu', 'wgpu'),
+                        help='use the wgpu presenter and sample the selected IMPACT rasterizer')
+    parser.add_argument('--require-resident', action='store_true',
+                        help='require GE draws and more replaced bands than downloads per demo')
     args = parser.parse_args()
+    if args.require_resident:
+        args.require_ge = True
     out, bundle = args.output.resolve(), args.bundle.resolve()
-    probe, record, inputs = verified_profile(bundle, args.emulator)
+    probe, record, inputs = verified_profile(bundle, args.emulator, raster=bool(args.raster))
     positions = catalog(record['components'])
     if 'texture' not in positions:
         parser.error('use an Octane bundle built with --demos')
@@ -297,11 +326,16 @@ def main():
     extra = []
     if args.board:
         extra = ['--device', 'impact@slot_a,model=' + BOARDS[args.board]]
+    if args.raster:
+        extra += ['--renderer', 'wgpu', '--raster', args.raster]
+        if args.raster == 'wgpu':
+            extra += ['--gpu-present', 'direct']
     out.mkdir(parents=True, exist_ok=False)
     os.environ.pop('IRIS_CHD_DIFF_DIR', None)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     config = copy_bundle(bundle, out).replace('ci = true', 'ci = true\nci_display = true')
-    lab = probe.Lab(SimpleNamespace(mode='ci', debugger=False), out, config_text=config,
+    options = SimpleNamespace(mode='ci', debugger=False, raster=args.raster)
+    lab = probe.Lab(options, out, config_text=config,
                     extra_iris_args=extra, working_directory=out, scsi1_from_config=True)
     try:
         active = dict(record, board=args.board or record['board'])
@@ -311,6 +345,12 @@ def main():
         lab.close()
     if lab.process.poll() is None or any(sha256(bundle/p) != h for p, h in inputs.items()):
         raise RuntimeError('IRIS still active or original inputs changed')
+    if args.raster:
+        result['raster'] = args.raster
+        result['iris_sha256'] = sha256(probe.IRIS)
+        result['iris_ci_sha256'] = sha256(probe.CI)
+    if args.require_resident:
+        check_resident(result['scenes'])
     if scenes:
         check_scene_counters(result, args.require_ge)
     (out/'result.json').write_text(json.dumps(result, indent=2) + '\n')

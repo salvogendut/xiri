@@ -12,7 +12,8 @@ def check_present(lab, ci, out, board):
     start = lab.offset
 
     def wait(pattern):
-        match = lab.wait(r'(?m)^(?:' + pattern + r'|OCTANE_X_RC=\d+|panic:|.*HQ4 presentation timeout.*)\n', 150)
+        match = lab.wait(r'(?m)^(?:' + pattern + r'|OCTANE_X_RC=\d+|panic:.*|'
+                         r'.*HQ4 (?:presentation|readback) timeout.*)\n', 150)
         if not re.fullmatch(pattern, match[0].strip()):
             raise ValueError(f'presentation failed: {match[0]}')
         return match
@@ -23,10 +24,11 @@ def check_present(lab, ci, out, board):
     tram = board == 'highimpact'
     windows = [(117, 203, 413, 239)] * 2 + [(867, 785, 413, 239)] + [(0, 0, 896, 696)] * 4
     windows += [(867, 785, 413, 239)] * 9
-    windows.append(windows[0])
+    windows.extend([windows[0], windows[0], windows[2]])
     order = [16, *range(9), 14, 15]
     if tram:
         order.extend(range(9, 14))
+    order.extend([17, 18])
     for i in order:
         x, y, w, h = windows[i]
         if i == 5:
@@ -89,6 +91,13 @@ def check_present(lab, ci, out, board):
             else:
                 samples[x+w//2, y+h//2] = white if i == 7 else black
                 samples[x+3*w//4, y+h//2] = black if i == 7 else white
+        if i in (17, 18):
+            # materials() left the first triangle white.
+            samples = {(116, 203): (18, 87, 155), (x+w//2, y+h//2): (255, 255, 255)}
+            if i == 17:
+                samples.update({(117, 203): (0, 255, 0), (118, 203): (255, 187, 51)})
+            else:
+                samples.update({(117, 203): (255, 255, 0), (x, y): (255, 0, 0)})
         for position, expected in samples.items():
             if rgb.getpixel(position) != expected:
                 raise ValueError(f'frame {i} at {position}: {rgb.getpixel(position)} != {expected}')
@@ -102,6 +111,12 @@ def check_present(lab, ci, out, board):
     wait(r'hq4fb0 GE lit +1 +.*')
     wait(fr'hq4fb0 GE loads +{loads} +.*')
     wait(fr'hq4fb0 GE reused +{reused} +.*')
+    transfers = {k: int(wait(fr'hq4fb0 GE {k} +(\d+) +.*')[1])
+                 for k in ('deferred', 'superseded', 'downloads', 'faults')}
+    # 30 replacements of a 696-row window, each spanning 44 bands.
+    if (transfers['deferred'] != 37 or transfers['superseded'] < 30 * 44 or
+            not 0 < transfers['faults'] <= transfers['downloads']):
+        raise ValueError(f'unexpected deferred readback counters {transfers}')
     elapsed = int(re.search(r'PRESENT_MS (\d+)', lab.serial_text()[start:])[1])
-    return dict(mapped_xrgb_sha256=cases, repeated_frames=30, milliseconds=elapsed,
+    return dict(mapped_xrgb_sha256=cases, repeated_frames=30, milliseconds=elapsed, **transfers,
                 lit_triangles=1, source_alpha=True, tram=tram, loaded_images=loads, reused_images=reused)

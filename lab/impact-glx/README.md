@@ -123,8 +123,11 @@ address, and moves 30 images twice by changing an earlier image's format.
 Expect 99 loads and 65 reuses for the complete test. On Solid IMPACT both
 counters must stay at zero. Both boards also move a triangle off a
 reused black page and write to the window through the 2D driver.
-The host compares 17 High or 11 Solid captures with the XRGB mapping,
+The host compares 19 High or 13 Solid captures with the XRGB mapping,
 including the same triangle drawn with and without board lighting.
+Two writable mappings test the first partial write after a flip and
+a move away from an unread frame. Thirty full replacements of the
+same 896 by 696 window must skip at least 1,320 band downloads.
 
 [glx-packed](glx-packed.c) also compares the displayed pixels and the
 entire colour, depth and stencil buffers of a 24-bit depth visual.
@@ -374,8 +377,8 @@ python3 "$lab/compare-shuttle.py" "$work/control-poses" "$work/candidate-poses"
   state includes one directional and one positional source. Mesa checks
   the projection, handles culling and supplies projected heights for
   selecting depth strips. The board transforms vertices and normals
-  and computes the colours. The kernel uses a full clear and readback
-  for these frames. It never uses the height hints to exclude pixels
+  and computes the colours. The kernel clears the full window for
+  these frames. It never uses the height hints to exclude pixels
   from the X server's copy. Mesa keeps the original shader parameters
   and triangle order for software replay, including obscured windows.
   A [coverage check](impact-words.h) skips a lit triangle only if the
@@ -453,9 +456,74 @@ python3 "$lab/compare-shuttle.py" "$work/control-poses" "$work/candidate-poses"
   Adjacent textured triangles share vertices only when their positions,
   colours, alpha, projective coordinates and strip winding agree.
 * NetBSD validates the window and vertex data, manages depth strips,
-  restores the desktop outside the window, copies the result to genfb
-  and switches the visible page. No GLX client can program DMA or map
-  registers through this interface.
+  restores the desktop outside the window and switches the visible
+  page. No GLX client can program DMA or map registers through this
+  interface.
+
+### Keeping complete frames on IMPACT
+
+See the [desktop comparison and launch commands](../../docs/results/2026-12-21-octane-resident.md)
+for the two release lines.
+
+Build wsfb with the matching NetBSD `hq4io.h`. On an eligible swap
+the driver sets `HQ4_FRAME_DEFER`. An older kernel returns `EINVAL`
+before drawing. The driver retries the original version once and
+remembers a successful retry. To force the synchronous path for a
+comparison, set `XIRI_IMPACT_EAGER=1` in the environment of **Xorg**
+before it starts. Setting it in a client terminal has no effect.
+
+The IP30 driver keeps the displayed result in graphics memory. The
+next complete swap at the same bounds replaces any unread pixels.
+When Xorg reads or writes a framebuffer page, NetBSD first fetches
+the part of the window in that 16-row band. This includes cursor
+saves, partial writes and XGetImage. Moving or resizing the window,
+drawing in a different window and returning to the console require
+the remaining pixels. Mesa still handles GL back-buffer and depth
+reads. Ordinary 2D and covered swaps retain the existing Xorg paths.
+
+Compare `vmstat -ev | grep '^hq4fb0 GE '` before and after the
+animation. `deferred` counts frames, `superseded` counts unread bands
+replaced by the next frame and `downloads` counts actual framebuffer
+DMA reads. `faults` counts bands fetched via the device mapping,
+including validation of new mappings. These counters describe guest
+traffic. On a GPU-backed IRIS run, compare `mgras stats` before and
+after the same interval for host readbacks.
+
+For a regression run use `measure-texture.py --octane-scenes --board
+highimpact --require-resident` with the bundle, emulator, observer
+and output arguments above. This requires every measured GE frame
+to use deferred readback and each demo to supersede more unread
+bands than it downloads. The normal GE scene checks still apply.
+
+On an isolated display with hardware rendering, add `--raster wgpu`
+or `--raster cpu` to compare IRIS rasterizers with the same wgpu
+presenter. Use a build with both rasterizers. Check the adapter name
+in `emulator.log`. The two `*-stats` files per timed demo contain
+`mgras stats` immediately before and after the observer, with both
+screenshots outside the interval. The test checks the GPU unit is
+present only in GPU mode. Fixed Shuttle poses have no timing interval.
+
+The emulator pair must match the SHA-256 values recorded at disk
+creation. A disk that predates the GPU build can record the second
+pair under `raster_emulator` in `installation.json`, with the same
+`iris` and `iris-ci` keys as `components`. Only explicit `--raster`
+runs select that pair. The disk digest is always checked.
+
+### Keeping the pointer off the framebuffer
+
+The private wsfb module uses the standard wsdisplay cursor interface.
+On the paired IP30 kernel, the VC3 adds two-colour pointers up to
+32 by 32 pixels at scanout. Dragging over a 3D window then needs no
+software save of the pixels beneath the pointer. Xorg can still use
+its software cursor for larger or unsupported shapes and on older
+kernels. To force a comparison, add `Option "HWCursor" "false"` to
+the wsfb device section of `/usr/local/share/xiri/xorg.conf` and
+restart Xorg.
+
+The [overlay check](check.sh) loads a two-colour pointer and moves
+its hotspot to the top left and into the screen. Verify both full
+captures and a rising `hq4fb0 VC3 moves` counter. An older kernel
+without VC3 support reports `IMPACT_CURSOR_UNAVAILABLE`.
 
 The [xdm wrapper](xorg-impact) selects the private modules. To return to
 stock rendering, create `/etc/xiri/disable-impact-glx` as root and restart

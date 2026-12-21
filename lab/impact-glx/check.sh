@@ -23,16 +23,53 @@ object_counts() {
     vmstat -ev | awk '/^hq4fb0 GE lit / {l=$4} /^hq4fb0 GE retained / {r=$4}
         END {if (l=="" || r=="") exit 1; print l,r}'
 }
+transfer_counts() {
+    vmstat -ev | awk '/^hq4fb0 GE / {n[$3]=$4}
+        END {if ("deferred" in n)
+            print n["frames"],n["deferred"],n["superseded"],n["downloads"],n["faults"]}'
+}
+cursor_test() {
+    # Use an asymmetric coloured shape. The two-byte rows catch bit and
+    # byte reversal. The hotspot should remain anchored at the top left.
+    for kind in source mask empty; do
+        case "$kind" in
+            source) row='0x31, 0x84' ;;
+            mask)   row='0x7f, 0xc6' ;;
+            empty)  row='0x00, 0x00' ;;
+        esac
+        cat >"$kind.xbm" <<EOF
+#define shape_width 16
+#define shape_height 4
+#define shape_x_hot 3
+#define shape_y_hot 1
+static unsigned char shape_bits[] = {
+    $row, $row, $row, $row };
+EOF
+    done
+    xset m 1/1 0
+    xsetroot -solid black
+    xsetroot -cursor source.xbm mask.xbm -fg '#e12349' -bg '#16a7cb'
+    echo IMPACT_CURSOR_READY
+    read -r reply </dev/ttyC0
+    test "$reply" = continue
+    xsetroot -cursor empty.xbm empty.xbm
+    grep -q 'HW cursor enabled' Xorg.log
+    vmstat -ev | awk '/^hq4fb0 VC3 moves / {n=$4}
+        END {if (n < 2) exit 1; print "IMPACT_CURSOR_PASS",n}'
+}
 for mode in stock impact; do
     mkdir "$mode"
     cd "$work/$mode"
     bin=/usr/X11R7/bin/Xorg
+    cursor=-nocursor
     if [ "$mode" = impact ]; then
         bin=/usr/local/libexec/xiri/xorg-impact
         export XIRI_IMPACT_TIMING=1
+        initial=$(transfer_counts)
+        if vmstat -ev | grep -q '^hq4fb0 VC3 moves '; then cursor=; fi
     fi
     "$bin" :0 -config /usr/local/share/xiri/xorg.conf -nolisten tcp -noreset \
-        -nocursor -dumbSched -logfile "$work/$mode/Xorg.log" >server.out 2>&1 &
+        $cursor -dumbSched -logfile "$work/$mode/Xorg.log" >server.out 2>&1 &
     server=$!
     n=0
     until xdpyinfo >/dev/null 2>&1; do
@@ -40,6 +77,9 @@ for mode in stock impact; do
         n=$((n+1)); test "$n" -lt 60 || exit 1; sleep 1
     done
     xset s off
+    if [ "$mode" = impact ]; then
+        if [ -z "$cursor" ]; then cursor_test; else echo IMPACT_CURSOR_UNAVAILABLE; fi
+    fi
     for test in glx-mixed glx-color glx-depth32 glx-rows; do
         "$dir/$test"
     done
@@ -135,6 +175,12 @@ for mode in stock impact; do
     fi
     stop
     if [ "$mode" = impact ]; then
+        if [ -n "$initial" ]; then
+            echo "$initial $(transfer_counts)" | awk 'NF != 10 {exit 1}
+                {print "IMPACT_TRANSFERS",$6-$1,$7-$2,$8-$3,$9-$4,$10-$5}'
+        else
+            echo IMPACT_TRANSFERS unavailable
+        fi
         # The zero-triangle path is the normal software swap, e.g. under
         # another client's window. Count both from Xorg's own log.
         awk '/IMPACT swap / {

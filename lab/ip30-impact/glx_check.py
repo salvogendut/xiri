@@ -94,6 +94,18 @@ def gamma_matches(image, powers):
     return True
 
 
+def cursor_reference(x, y):
+    """The cursor is composited at scanout with a hotspot at (3,1)."""
+    ref = Image.new('RGB', (1280, 1024))
+    for row in range(y-1, y+3):
+        for i in range(16):
+            col = x-3+i
+            if row >= 0 and col >= 0 and (0xc67f >> i) & 1:
+                rgb = (225, 35, 73) if (0x8431 >> i) & 1 else (22, 167, 203)
+                ref.putpixel((col, row), rgb)
+    return ref
+
+
 def check(lab, ci, out, observer=None, board=None):
     start = lab.offset
 
@@ -118,6 +130,15 @@ def check(lab, ci, out, observer=None, board=None):
             time.sleep(.10)
         raise ValueError(f'unexpected IMPACT display at {name}')
 
+    motion = {}
+    if wait('IMPACT_CURSOR_(READY|UNAVAILABLE)')[1] == 'READY':
+        for move, name, x, y in [('-1900 -1900', 'edge', 0, 0), ('83 79', 'inside', 83, 79)]:
+            lab.monitor_command('ps2 mouse ' + move + ' 0')
+            reference = cursor_reference(x, y)
+            capture('cursor-' + name,
+                    lambda im: not ImageChops.difference(im, reference).getbbox(), 6)
+        lab.send('continue')
+        motion['cursor_moves'] = int(wait(r'IMPACT_CURSOR_PASS (\d+)')[1])
     wait('IMPACT_LIGHTING_PASS')
     wait('IMPACT_MOTION_PASS')
     wait('IMPACT_POLYGON_PASS')
@@ -157,7 +178,6 @@ def check(lab, ci, out, observer=None, board=None):
     first = capture('gears', gears_visible, 8)
     capture('gears-moved', lambda im: gears_visible(im) and
             ImageChops.difference(im, first).getbbox(), 3)
-    motion = {}
     if observer:
         pid = (out/'emulator.pid').read_text().strip()
         trace = out/'gears-observed'
@@ -166,6 +186,14 @@ def check(lab, ci, out, observer=None, board=None):
                            check=True, timeout=15)
         motion['visible_gears'] = visible_gears(trace)
     counts = wait(r'IMPACT_GLX_PASS (\d+) (\d+) (\d+) (\d+)')
+    transfers = re.search(r'(?m)^IMPACT_TRANSFERS (\d+) (\d+) (\d+) (\d+) (\d+)$',
+                          lab.serial_text()[start:])
+    if transfers:
+        frames, deferred, superseded, downloads, faults = map(int, transfers.groups())
+        if not (frames == deferred > 0 and superseded > 0 and 0 < faults <= downloads):
+            raise ValueError(f'IMPACT readback regression: {transfers[0]}')
+        motion['transfers'] = dict(frames=frames, deferred=deferred,
+                                   superseded=superseded, downloads=downloads, faults=faults)
     return dict(readbacks=digests, stages=STAGES, blended=blended, textured=textured,
                 lit_triangles=lit, retained_sets=retained,
                 gamma_entries=256, lighting_programs=6,

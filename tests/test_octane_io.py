@@ -36,6 +36,28 @@ EMPTY = '''iec0: flags=0x8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500
 
 
 class OctaneIOTests(unittest.TestCase):
+    def test_optional_raster_pair_does_not_change_default_pins(self):
+        with TemporaryDirectory() as work, patch.object(io, 'load_probe'):
+            root = Path(work)
+            for name in ('iris.toml', 'flash.bin', 'nvram.bin', 'netbsd-xiri.chd',
+                         'iris', 'iris-ci'):
+                (root/name).write_text(name)
+            pair = {name: io.sha256(root/name) for name in ('iris', 'iris-ci')}
+            record = dict(chd_sha256=io.sha256(root/'netbsd-xiri.chd'),
+                          components=pair, raster_emulator=dict(pair, iris='changed'))
+            (root/'installation.json').write_text(json.dumps(record))
+            io.verified_profile(root, root)
+            with self.assertRaises(ValueError):
+                io.verified_profile(root, root, raster=True)
+            record.update(components={}, raster_emulator=pair)
+            (root/'installation.json').write_text(json.dumps(record))
+            io.verified_profile(root, root, raster=True)
+            with self.assertRaises(ValueError):
+                io.verified_profile(root, root)
+            (root/'iris-ci').write_text('different CI')
+            with self.assertRaises(ValueError):
+                io.verified_profile(root, root, raster=True)
+
     def test_release_and_disk_must_match_the_receipt(self):
         with TemporaryDirectory() as work:
             disk = Path(work)/'disk.chd'

@@ -1,9 +1,10 @@
 /* This file is linked into wsfb_drv.so. Never expose the device fd to GLX
- * clients. The kernel writes the same XRGB pixels into this exact mapping.
+ * clients. The kernel keeps this exact XRGB mapping coherent on access.
  */
 #include "config.h"
 #include <sys/ioctl.h>
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -94,7 +95,23 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, struct hq4_frame *src)
     RegionRec changed;
     REGION_INIT(screen, &changed, &b, 1);
     DamageRegionAppend(d, &changed);
+    /* A complete opaque swap can replace an unread frame. CPU access
+     * (including a software cursor save) still sees the latest pixels.
+     * Older kernels reject unknown version bits before touching hardware. */
+    static int defer = -1;
+    if (defer == -1) {
+        const char *eager = getenv("XIRI_IMPACT_EAGER");
+        defer = !(eager && !strcmp(eager, "1"));
+    }
+    if (defer)
+        draw.frame.version |= HQ4_FRAME_DEFER;
     int rc = ioctl(p->fd, request, &draw);
+    if (rc && defer && errno == EINVAL) {
+        draw.frame.version &= ~HQ4_FRAME_DEFER;
+        rc = ioctl(p->fd, request, &draw);
+        if (!rc)
+            defer = 0;
+    }
     if (!rc && request == HQ4IO_LIT)
         ((struct hq4_lit_scene *)src)->generation = draw.lit.generation;
     int error = errno;

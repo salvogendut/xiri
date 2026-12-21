@@ -17,8 +17,8 @@ saver = cd['desktop'].saver
 
 
 def move(guest, x, y):
-    # IMPACT uses an Xorg software cursor. Anchor at the top left with
-    # acceleration disabled for this session, then send relative motion.
+    # Anchor at the top left with pointer acceleration disabled for
+    # this session. The same relative motion works with either cursor.
     guest.monitor('ps2 mouse -1900 -1900 0')
     time.sleep(.7)
     guest.monitor(f'ps2 mouse {x} {y} 0')
@@ -134,7 +134,9 @@ def check_desktop(guest, out, components, board):
     fixture = out/'README.txt'
     fixture.write_text('Octane CD-ROM test\n')
     disc = out/'data.iso'
-    subprocess.run(['genisoimage', '-quiet', '-R', '-o', disc, fixture], check=True)
+    # Give the synthetic CD a readable Rock Ridge file even when the
+    # workstation created the fixture under a private umask.
+    subprocess.run(['genisoimage', '-quiet', '-r', '-o', disc, fixture], check=True)
     tray('empty', 'empty.png')
     lab.ci('cdrom-load', 'scsi1/t6', str(disc))
     tray('data', 'loaded.png')
