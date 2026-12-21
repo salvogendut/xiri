@@ -6,6 +6,8 @@ the server side of indirect GLX. The renderer submits eligible triangles
 through the emulated Octane's HQ4 interface. This is specific to the
 single-CPU IRIS Octane and its Solid and High IMPACT models.
 
+[Latest private disks, local display selection and repeat launches](../../docs/results/2026-12-21-octane-submit.md)
+
 [Shuttle and OctaneIntro timings and test disks](../../docs/results/2026-12-20-octane-raster.md)
  · [Strip grouping and clear costs](../../docs/results/2026-12-20-octane-motion.md)
  · [Scene submission and gamma](../../docs/results/2026-12-20-octane-pipeline.md)
@@ -352,6 +354,15 @@ For these disks, add `--require-local` to check the display selected
 by each client that Icon Catalog launched. The check runs after timing
 and records only the display type. Leave that flag off to compare older
 disks or the TCP fallback.
+
+On High IMPACT, replace `--octane-scenes` with
+`--reopen-intro 24 --require-ge --require-local` to test how Xorg
+handles disconnected GLX clients. In a single login the test opens
+OctaneIntro from Icon Catalog, checks for rotation, disconnects the
+client and waits for it to exit before repeating. The report includes
+Xorg's process ID, virtual size and resident memory in KiB before the
+first launch and with each window open and closed. A server restart
+fails the run.
 
 For a pixel comparison, replace `--octane-scenes` with
 `--shuttle-poses --require-ge` on each High IMPACT disk. Keep the
