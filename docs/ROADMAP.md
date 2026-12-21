@@ -842,6 +842,9 @@ SCSI into native xdm and pass authenticated 4Dwm and ctwm sessions.
 - [x] [Compare repeated geometry and synchronous readbacks](results/2026-12-20-octane-motion.md#what-changed). Cull before lighting, group complete strips, overlap CPU background work with GE drawing and check the same Shuttle poses across builds.
 - [x] [Verify GE11 model-view, normal transformation and directional lighting](results/2026-12-20-octane-motion.md#ge11-transform-and-lighting-test) in the separate IP30 graphics test kernel on both IMPACT boards.
 - [x] [Compare Shuttle's lighting with Mesa](results/2026-12-20-octane-transform.md#how-the-work-is-divided). Count submissions across depth strips, check coverage and colour, and use GE11 for eligible desktop meshes. Keep both release lines and the stock readback checks.
+- [x] [Compare Shuttle gestures against Xsgi](results/2026-12-21-octane-motion.md) and check frame intervals against repeated lighting and view records. Exercise the OctaneIntro two-light strips separately from the persistent mesh experiment.
+- [x] [Profile display-list playback](results/2026-12-21-octane-motion.md#display-list-playback) including lighting updates and Mesa state changes. Retain the ordinary flush path after the full Shuttle comparisons.
+- [ ] Trace the remaining [Shuttle readbacks](results/2026-12-21-octane-motion.md#what-reached-the-graphics-board) alongside the OpenGL calls that need them. Compare guest time and visible updates before changing the transfer path.
 - [x] [Skip lit triangles that miss all pixel centres](results/2026-12-20-octane-raster.md#what-changed) and share setup for complete textured strips and quads. Verify the same drag on both sides of the change and compare the readbacks with stock Mesa.
 - [ ] Reduce the [remaining gap to Xsgi](results/2026-12-20-octane-raster.md#visible-motion). Measure the time spent updating lighting constants and shader state on Shuttle. For OctaneIntro, separate the wait for the next [large GLX request](results/2026-12-20-octane-transform.md#where-time-goes) from the work of rendering and presenting it.
 - [ ] Trace the [variation in Maze rates](results/2026-12-20-octane-dispatch.md#regression-checks) with synchronized input, GE submission and scanout timestamps. Compare isolated boots on the [default boards](results/2026-12-20-octane-raster.md#desktop-checks).
@@ -856,6 +859,18 @@ SCSI into native xdm and pass authenticated 4Dwm and ctwm sessions.
 - [ ] Apply the [reverse-engineering workflow](ARCHITECTURE.md#reverse-engineering-workflow) to missing graphics initialization, command submission and synchronization behavior; retain probes and physical observations for each implemented interface.
 
 Acceptance: per-configuration support records and repeatable desktop results. Fuel remains outside the execution queue until hardware access and a port assessment exist.
+
+### Future IRIS graphics experiments
+
+Keep the native XiriBSD driver compatible with physical SGI boards.
+Two optional IRIS experiments can proceed independently.
+
+- Move GE11 transforms, lighting and triangle setup into host GPU shaders.
+  Preserve the guest-visible IMPACT commands. Compare precision, clipping
+  and draw order with the current emulator.
+- Evaluate an opt-in paravirtualized graphics interface between Mesa and
+  IRIS. Detect it explicitly and retain the standard hardware path for
+  physical machines and other emulators.
 
 ### Octane follow-ups
 
