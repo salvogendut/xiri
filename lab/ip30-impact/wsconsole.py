@@ -167,7 +167,7 @@ tftp_dir = {json.dumps(str(args.kernel.resolve().parent))}
         lab.wait('Enter pathname of shell', 240)
         serial = lab.serial_text()
         if 'XIRI_IP30_M3D2_READY isp=2 scsibus=2' not in serial or re.search(
-                r'XIRI_IP30_\w+_FAILED|panic:|HQ4 (?:FIFO|upload|presentation) timeout', serial):
+                r'XIRI_IP30_\w+_FAILED|panic:|HQ4 (?:FIFO|upload|presentation|readback) timeout', serial):
             raise ValueError('native platform check failed before the shell')
         result['scsi_ready'] = True
         kernels = ['XIRI_IP30_DESKTOP']
@@ -207,7 +207,7 @@ tftp_dir = {json.dumps(str(args.kernel.resolve().parent))}
         lab.send('shutdown -h now')
         lab.wait('unmounting done', 90)
         lab.wait(r'Option\?', 30)
-        if re.search(r'HQ4 (?:FIFO|upload|presentation) timeout|panic:', lab.serial_text()):
+        if re.search(r'HQ4 (?:FIFO|upload|presentation|readback) timeout|panic:', lab.serial_text()):
             raise ValueError('framebuffer or kernel failure during the check')
         result.update(clean_shutdown=True, initial_root_read_only=True,
                       read_only_root=not (args.xorg or args.desktop), status='passed')

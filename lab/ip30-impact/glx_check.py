@@ -166,6 +166,14 @@ def check(lab, ci, out, observer=None, board=None):
                            check=True, timeout=15)
         motion['visible_gears'] = visible_gears(trace)
     counts = wait(r'IMPACT_GLX_PASS (\d+) (\d+) (\d+) (\d+)')
+    transfers = re.search(r'(?m)^IMPACT_TRANSFERS (\d+) (\d+) (\d+) (\d+) (\d+)$',
+                          lab.serial_text()[start:])
+    if transfers:
+        frames, deferred, superseded, downloads, faults = map(int, transfers.groups())
+        if not (frames == deferred > 0 and superseded > 0 and 0 < faults <= downloads):
+            raise ValueError(f'IMPACT readback regression: {transfers[0]}')
+        motion['transfers'] = dict(frames=frames, deferred=deferred,
+                                   superseded=superseded, downloads=downloads, faults=faults)
     return dict(readbacks=digests, stages=STAGES, blended=blended, textured=textured,
                 lit_triangles=lit, retained_sets=retained,
                 gamma_entries=256, lighting_programs=6,

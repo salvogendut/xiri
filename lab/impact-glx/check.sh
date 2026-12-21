@@ -23,6 +23,11 @@ object_counts() {
     vmstat -ev | awk '/^hq4fb0 GE lit / {l=$4} /^hq4fb0 GE retained / {r=$4}
         END {if (l=="" || r=="") exit 1; print l,r}'
 }
+transfer_counts() {
+    vmstat -ev | awk '/^hq4fb0 GE / {n[$3]=$4}
+        END {if ("deferred" in n)
+            print n["frames"],n["deferred"],n["superseded"],n["downloads"],n["faults"]}'
+}
 for mode in stock impact; do
     mkdir "$mode"
     cd "$work/$mode"
@@ -30,6 +35,7 @@ for mode in stock impact; do
     if [ "$mode" = impact ]; then
         bin=/usr/local/libexec/xiri/xorg-impact
         export XIRI_IMPACT_TIMING=1
+        initial=$(transfer_counts)
     fi
     "$bin" :0 -config /usr/local/share/xiri/xorg.conf -nolisten tcp -noreset \
         -nocursor -dumbSched -logfile "$work/$mode/Xorg.log" >server.out 2>&1 &
@@ -135,6 +141,12 @@ for mode in stock impact; do
     fi
     stop
     if [ "$mode" = impact ]; then
+        if [ -n "$initial" ]; then
+            echo "$initial $(transfer_counts)" | awk 'NF != 10 {exit 1}
+                {print "IMPACT_TRANSFERS",$6-$1,$7-$2,$8-$3,$9-$4,$10-$5}'
+        else
+            echo IMPACT_TRANSFERS unavailable
+        fi
         # The zero-triangle path is the normal software swap, e.g. under
         # another client's window. Count both from Xorg's own log.
         awk '/IMPACT swap / {

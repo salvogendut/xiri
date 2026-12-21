@@ -46,8 +46,8 @@ def counters(guest):
     text = guest.read_text('vmstat -ev | grep "^hq4fb0 GE "')
     values = {name: int(re.search(r'GE ' + name + r'\s+(\d+)', text)[1])
               for name in ('frames', 'triangles', 'blended', 'textured')}
-    # Keep the older scene-only kernels available for comparisons.
-    for name in ('lit', 'retained'):
+    # Older comparison kernels predate lighting or deferred readback.
+    for name in ('lit', 'retained', 'deferred', 'superseded', 'downloads', 'faults'):
         match = re.search(r'GE ' + name + r'\s+(\d+)', text)
         if match:
             values[name] = int(match[1])
