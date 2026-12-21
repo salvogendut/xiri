@@ -134,7 +134,9 @@ def check_desktop(guest, out, components, board):
     fixture = out/'README.txt'
     fixture.write_text('Octane CD-ROM test\n')
     disc = out/'data.iso'
-    subprocess.run(['genisoimage', '-quiet', '-R', '-o', disc, fixture], check=True)
+    # Give the synthetic CD a readable Rock Ridge file even when the
+    # workstation created the fixture under a private umask.
+    subprocess.run(['genisoimage', '-quiet', '-r', '-o', disc, fixture], check=True)
     tray('empty', 'empty.png')
     lab.ci('cdrom-load', 'scsi1/t6', str(disc))
     tray('data', 'loaded.png')
