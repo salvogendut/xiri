@@ -51,11 +51,10 @@ export MKUNPRIVED=yes MAKE_OBJDIR_CHECK_WRITABLE=no HOST_SH=/bin/sh
 cc="$TOOLDIR/bin/mipseb--netbsd-gcc"
 inc="$sdk/usr/X11R7/include"
 ddx="$ws/dist/src"
-cp "$ddx/wsfb_driver.c" "$tmp/ddx/"
+cp "$ddx/wsfb_driver.c" "$ddx/wsfb_cursor.c" "$tmp/ddx/"
 (cd "$tmp/ddx" && GIT_CEILING_DIRECTORIES="$tmp" git apply "$lab/impact-wsfb.patch")
 for name in wsfb_driver wsfb_cursor impact-present; do
-    src="$ddx/$name.c"
-    if [ "$name" = wsfb_driver ]; then src="$tmp/ddx/$name.c"; fi
+    src="$tmp/ddx/$name.c"
     if [ "$name" = impact-present ]; then src="$lab/$name.c"; fi
     "$cc" --sysroot="$sdk" -std=gnu99 -O2 -fPIC -D_NETBSD_SOURCE -DHAVE_CONFIG_H \
         -include xorg-server.h -I"$ddx" -I"$dev" -I"$ws/include" -I"$inc/xorg" \

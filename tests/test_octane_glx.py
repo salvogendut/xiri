@@ -556,6 +556,18 @@ class GraphicsDisplayTests(unittest.TestCase):
         self.assertEqual(expected('moved before redraw').getbbox(), (480, 364, 781, 664))
         self.assertIsNone(expected('closed').getbbox())
 
+    def test_vc3_shape_hotspot_and_transparent_pixels(self):
+        cursor = runpy.run_path(str(LAB/'glx_check.py'))['cursor_reference']
+        inside, edge = cursor(83, 79), cursor(0, 0)
+        self.assertEqual(inside.getbbox(), (80, 78, 96, 82))
+        self.assertEqual(inside.getpixel((80, 78)), (225, 35, 73))
+        self.assertEqual(inside.getpixel((81, 78)), (22, 167, 203))
+        self.assertEqual(inside.getpixel((87, 78)), (0, 0, 0))
+        self.assertEqual(inside.getpixel((95, 78)), (225, 35, 73))
+        self.assertEqual(edge.getbbox(), (0, 0, 13, 3))
+        self.assertEqual(edge.crop((0, 0, 13, 3)).tobytes(),
+                         inside.crop((83, 79, 96, 82)).tobytes())
+
     def test_display_ramp_requires_all_three_channels_and_the_upper_half(self):
         from PIL import Image
 

@@ -17,8 +17,8 @@ saver = cd['desktop'].saver
 
 
 def move(guest, x, y):
-    # IMPACT uses an Xorg software cursor. Anchor at the top left with
-    # acceleration disabled for this session, then send relative motion.
+    # Anchor at the top left with pointer acceleration disabled for
+    # this session. The same relative motion works with either cursor.
     guest.monitor('ps2 mouse -1900 -1900 0')
     time.sleep(.7)
     guest.monitor(f'ps2 mouse {x} {y} 0')

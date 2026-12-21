@@ -123,8 +123,11 @@ address, and moves 30 images twice by changing an earlier image's format.
 Expect 99 loads and 65 reuses for the complete test. On Solid IMPACT both
 counters must stay at zero. Both boards also move a triangle off a
 reused black page and write to the window through the 2D driver.
-The host compares 17 High or 11 Solid captures with the XRGB mapping,
+The host compares 19 High or 13 Solid captures with the XRGB mapping,
 including the same triangle drawn with and without board lighting.
+Two writable mappings test the first partial write after a flip and
+a move away from an unread frame. Thirty full replacements of the
+same 896 by 696 window must skip at least 1,320 band downloads.
 
 [glx-packed](glx-packed.c) also compares the displayed pixels and the
 entire colour, depth and stencil buffers of a 24-bit depth visual.
@@ -482,6 +485,22 @@ DMA reads. `faults` counts bands fetched via the device mapping,
 including validation of new mappings. These counters describe guest
 traffic. On a GPU-backed IRIS run, compare `mgras stats` before and
 after the same interval for host readbacks.
+
+### Keeping the pointer off the framebuffer
+
+The private wsfb module uses the standard wsdisplay cursor interface.
+On the paired IP30 kernel, the VC3 adds two-colour pointers up to
+32 by 32 pixels at scanout. Dragging over a 3D window then needs no
+software save of the pixels beneath the pointer. Xorg can still use
+its software cursor for larger or unsupported shapes and on older
+kernels. To force a comparison, add `Option "SWCursor" "true"` to
+the wsfb device section of `/usr/local/share/xiri/xorg.conf` and
+restart Xorg.
+
+The [overlay check](check.sh) loads a two-colour pointer and moves
+its hotspot to the top left and into the screen. Verify both full
+captures and a rising `hq4fb0 VC3 moves` counter. An older kernel
+without VC3 support reports `IMPACT_CURSOR_UNAVAILABLE`.
 
 The [xdm wrapper](xorg-impact) selects the private modules. To return to
 stock rendering, create `/etc/xiri/disable-impact-glx` as root and restart
