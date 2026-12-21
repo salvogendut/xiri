@@ -131,6 +131,14 @@ at `51eaa1a6044`. The December 21 recheck of `techomancer/iris` found
 Vulkan comparisons and `6377124f` for the native and three-boot checks.
 The geometry changes require no additional emulator patch.
 
+The [Octane mesh and strip checks](results/2026-12-21-octane-mesh.md)
+cover Xiri `69dac35f` alone and in a trial merge with Xiri PR 44.
+The December 21 fetch of `techomancer/iris` confirmed that `6fdbccc3`
+was already integrated in IRIS PR 22 at `54a7fb22`. That build ran the
+CPU and Vulkan comparisons. IRIS `6377124f` ran the native checks on
+both board configurations and the cold boots of both desktops.
+The new code uses the existing IMPACT interface in the NetBSD fork.
+
 ## IRIS upstream updates
 
 The December 20 desktop lighting cycle rechecked

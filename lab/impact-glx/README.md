@@ -477,6 +477,39 @@ Projected and textured triangles still use the buffered writer.
 Use `--shuttle-poses` followed by `compare-shuttle.py` to check the
 lit path. OctaneIntro exercises the textured path without GE lighting.
 
+### Reusing positions and preparing textured strips
+
+See [mesh measurements and test disks](../../docs/results/2026-12-21-octane-mesh.md).
+The private Mesa driver still uses the version 4 IMPACT commands above.
+Both routines saved time inside Mesa. In the 6.5.30 Vulkan comparison,
+OctaneIntro gained 4.5% in visible changes and Shuttle lost 4.7%.
+Keep the previous Shuttle disk while investigating the longer pauses.
+
+- For lit triangles and smooth quads,
+  [the mesh table](impact-mesh.h) records which earlier vertex in the
+  same batch shares each position. The back buffer owns up to 128
+  entries and 98,304 16-bit links. A full pool resets the table. The
+  driver looks up an address and count, then compares all three current
+  position words before following a link. It never reads through a
+  saved address. A stale prediction or a hash collision simply costs
+  another projection. Every view uses the current matrix, indices,
+  normals and lights.
+- For one exact fixed-function program with two directional lights and
+  a fixed viewer, [the strip routine](impact-geometry.h) accepts packed
+  XYZ, normal and ST records. A shared normal can reuse a colour. Only
+  an exact position match as well can reuse a projected vertex.
+  Texture coordinates always come from the current corner. Strip
+  boundaries still reset winding.
+
+Mesa checks eligibility for lit drawing before projecting the mesh.
+The software path handles unsupported state or clipping. A readback can
+still reconstruct the pending scene with the original lighting data.
+The object test rotates single-sided and two-sided lists through 11°,
+154° and 19°. Its log must show both a validated mesh hit and a completed
+two-light strip group. The host test in [check-mesh.c](check-mesh.c)
+exercises recycled buffers, signed zero, hash collisions, both XYZ
+offsets and repeated pool resets.
+
 ### Keeping complete frames on IMPACT
 
 See the [desktop comparison and launch commands](../../docs/results/2026-12-21-octane-resident.md)

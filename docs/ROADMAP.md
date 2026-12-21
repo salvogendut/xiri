@@ -851,6 +851,8 @@ SCSI into native xdm and pass authenticated 4Dwm and ctwm sessions.
 - [x] [Keep complete 3D windows on IMPACT](results/2026-12-21-octane-resident.md) until the CPU needs their pixels. Check mapped reads, partial writes, coverage, window moves, the VC3 pointer and fallback on both Octane release lines.
 - [x] [Measure Octane geometry submission](results/2026-12-21-octane-submission.md). Compare FIFO writes with display-list DMA, reduce the work per lit triangle in Mesa and NetBSD and verify the same Shuttle poses on both rasterizers.
 - [x] Submit [Shuttle on High IMPACT](results/2026-12-20-octane-pipeline.md#shuttle) with a single ordered scene and retain matching textures between frames. Verify depth, blending, edited textures and Solid IMPACT fallback.
+- [x] [Reuse mesh positions and specialize two-light strips](results/2026-12-21-octane-mesh.md) in the private Octane Mesa driver. Check rotating views, lighting, texture seams, clipping and software replay on the existing IMPACT interface.
+- [ ] Investigate the slower Shuttle updates in both 6.5.30 Vulkan comparisons before adopting the mesh changes. Time display-list state changes and check which operations coincide with the longest waits between visible updates.
 - [ ] Measure Rendo's volume rendering against original IRIX and investigate SGI texture colour tables, mipmapped and alpha-tested scenes. Physical Octane geometry startup and firmware remain separate work.
 - [ ] Investigate [VPro on Octane and Octane2](SGI-DRIVER-REFERENCES.md#octane-and-octane2-with-vpro) as a separate Odyssey target. Start with XIO detection, a visible rectangle, 2D uploads and the cursor.
 - [ ] Apply the [reverse-engineering workflow](ARCHITECTURE.md#reverse-engineering-workflow) to missing graphics initialization, command submission and synchronization behavior; retain probes and physical observations for each implemented interface.
@@ -870,6 +872,19 @@ cover the fixes on both desktop images.
 - [x] [Real-time clock, #17](https://github.com/salvogendut/NetBSD-xiri/issues/17). Read and set `iocrtc0` with network time off. Verify the changed time after a cold start.
 - [x] [IOC3 Ethernet, #18](https://github.com/salvogendut/NetBSD-xiri/issues/18). Verify DHCP, DMA transfers and interrupt counts across a cold boot. Check local xdm, 4Dwm and ctwm with the port disabled.
 - [ ] [Physical Octane, #19](https://github.com/salvogendut/NetBSD-xiri/issues/19). Follow the [hardware handoff](https://github.com/salvogendut/NetBSD-xiri/blob/060462d9d8ff211afb1facf8ff6e25fbb09ce850/xiri/platforms/ip30/PHYSICAL-HANDOFF) through a read-only root mount and clean halt.
+
+### Future IRIS graphics experiments
+
+Keep the native XiriBSD path compatible with physical SGI boards. These
+optional experiments belong to the emulator and can be evaluated separately
+once the native path has been measured.
+
+- Move GE11 transforms, lighting and triangle setup into host GPU shaders.
+  Preserve the guest-visible IMPACT commands and compare against the CPU
+  implementation for precision, clipping and draw order.
+- Investigate an opt-in paravirtualized graphics interface between Mesa and
+  IRIS. Require explicit feature detection, retain the native driver and
+  report results separately from IMPACT measurements.
 
 ## Evidence to retain
 
