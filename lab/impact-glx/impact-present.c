@@ -38,6 +38,21 @@ WsfbImpactGamma(ScrnInfoPtr s, int count, int *indices, LOCO *colors, VisualPtr 
         ErrorF("IMPACT: cannot load gamma ramp (%d)\n", errno);
 }
 
+/* A new DRI module can be used with an older DDX or kernel.
+ * Query once per back buffer, before selecting a rendering path. */
+_X_EXPORT uint32_t
+WsfbImpactCaps(int index)
+{
+    uint32_t caps = 0;
+    if (index < 0 || index >= screenInfo.numScreens)
+        return 0;
+    ScrnInfoPtr s = xf86Screens[index];
+    if (!s || !s->driverName || strcmp(s->driverName, "wsfb") ||
+        !WSFBPTR(s) || ioctl(WSFBPTR(s)->fd, HQ4IO_CAPS, &caps))
+        return 0;
+    return caps;
+}
+
 _X_EXPORT Bool
 WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, struct hq4_frame *src)
 {
@@ -62,13 +77,14 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, struct hq4_frame *src)
         src->width != d->width || src->height != d->height)
         return FALSE;
 
-    /* The four fixed-size ioctl payloads have the same frame prefix.
+    /* The fixed-size ioctl payloads have the same frame prefix.
      * Copy only the version advertised by the provider. */
     union {
         struct hq4_frame frame;
         struct hq4_material_frame materials;
         struct hq4_scene scene;
         struct hq4_lit_scene lit;
+        struct hq4_list_scene lists;
     } draw;
     unsigned long request;
     switch (src->version) {
@@ -77,6 +93,9 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, struct hq4_frame *src)
         break;
     case HQ4_MATERIAL_VERSION:
         request = HQ4IO_MATERIALS;
+        break;
+    case HQ4_LIST_VERSION:
+        request = HQ4IO_LISTS;
         break;
     case HQ4_LIT_VERSION:
         request = HQ4IO_LIT;
@@ -106,11 +125,25 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, struct hq4_frame *src)
     if (defer)
         draw.frame.version |= HQ4_FRAME_DEFER;
     int rc = ioctl(p->fd, request, &draw);
-    if (rc && defer && errno == EINVAL) {
+    if (rc && request == HQ4IO_LISTS && errno == ESTALE) {
+        draw.lists.compiled = 0;
+        rc = ioctl(p->fd, request, &draw);
+    }
+    if (rc && defer && errno == EINVAL && request != HQ4IO_LISTS) {
         draw.frame.version &= ~HQ4_FRAME_DEFER;
         rc = ioctl(p->fd, request, &draw);
         if (!rc)
             defer = 0;
+    }
+    if (request == HQ4IO_LISTS) {
+        struct hq4_list_scene *scene = (struct hq4_list_scene *)src;
+        if (!rc) {
+            scene->compiled = draw.lists.compiled;
+            scene->lit.generation = draw.lists.lit.generation;
+        } else if (errno == ENOTTY || errno == ENODEV) {
+            /* The provider can still offer ordinary scenes on this screen. */
+            scene->compiled = UINT64_MAX;
+        }
     }
     if (!rc && request == HQ4IO_LIT)
         ((struct hq4_lit_scene *)src)->generation = draw.lit.generation;

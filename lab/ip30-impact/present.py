@@ -13,7 +13,7 @@ def check_present(lab, ci, out, board):
 
     def wait(pattern):
         match = lab.wait(r'(?m)^(?:' + pattern + r'|OCTANE_X_RC=\d+|panic:.*|'
-                         r'.*HQ4 (?:presentation|readback) timeout.*)\n', 150)
+                         r'.*HQ4 (?:presentation|readback|page flip) timeout.*)\n', 150)
         if not re.fullmatch(pattern, match[0].strip()):
             raise ValueError(f'presentation failed: {match[0]}')
         return match

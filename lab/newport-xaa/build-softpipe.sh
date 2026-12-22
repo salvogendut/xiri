@@ -100,6 +100,10 @@ if "$impact"; then
         "$hq4/impact-vbo.h" "$hq4/impact-light.h" "$hq4/impact-polygons.h" \
         "$NETBSDSRCDIR/sys/arch/sgimips/dev/hq4io.h" "$gallium/include/"
     (cd "$gallium/.." && GIT_CEILING_DIRECTORIES="$stage" git apply "$hq4/impact-mesa.patch")
+    (cd "$gallium/.." && sha256sum -c "$hq4/list-inputs.sha256" &&
+        GIT_CEILING_DIRECTORIES="$stage" git apply "$hq4/impact-lists.patch")
+    cp "$hq4/impact-bounds.h" "$hq4/impact-store.h" "$hq4/impact-list.h" "$hq4/impact-replay.h" \
+        "$gallium/include/"
 fi
 export MACHINE=sgimips MACHINE_ARCH=mipseb MAKEWRAPPERMACHINE=sgimips
 export MKUNPRIVED=yes MAKE_OBJDIR_CHECK_WRITABLE=no HOST_SH=/bin/sh

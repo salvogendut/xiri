@@ -91,7 +91,7 @@ geometry. It pairs 256×256 and 2×2 textures with repeating projective
 coordinates and verifies fallback when the sampler switches to clamping.
 Each test uses a new drawable because CPU readback can end
 private buffer ownership. Compare both XGetImage samples and the full
-back-buffer colour and depth readback. The ten output files must
+back-buffer colour and depth readback. The eleven output files must
 match stock Mesa. Expect the driver counters to increase by six blended
 and 18 textured triangles on High IMPACT, two blended and zero textured
 on Solid IMPACT. The check requires the private GLX decoder, packed
@@ -105,6 +105,10 @@ quad test uses adjacent faces with different normals and texture seams.
 Out-of-range coordinates in the middle of a strip and on the second
 triangle of a quad force a return to the ordinary path. The log must
 show that strip restart and shared strip and quad setup ran.
+
+The object counts below apply with display-list compilation
+disabled. The [compiled list tests](#compiled-display-lists) also
+require actual board replays.
 
 The object test changes the lighting between draws, deletes a display
 list, switches drawables and changes texture data and filtering. It
@@ -446,10 +450,10 @@ python3 "$lab/compare-shuttle.py" "$work/control-poses" "$work/candidate-poses"
   requires the active screen, a complete window clip and a direct genfb
   mapping. It uses X damage handling for the software cursor. Covered or
   redirected windows use ordinary Xorg clipping.
-* NetBSD checks the texture page layout before drawing. The version 4
-  ioctl returns a generation for the complete resident set. Mesa
-  compares the source bytes with its saved copy before asking for
-  reuse. Under the board lock, NetBSD validates the generation and
+* NetBSD checks the texture page layout before drawing. Versions 4
+  and 5 return a generation for the complete resident set. Mesa
+  checks the private texture write generation or compares the source
+  bytes before reuse. NetBSD validates the generation and
   image descriptors. A miss goes through normal copy and layout checks.
   Reusing individual images requires matching pages, dimensions,
   format and every byte. Sampling state is still set at each bind.
@@ -476,6 +480,72 @@ each 64-word burst. A repeated normal costs nothing within a group.
 Projected and textured triangles still use the buffered writer.
 Use `--shuttle-poses` followed by `compare-shuttle.py` to check the
 lit path. OctaneIntro exercises the textured path without GE lighting.
+
+### Compiled display lists
+
+The [geometry measurements and disk launchers](../../docs/results/2026-12-22-octane-compiled.md)
+cover both desktop releases. Build with the
+[version 5 header](https://github.com/salvogendut/NetBSD-xiri/blob/6bd76acba42ae990470d53ec4a9896bdcf46fb05/sys/arch/sgimips/dev/hq4io.h).
+The private DRI driver queries wsfb for list support on each new back
+buffer. An older driver or kernel, or a smaller DMA allocation, keeps
+the existing scene path. For a control using the same binaries set
+`XIRI_IMPACT_LISTS=0` in the **Xorg server** environment before starting
+the server. The GLX client cannot select this setting.
+
+The [Mesa patch](impact-lists.patch) describes immutable vertex streams
+when Mesa saves the list. A stream must have packed positions, normals
+and optionally two texture coordinates. Independent triangles, quads and
+complete convex polygons can share a stream. At playback, check the
+live vertex and fragment programs, rasterizer, buffers, projection,
+light products and sampler state. Mesa still interprets the other list
+commands. The ordinary draw path remains available on every call.
+
+* [Cache geometry](impact-list.h) by the lifetime of the saved node and
+  the constants that generated its texture coordinates. A new list with
+  the same GL name gets a fresh identity. The cache belongs to one
+  back buffer and holds at most 256 keys. It expands faces into the
+  original triangle order once. Each frame carries the current matrices,
+  lighting and an ordered sequence of references to the geometry.
+* [Bound each group](impact-bounds.h) of up to 48 triangles in object
+  space. The projected bounds select depth strips conservatively. If
+  the box straddles a clip plane, test the actual vertices. Keep all
+  strips for an accepted group in that case. A clipped vertex sends
+  the draw through the usual Mesa clipping path.
+* The [kernel](https://github.com/salvogendut/NetBSD-xiri/blob/6bd76acba42ae990470d53ec4a9896bdcf46fb05/sys/arch/sgimips/dev/hq4_render.c)
+  validates geometry and builds the HQ4 command words in its own DMA
+  pool. The privileged server supplies typed data. GE11 transforms the
+  vertices and handles winding, culling and eligible two-sided lighting.
+  Calls can share a frame with ordinary triangles. A generation mismatch
+  after another drawable displaced the list triggers one fresh upload.
+  The driver completes the outstanding flip before reusing storage or
+  resolving a CPU access.
+* [Mesa replay](impact-replay.h) retains the original inputs, including
+  the matrices and texture image for the draw. A software draw, a read
+  or a refused swap can therefore reproduce the frame in order after
+  the client has changed state or deleted the original GL objects.
+  Private textures carry a write generation. Untracked sources still
+  require a byte comparison before reuse.
+
+The object counts above refer to the control server with list compilation
+disabled. The compiled run submits every triangle in the subpixel mesh
+twice. GE11 determines coverage. The mixed-primitive test replaces
+texture data, deletes and rebuilds a list under the same name, then
+deletes the objects before reading the back buffer. High IMPACT must
+show two builds and two replays. Solid IMPACT must use software for the
+textured case. The presentation probe also checks stale generations,
+invalid runs, face selection, submission order and the first CPU access
+after an asynchronous swap.
+
+Add `--require-lists` to a High IMPACT `--shuttle-poses` or
+`--octane-scenes` run. The [motion tests](https://github.com/salvogendut/xiri/pull/49)
+also provide `--shuttle-path orbit` for the latter. The checker requires
+counted list triangles and more replays than builds. Inspect
+`vmstat -ev | grep '^hq4fb0 GE '` in winterm. The counter `listed` counts
+submitted triangles before culling and depth-strip expansion. Each
+successful list frame increments either `builds` or `plays`. The
+`waits` counter counts pending flips retired synchronously. A list-only
+frame can have zero ordinary triangles in the Xorg swap timing log.
+OctaneIntro uses immediate-mode strips and serves as a control.
 
 ### Keeping complete frames on IMPACT
 

@@ -27,6 +27,9 @@ class VectorDispatchTests(unittest.TestCase):
                             ROOT/f'lab/impact-glx/{name}.c', '-o', program], check=True)
             subprocess.run([program], check=True)
 
+    def test_compiled_geometry_clip_bounds(self):
+        self.run_check('check-bounds')
+
     def test_exact_native_lengths_and_swapped_fallback(self):
         self.run_check('check-dispatch')
 
@@ -361,6 +364,22 @@ class GraphicsDisplayTests(unittest.TestCase):
             guest.read_text.return_value = ''.join(
                 f'hq4fb0 GE {k}    {v}   0 misc\n' for k, v in expected.items())
             self.assertEqual(counters(guest), expected)
+
+    def test_list_replay_requires_counted_reuse(self):
+        check = self.timing()['check_lists']
+        sample = dict(triangles=9000, lit=8600, listed=8500, builds=1, plays=7)
+        expected = dict(sample, frames=8, blended=2, textured=112, waits=0)
+        guest = Mock()
+        guest.read_text.return_value = ''.join(
+            f'hq4fb0 GE {k}    {v}   0 misc\n' for k, v in expected.items())
+        actual = self.timing()['counters'](guest)
+        self.assertEqual(actual, expected)
+        check(actual)
+        check(dict(sample, builds=0))
+        for bad in ({}, dict(sample, listed=0), dict(sample, listed=8700),
+                    dict(sample, lit=9500), dict(sample, plays=1), dict(sample, plays=0)):
+            with self.assertRaisesRegex(ValueError, 'compiled geometry'):
+                check(bad)
 
     def test_shuttle_comparison_checks_the_controls_and_saved_model(self):
         from PIL import Image

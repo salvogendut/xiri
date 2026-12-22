@@ -4,6 +4,16 @@ For the current installation and launch commands, see the [image guide](XIRI-IMA
 The [roadmap](ROADMAP.md) tracks outstanding work and the [results directory](results/)
 holds measurements and screenshots for individual builds.
 
+## December 22, 2026
+
+The [Octane display-list driver](results/2026-12-22-octane-compiled.md)
+saves geometry in IMPACT command format and replays it with the current
+view and lighting. In IRIS, Shuttle improved from 7.22 to 15.14 visible
+changes per second with the 6.5.30 desktop. Original IRIX 6.5.30f
+reached 16.325. OctaneIntro held near 37.6. Both XiriBSD desktop
+releases passed the motion checks on High IMPACT. Physical Octane
+testing remains open.
+
 ## December 20, 2026
 
 The [next Octane build](results/2026-12-20-octane-raster.md) skips

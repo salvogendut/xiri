@@ -48,6 +48,7 @@ ctwm with the 6.5.22 and 6.5.30 disk images. Physical testing is still ahead.
 | O2 | R10000, CRIME graphics | Accelerated Xorg desktop, graphical boot console, persistent SCSI storage and MEC Ethernet. [Display](docs/results/2026-11-23-o2-frame.md) · [Disk and networking](docs/results/2026-11-23-o2-io.md) |
 | Octane | R10000, Solid IMPACT (6.5.22) or High IMPACT (6.5.30) | [SCSI boot, serial, RTC and Ethernet](docs/results/2026-12-18-octane-io.md). [4Dwm, SGI demos and IMPACT 3D](docs/results/2026-12-20-octane-raster.md). [Clock, CD-ROM, screen savers and shutdown](docs/results/2026-12-18-octane-session.md) |
 
+[Octane compiled geometry and Shuttle tests](docs/results/2026-12-22-octane-compiled.md) ·
 [Indigo2, O2 and earlier Octane launchers and screenshots](docs/results/2026-11-26-platform-v6.md)
 
 ## Roadmap

@@ -239,6 +239,8 @@ def exercise(lab, out, record, observer, stock, scenes=(), poses=False):
     lab.logged_in = False
     lab.wait('unmounting done', 150)
     lab.wait(r'Option\?', 120)
+    if 'HQ4 page flip timeout' in lab.serial_text():
+        raise RuntimeError('HQ4 page flip timeout during desktop measurement')
     lab.clean_shutdown = True
     return dict(irix=record['irix'], board=record['board'], stock=stock,
                 chd_sha256=record['chd_sha256'], **result)
@@ -275,6 +277,16 @@ def check_scene_counters(result, require_ge):
             raise ValueError(f'Shuttle did not use GE lighting: {delta}')
 
 
+def check_lists(shuttle):
+    """Prove geometry reuse even when a prior draw primed the cache."""
+    builds = shuttle.get('builds', -1)
+    plays = shuttle.get('plays', 0)
+    listed = shuttle.get('listed', 0)
+    if (builds < 0 or plays <= builds or listed <= 0 or
+            not listed <= shuttle.get('lit', 0) <= shuttle['triangles']):
+        raise ValueError(f'Shuttle did not reuse compiled geometry: {shuttle}')
+
+
 def check_resident(scenes):
     """Every demo must have replaced unread pixels during its own run."""
     for name, scene in scenes.items():
@@ -289,6 +301,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('emulator', 'bundle', 'observer', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--require-lists', action='store_true',
+                        help='require more GE replays than uploads in Shuttle')
     parser.add_argument('--stock', action='store_true', help='restart xdm with stock Mesa')
     parser.add_argument('--require-ge', action='store_true',
                         help='require textured and blended hardware draws in each selected Octane demo')
@@ -311,6 +325,8 @@ def main():
     out, bundle = args.output.resolve(), args.bundle.resolve()
     probe, record, inputs = verified_profile(bundle, args.emulator, raster=bool(args.raster))
     positions = catalog(record['components'])
+    if args.require_lists:
+        args.require_ge = True
     if 'texture' not in positions:
         parser.error('use an Octane bundle built with --demos')
     scenes = tuple(OCTANE_SCENES) if args.octane_scenes else ()
@@ -321,6 +337,8 @@ def main():
     if args.require_ge and (not scenes or args.stock or
                             (args.board or record['board']) != 'highimpact'):
         parser.error('--require-ge needs an Octane scene and accelerated High IMPACT')
+    if args.require_lists and 'Shuttle' not in scenes:
+        parser.error('--require-lists needs a Shuttle run')
     if not positions.keys() >= set(scenes):
         parser.error('use a demo profile with the optional Octane disc')
     extra = []
@@ -349,6 +367,8 @@ def main():
         result['raster'] = args.raster
         result['iris_sha256'] = sha256(probe.IRIS)
         result['iris_ci_sha256'] = sha256(probe.CI)
+    if args.require_lists:
+        check_lists(result['scenes']['Shuttle']['ge'])
     if args.require_resident:
         check_resident(result['scenes'])
     if scenes:

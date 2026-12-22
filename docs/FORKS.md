@@ -58,6 +58,15 @@ at `030cc2c5e48`, followed by official NetBSD `upstream/trunk` at
 the new module in `/stand/sgimips/11.99.11/modules/compat_irix_o32/`
 before booting the new kernel. [Builds and guest checks](results/2026-11-23-netbsd-current.md)
 
+The [December 22 Octane display-list cycle](results/2026-12-22-octane-compiled.md)
+checked [IRIS upstream at `6fdbccc3`](https://github.com/techomancer/iris/commit/6fdbccc3275e6532fbc7ee1d7e70e79a2e77b249).
+[IRIS PR 22](https://github.com/salvogendut/iris/pull/22) already
+includes it at `54a7fb22`. That revision ran the High IMPACT motion and
+fixed-view checks. The native and three-boot checks used `6377124f`.
+No additional emulator patch was needed. Use the
+[HQ4 v5 kernel sources](https://github.com/salvogendut/NetBSD-xiri/commit/6bd76acba42ae990470d53ec4a9896bdcf46fb05)
+when building the matching Xorg modules.
+
 The clean Indy installer cycle rechecked IRIS upstream at `a05289ef`. The
 `xiri` branch at `08e53ba7` already contains it. The stock bootstrap and
 desktop tests use the pinned accelerated Newport build at `0bc52567`.

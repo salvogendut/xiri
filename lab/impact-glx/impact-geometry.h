@@ -178,6 +178,41 @@ impact_front(struct draw_context *draw, const float *base, float (*out)[4],
  * The original constants are kept for exact software replay. */
 #include "impact-object.h"
 
+bool
+impact_stq(const struct impact_key *key, const float *record, const float (*c)[4],
+           uint32_t *out)
+{
+   const float *p = record + key->span->p;
+   float pos[4] = {p[0], p[1], p[2], 1}, tc[4] = {0, 0, 0, 1}, a[4];
+   if (key->span->stride == 8) {
+      tc[0] = record[key->span->t];
+      tc[1] = record[key->span->t + 1];
+   }
+   point_texture(key->texture, c, pos, tc, a);
+   if (!(fabsf(a[0]) <= 65536 && fabsf(a[1]) <= 65536 &&
+         a[3] >= 1.0f / 65536 && a[3] <= 65536))
+      return false;
+   out[0] = fui(a[0]);
+   out[1] = fui(a[1]);
+   out[2] = fui(a[3]);
+   return true;
+}
+
+void
+impact_reproject(const float (*c)[4], const uint32_t *xyz,
+                 const struct hq4_frame *f, float *win)
+{
+   float v[4] = {0, 0, 0, 1};
+   memcpy(v, xyz, 3 * sizeof(float));
+   point_mul(win, v, c);
+   const float inv = 1.0f / win[3];
+   const float x = 0.5f * f->width, y = 0.5f * f->height;
+   win[0] = win[0] * inv * x + x;
+   win[1] = win[1] * inv * -y + y;
+   win[2] = win[2] * inv * 0.5f + 0.5f;
+   win[3] = inv;
+}
+
 void
 impact_relight(const float (*c)[4], const uint32_t *position,
                const uint32_t *normal, float (*v)[4])
@@ -191,13 +226,15 @@ impact_relight(const float (*c)[4], const uint32_t *position,
 static bool
 impact_objects(struct draw_context *draw, const float *base,
                const float (*src)[4], float (*out)[4], unsigned count,
-               bool both, const uint16_t *idx, unsigned fetch)
+               bool both, const uint16_t *idx, unsigned fetch,
+               const struct point_variant *extra,
+               const struct impact_span *span)
 {
    const struct pipe_viewport_state *vp = &draw->viewports[0];
    const struct pipe_rasterizer_state *rs = draw->rasterizer;
    struct setup_context *s = sp_impact_setup(draw->render);
    struct hq4_lighting l;
-   const unsigned p = draw->pt.vertex_element[0].src_offset / 4;
+   const unsigned p = span ? span->p : draw->pt.vertex_element[0].src_offset / 4;
    const float (*c)[4] = src;
    float f[IMPACT_LIGHT_VECTORS][4];
    if (both) {
@@ -231,6 +268,37 @@ impact_objects(struct draw_context *draw, const float *base,
       for (unsigned i = 0; i < count; ++i)
          if (idx[i] >= fetch)
             return false;
+   /* Reject a non-representable light before queuing any of the draw.
+    * Invalid products would make the driver decline the entire swap. */
+   for (unsigned j = 0; j < 3; ++j) {
+      /* GL clamps the final vertex colour. All subsequent contributions
+       * are nonnegative, so a saturated base stays saturated. */
+      if (l.emission[j] > 0x47800000u)
+         return false;
+      l.emission[j] = MIN2(l.emission[j], 0x3f800000u);
+      for (unsigned k = 0; k < 2; ++k) {
+         const struct hq4_light *light = &l.source[k];
+         if (light->ambient[j] > 0x3f800000u ||
+             light->diffuse[j] > 0x3f800000u ||
+             light->specular[j] > 0x3f800000u ||
+             (light->position[j] & 0x7fffffffu) > 0x47800000u)
+            return false;
+      }
+   }
+   if (l.shininess > 0x43000000u)
+      return false;
+   for (unsigned j = 0; j < 16; ++j)
+      if ((l.view[j] & 0x7fffffffu) > 0x47800000u ||
+          (l.projection[j] & 0x7fffffffu) > 0x47800000u)
+         return false;
+   if (span) {
+      const struct impact_key key = {
+         .span = span,
+         .texture = extra && extra->kind != POINT_FRONT ? extra->kind : 0,
+         .params = extra ? extra->constants - IMPACT_LIGHT_VECTORS : 0
+      };
+      return sp_impact_objects(s, &l, c, base, p, NULL, count, both, NULL, &key);
+   }
    /* A seam may change the normal without changing where the point
     * lands. Compare all position bits before sharing a projection. */
    uint16_t seen[256] = {0};
@@ -247,5 +315,5 @@ impact_objects(struct draw_context *draw, const float *base,
       if (!impact_project(out[i], pos, c, vp))
          return false;
    }
-   return sp_impact_objects(s, &l, c, base, p, out, count, both, idx);
+   return sp_impact_objects(s, &l, c, base, p, out, count, both, idx, NULL);
 }

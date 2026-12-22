@@ -28,8 +28,14 @@ struct impact_pending {
    };
 };
 
+#include "impact-store.h"
+
 struct impact_batch {
-   struct hq4_lit_scene draw;
+   union {
+      struct hq4_lit_scene draw;
+      struct hq4_list_scene record;
+   };
+   struct impact_lists *lists;
    struct {
       struct hq4_lighting state[HQ4_MAX_LIGHTING];
       float shader[HQ4_MAX_LIGHTING][IMPACT_LIGHT_VECTORS][4];
@@ -39,7 +45,7 @@ struct impact_batch {
    unsigned stamp[HQ4_SCENE_TEXTURES];
    struct {
       uint8_t *pixels;
-      unsigned width, height;
+      unsigned width, height, image;
       enum pipe_format format;
    } snapshot[HQ4_SCENE_TEXTURES];
    struct hq4_vertex *vertices;
@@ -141,10 +147,8 @@ impact_snapshot(struct impact_batch *b, const struct softpipe_context *sp)
       unsigned w = tex->base.width0, h = tex->base.height0;
       if (w*h > HQ4_SCENE_TEXELS - b->texels)
          return 0;
-      /* Reuse a conversion only after comparing every source byte.
-       * Keep the copy behind the expanded image. Neither a recycled
-       * resource pointer nor an unchanged timestamp proves equality
-       * across swaps. A different filter needs no pixel conversion. */
+      /* For private uploads, an uninterrupted transfer generation
+       * proves equality. Otherwise compare every source byte. */
       const uint8_t *base = (const uint8_t *)tex->data + tex->level_offset[0];
       const unsigned bytes = 4*w*h;
       const unsigned row = util_format_get_stride(view->format, w);
@@ -152,7 +156,9 @@ impact_snapshot(struct impact_batch *b, const struct softpipe_context *sp)
       uint8_t *pixels = b->snapshot[i].pixels;
       bool same = pixels && raw && b->snapshot[i].width == w &&
                   b->snapshot[i].height == h && b->snapshot[i].format == view->format &&
-                  !memcmp(pixels + bytes, base, raw);
+                  ((tex->impact_image && tex->impact_image != UINT_MAX &&
+                    tex->impact_image == b->snapshot[i].image) ||
+                   !memcmp(pixels + bytes, base, raw));
       if (!same) {
          b->draw.generation = 0;
          pixels = realloc(pixels, bytes + raw);
@@ -175,6 +181,7 @@ impact_snapshot(struct impact_batch *b, const struct softpipe_context *sp)
             util_format_read_4ub(view->format, pixels, 4*w, base, tex->stride[0],
                                  0, 0, w, h);
       }
+      b->snapshot[i].image = tex->impact_image;
       pipe_resource_reference(&b->source[i], view->texture);
       b->stamp[i] = tex->timestamp;
       b->texels += w*h;
@@ -194,6 +201,7 @@ sp_impact_free(struct impact_batch *b)
       }
       free(b->rgb444);
       free(b->objects);
+      free(b->lists);
       free(b->materials);
       free(b->vertices);
       free(b->primitives);
@@ -242,6 +250,8 @@ sp_impact_frame(struct softpipe_tile_cache *c)
          f->version = HQ4_SCENE_VERSION;
    if (b->draw.count)
       f->version = HQ4_LIT_VERSION;
+   if (b->record.nruns)
+      f->version = HQ4_LIST_VERSION;
    b->offered = true;
    return f;
 }
@@ -378,13 +388,20 @@ impact_planes(const struct impact_pending *saved, bool textured,
    }
 }
 
+#include "impact-replay.h"
+
 void
 sp_impact_resolve(struct impact_batch *b)
 {
    impact_unlink(b);
    sp_flush_tile_cache(b->color);
    sp_flush_tile_cache(b->depth);
-   for (unsigned i = 0; i < b->draw.scene.frame.triangles; ++i) {
+   unsigned next = 0;
+   for (unsigned i = 0; ; ++i) {
+      while (next < b->record.nruns && b->lists->run[next].before == i)
+         impact_replay(b, &b->lists->run[next++]);
+      if (i == b->draw.scene.frame.triangles)
+         break;
       struct hq4_material *m = &b->materials[i];
       struct impact_pending *saved = &b->primitives[i];
       if (m->flags == HQ4_LIT) {
@@ -500,6 +517,23 @@ impact_begin(struct setup_context *s, const float **uniform, int *coord,
          return NULL;
       batch->offered = false;
       batch->draw.count = 0;
+      batch->record.nruns = 0;
+      if (batch->lists) {
+         struct impact_lists *cache = batch->lists;
+         /* For a scene larger than the pool, keep the working subset
+          * and draw the excess normally. Recycle once a whole frame
+          * with misses has stopped using the previous geometry. */
+         if (cache->full && cache->previous && !cache->reused &&
+             batch->record.compiled != UINT64_MAX) {
+            batch->record.compiled = 0;
+            batch->record.triangles = batch->record.textured = 0;
+            cache->meshes = cache->boxes = 0;
+            memset(cache->bucket, 0, sizeof(cache->bucket));
+         }
+         cache->submitted = cache->textured = 0;
+         cache->previous = cache->meshes;
+         cache->full = cache->reused = false;
+      }
       batch->texels = 0;
       memset(batch->draw.scene.textures, 0, sizeof(batch->draw.scene.textures));
       batch->color = color;
@@ -835,14 +869,16 @@ impact_same_product(const float (*c)[4], const struct hq4_lighting *l)
    return true;
 }
 
-/* Queue independent XYZ+normal triangles or the two triangles of each
- * smooth quad. Only projected screen positions survive for Mesa replay.
- * Retain the shader and the original vertex data until unlink. */
+#include "impact-list.h"
+
+/* Queue a saved list or ordinary XYZ+normal triangles. Retain the
+ * original shader and vertex data until unlink. For a list, leave
+ * projection and two-sided lighting to the GE until a CPU read. */
 bool
 sp_impact_objects(struct setup_context *s, const struct hq4_lighting *l,
                   const float (*c)[4], const float *base, unsigned p,
                   const float (*pos)[4], unsigned count, bool both,
-                  const uint16_t *idx)
+                  const uint16_t *idx, const struct impact_key *key)
 {
    struct softpipe_context *sp = s->softpipe;
    const struct pipe_framebuffer_state *fb = &sp->framebuffer;
@@ -863,8 +899,11 @@ sp_impact_objects(struct setup_context *s, const struct hq4_lighting *l,
    const bool quads = both && !idx;
    const bool test_samples = fb->width <= 1280 && fb->height <= 1024 &&
                              impact_same_product(c, l);
-   const unsigned tris = count / (quads ? 2 : 3);
-   if (!b || uniform || coord >= 0 || !impact_reserve(b, tris))
+   const unsigned tris = key ? key->span->triangles :
+                         count / (quads ? 2 : 3);
+   if (!b || uniform || (key && key->texture ?
+       coord < 0 || sp->setup_info.attrib[coord].src_index != 2 : coord >= 0) ||
+       (key ? !test_samples : !impact_reserve(b, tris)))
       return false;
    if (!b->objects) {
       b->objects = malloc(sizeof(*b->objects));
@@ -884,6 +923,22 @@ sp_impact_objects(struct setup_context *s, const struct hq4_lighting *l,
    }
    const bool reverse = rs->front_ccw ^ (rs->cull_face == PIPE_FACE_FRONT);
    const unsigned first = b->draw.scene.frame.triangles;
+   if (key) {
+      unsigned flags = reverse ? HQ4_LIST_CCW : 0;
+      if (both)
+         flags |= HQ4_LIST_TWO_SIDE;
+      else if (!rs->cull_face)
+         flags |= HQ4_LIST_OPEN;
+      if (!impact_queue(b, key, base, tris, c, index, flags, sp))
+         return false;
+      b->draw.count = index;
+      if (!first) {
+         b->color->impact = b->depth->impact = b;
+         softpipe_resource(fb->cbufs[0]->texture)->held_rows = b->color;
+         softpipe_resource(fb->zsbuf->texture)->held_rows = b->depth;
+      }
+      return true;
+   }
    const float scale = 2.0f / fb->height;
    for (unsigned t = 0; t < tris; ++t) {
       /* Softpipe's quads use the (0,1,3), (1,2,3) diagonal. */
