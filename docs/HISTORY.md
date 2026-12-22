@@ -6,6 +6,13 @@ holds measurements and screenshots for individual builds.
 
 ## December 22, 2026
 
+The [follow-up Octane tests](results/2026-12-22-octane-strips.md) track
+hardware cursor movement separately from scene updates. Xorg can now
+move the cursor during a long GLX request. The file monitor gives
+other clients a turn between short batches of watches. Mesa reuses
+validated shader matches in Shuttle and sends eligible OctaneIntro
+strips to the IMPACT geometry engines for transformation and lighting.
+
 The [Octane display-list driver](results/2026-12-22-octane-compiled.md)
 saves geometry in IMPACT command format and replays it with the current
 view and lighting. In IRIS, Shuttle improved from 7.22 to 15.14 visible
