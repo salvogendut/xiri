@@ -25,7 +25,7 @@ BOARDS = {'solidimpact': 'solid', 'highimpact': 'high'}
 # Interior offset and mouse motion rate. OctaneIntro animates itself.
 OCTANE_SCENES = {'Shuttle': (75, 42, 24), 'OctaneIntro': (352, 226, 0)}
 WARMUP = 4
-SAMPLE = 20
+DEFAULT_SAMPLE = 20
 
 
 def drag(lab, rate=60, seconds=13):
@@ -194,8 +194,8 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
         motion = shuttle_poses(guest, snapshot, ox, oy)
     else:
         trace = out / f'{name}.trace'
-        seconds = getattr(guest.lab, 'scene_seconds', SAMPLE)
-        events = observe(guest, out, observer, trace, ox, oy, WARMUP+seconds, rate)
+        SAMPLE = guest.lab.scene_seconds
+        events = observe(guest, out, observer, trace, ox, oy, WARMUP+SAMPLE, rate)
         final = snapshot('after')
     after = counters(guest)
     delta = {key: value-before[key] for key, value in after.items()}
@@ -208,7 +208,7 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
     if stock and any(delta.values()):
         raise ValueError(f'unexpected GE usage with stock Mesa: {delta}')
     if not poses:
-        motion = visible_rgb(trace, seconds=seconds, minimum=0, warmup=WARMUP, report_span=True)
+        motion = visible_rgb(trace, seconds=SAMPLE, minimum=0, warmup=WARMUP, report_span=True)
         changed = check_motion(name, initial, final, left, top, motion['channel_span'])
         motion.update(events=events, warmup_seconds=WARMUP, changed_pixels=changed)
     guest.command(f'xkill -id {client} && xdpyinfo >/dev/null')
@@ -345,6 +345,8 @@ def main():
     parser.add_argument('--require-resident', action='store_true',
                         help='require GE draws and more replaced bands than downloads per demo')
     args = parser.parse_args()
+    if args.require_resident:
+        args.require_ge = True
     if args.seconds is not None:
         # observe-window accepts at most 300 seconds including the tail.
         if not 1 <= args.seconds <= 300 - WARMUP - 1:
@@ -354,8 +356,6 @@ def main():
     if args.require_strips:
         if not (args.scene == 'OctaneIntro' or args.octane_scenes):
             parser.error('--require-strips needs a timed OctaneIntro run')
-        args.require_ge = True
-    if args.require_resident:
         args.require_ge = True
     out, bundle = args.output.resolve(), args.bundle.resolve()
     probe, record, inputs = verified_profile(bundle, args.emulator, raster=bool(args.raster))
@@ -392,8 +392,7 @@ def main():
     options = SimpleNamespace(mode='ci', debugger=False, raster=args.raster)
     lab = probe.Lab(options, out, config_text=config,
                     extra_iris_args=extra, working_directory=out, scsi1_from_config=True)
-    if args.seconds is not None:
-        lab.scene_seconds = args.seconds
+    lab.scene_seconds = args.seconds or DEFAULT_SAMPLE
     if args.cursor_motion:
         lab.cursor_results = {}
     try:
