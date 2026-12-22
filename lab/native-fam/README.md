@@ -91,3 +91,63 @@ fallback and import/native collisions. Live checks observe original client
 Freeware artwork without a `/usr/freeware` alias or injected observer library.
 See the [icon result](../../docs/results/2026-11-02-desktop-icons.md). The prior
 qualified FAM build is retained at `.work/native-fam-pre-icons-20261102`.
+
+## Keeping the pointer responsive during a scan
+
+The IP30 desktop registered 126 watches with native FAM. With the polling
+backend, the directory checks could occupy the emulated R10000 for tens
+of milliseconds at once. The pointer paused even on an idle desktop.
+
+The [polling patch](patches/poll-slices.patch) keeps the one-second timer
+and the existing execution snapshot. After every four interests, the
+daemon checks a 3.5 ms budget. If work remains past that budget it returns
+to the event loop and resumes after 10 ms. Cancelling a pending watch
+advances the iterator before removing the watch. An unusually slow
+directory can still exceed the budget. A new tick resumes an unfinished
+pass, so later watches can still run.
+
+### Testing a running service
+
+[The cancellation check](poll-check.c) uses a private directory in
+`/var/tmp` and 48 independent subscriptions. It cancels alternate watches
+and requires one create and delete event on each surviving request.
+[The execution check](exec-events.c) uses two overlapping copies of the
+same program. It checks which events a client receives as each process
+starts and stops. Both tests run as an ordinary account with the service
+already running and use the public libfam from the matching build.
+
+On a host with a configured, built FAM tree in `$FAM`, set `$TOOLS` to
+the o32 toolchain directory and `$SDK` to the matching sysroot.
+
+```sh
+for test in poll-check exec-events; do
+    "$TOOLS/bin/mipseb--netbsd-gcc" --sysroot="$SDK" -I"$FAM/include" \
+        -D_NETBSD_SOURCE -std=c99 -O2 -Wall -Wextra -Werror \
+        -c "lab/native-fam/$test.c" -o "$test.o"
+    "$TOOLS/bin/mipseb--netbsd-g++" --sysroot="$SDK" \
+        "$test.o" "$FAM/lib/.libs/libfam.a" -o "$test"
+done
+```
+
+Copy the two test programs to a disposable guest. Run them from a
+writable directory as the desktop user.
+
+```sh
+./poll-check
+d=$(mktemp -d /var/tmp/fam-exec.XXXXXX) || exit 1
+cp /bin/sleep "$d/sleep" && ./exec-events "$d/sleep"
+rm -f "$d/sleep"
+rmdir "$d"
+```
+
+The two Octane runs with 6.5.22 and 6.5.30 passed the 48-watch test.
+Both returned all ten events from the [IRIX reference](exec-events-reference.json)
+when compared by phase and request. The late subscriber saw the initial
+file listing before the execution event. IRIX sent the execution event
+first. The exit and cancellation pairs also arrived in reverse request
+order. Starting a second copy and stopping only one copy produced no
+additional execution transitions on either system.
+
+The installer uses the pinned [source manifest](source.json). Use a
+fresh FAM build directory for this revision, keeping any previously
+qualified build separate.

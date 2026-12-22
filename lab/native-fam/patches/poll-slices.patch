@@ -1,0 +1,109 @@
+--- src/Pollster.h
++++ src/Pollster.h
+@@ -74,6 +74,8 @@
+     // Private Class Methods
+ 
+     static void polling_task(void *closure);
++    static Interest *pending;
++    static void poll_more(void *closure);
+     static void start_polling();
+     static void stop_polling();
+ 
+--- src/Pollster.c++
++++ src/Pollster.c++
+@@ -26,12 +26,14 @@
+ #include "Log.h"
+ #include "Scheduler.h"
+ #include "ServerHost.h"
++#include "timeval.h"
+ 
+ bool		  Pollster::remote_polling_enabled = true;
+ timeval		  Pollster::pintvl;  //  set when main() calls interval()
+ Set<Interest *>	  Pollster::polled_interests;
+ Set<ServerHost *> Pollster::polled_hosts;
+ bool		  Pollster::polling = false;
++Interest *        Pollster::pending = NULL;
+ 
+ void
+ Pollster::watch(Interest *ip)
+@@ -46,6 +48,9 @@
+ Pollster::forget(Interest *ip)
+ {
+     int old_size = polled_interests.size();
++    // A client may go away while we are back in the event loop.
++    if (pending == ip)
++        pending = polled_interests.next(ip);
+     (void) polled_interests.remove(ip);
+     int new_size = polled_interests.size();
+ 
+@@ -93,9 +98,38 @@
+     assert(polling);
+     assert(!polled_interests.size());
+     assert(!polled_hosts.size());
++    Scheduler::remove_onetime_task(poll_more, NULL);
++    pending = NULL;
+     (void) Scheduler::remove_recurring_task(polling_task, NULL);
+     polling = false;
+     Log::debug("will stop polling");
++}
++
++// Directory watches on a machine without imon can take an entire
++// scheduler quantum. Give X and other clients a turn between short
++// batches, without changing the configured recurring interval.
++void
++Pollster::poll_more(void *)
++{
++    const timeval budget = { 0, 3500 };
++    const timeval pause = { 0, 10000 };
++    timeval now;
++    (void) gettimeofday(&now, NULL);
++    const timeval deadline = now + budget;
++    unsigned count = 0;
++    while (pending) {
++        Interest *ip = pending;
++        // A poll can drop its own watch or cancel the next one.
++        pending = polled_interests.next(ip);
++        ip->poll();
++        if (!pending || ++count % 4)
++            continue;
++        (void) gettimeofday(&now, NULL);
++        if (now >= deadline) {
++            Scheduler::install_onetime_task(now + pause, poll_more, NULL);
++            break;
++        }
++    }
+ }
+ 
+ void
+@@ -105,14 +139,14 @@
+     (void) gettimeofday(&t0, NULL);
+ 
+     Interest::refresh_exec_state();
+-    int ni = 0;
+-    for (Interest *ip = polled_interests.first();
+-	 ip;
+-	 ip = polled_interests.next(ip))
+-    {
+-	ip->poll();
+-	ni++;
+-    }
++    int ni = polled_interests.size();
++    // A very slow pass or a clock adjustment can leave work on the
++    // queue. Resume it instead of polling the first watches twice.
++    Scheduler::remove_onetime_task(poll_more, NULL);
++    if (!pending)
++        pending = polled_interests.first();
++    if (pending)
++        poll_more(NULL);
+ 
+     int nh = 0;
+     if (remote_polling_enabled)
+@@ -127,7 +161,7 @@
+     if ((ni || nh) && (Log::get_level() == Log::DEBUG))
+     {   (void) gettimeofday(&t1, NULL);
+ 	double t = t1.tv_sec - t0.tv_sec + (t1.tv_usec - t0.tv_usec)/1000000.0;
+-	Log::debug("polled %d interest%s and %d host%s in %.3f seconds",
++	Log::debug("scheduled %d interest%s and polled %d host%s in %.3f seconds",
+ 		   ni, ni == 1 ? "" : "s",
+ 		   nh, nh == 1 ? "" : "s",
+ 		   t);
