@@ -15,8 +15,10 @@ dev="$netbsd/sys/arch/sgimips/dev"
 ws="$xsrc/external/mit/xf86-video-wsfb"
 server="$xsrc/external/mit/xorg-server.old"
 if ! grep -Eq '^#define[[:space:]]+HQ4IO_CAPS[[:space:]]' "$dev/hq4io.h" ||
-   ! grep -Eq '^#define[[:space:]]+HQ4_LIST_VERSION[[:space:]]+5$' "$dev/hq4io.h"; then
-    echo "Use a NetBSD-xiri source tree with the HQ4 version 5 display-list interface." >&2
+   ! grep -Eq '^#define[[:space:]]+HQ4_LIST_VERSION[[:space:]]+5$' "$dev/hq4io.h" ||
+   ! grep -Eq '^#define[[:space:]]+HQ4IO_STRIPS[[:space:]]' "$dev/hq4io.h" ||
+   ! grep -Eq '^#define[[:space:]]+HQ4_STRIP_VERSION[[:space:]]+6$' "$dev/hq4io.h"; then
+    echo "Build with NetBSD-xiri headers for HQ4 v5 lists and v6 strips." >&2
     exit 1
 fi
 (cd "$ws" && sha256sum -c "$lab/wsfb-inputs.sha256")
