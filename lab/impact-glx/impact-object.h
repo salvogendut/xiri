@@ -51,22 +51,42 @@ struct impact_prim {
    unsigned mode, first, triangles;
 };
 
+struct impact_saved {
+   const struct point_variant *variant; /* static shader description */
+   unsigned flags, image, filter;
+};
+
+struct impact_binding {
+   struct impact_saved saved;
+   struct pipe_resource *image;
+   unsigned name, stamp;
+   bool replay;
+};
+
 const struct impact_span *impact_active_span(struct gl_context *);
 bool impact_next_prim(const struct impact_span *, unsigned, struct impact_prim *);
 bool sp_impact_span(struct pipe_context *, const struct impact_span *,
-                    struct pipe_resource *, const float (*)[4], unsigned);
+                    struct pipe_resource *, const float (*)[4], unsigned,
+                    struct impact_binding *);
 bool draw_impact_span(struct draw_context *, const struct impact_span *,
-                      const float *, const float (*)[4], unsigned);
+                      const float *, const float (*)[4], unsigned,
+                      struct impact_binding *);
 
 struct impact_key {
    const struct impact_span *span;
    unsigned texture, params;
+   struct impact_binding *bind;
 };
 
 bool impact_stq(const struct impact_key *, const float *, const float (*)[4],
                 uint32_t *);
 void impact_reproject(const float (*)[4], const uint32_t *,
                       const struct hq4_frame *, float *);
+bool impact_pair_view(struct pipe_context *, const float (*)[4], struct hq4_lighting *);
+bool sp_impact_pairs(struct setup_context *, struct hq4_lighting *, const float (*)[4],
+                     const float *, unsigned, unsigned, unsigned,
+                     const uint16_t *, unsigned, unsigned);
+void impact_pair_color(const float (*)[4], const uint32_t *, float (*)[4]);
 bool impact_projection(struct pipe_context *, const float (*)[4],
                        const float (*)[4], uint32_t *);
 struct setup_context *sp_impact_setup(struct vbuf_render *);

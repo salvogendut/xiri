@@ -662,6 +662,106 @@ compile_shapes(GLuint list, float shift)
     glEndList();
 }
 
+/* Two adjacent MultMatrixd commands put their 128-byte payloads
+ * on opposite sides of an eight-byte boundary in GLX Render. */
+static void
+double_matrices(void)
+{
+    const GLdouble t[] = {
+        1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  .125, -.25, .5, 1
+    };
+    GLdouble m[16];
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    glLoadIdentity();
+    glMultMatrixd(t);
+    glMultMatrixd(t);
+    glGetDoublev(GL_MODELVIEW_MATRIX, m);
+    glPopMatrix();
+    if (glGetError() || m[12] != .25 || m[13] != -.5 || m[14] != 1)
+        exit(1);
+}
+
+/* Four successive strips share two directional lights, but each row
+ * restarts winding. Use a second pass with independent UVs and alpha. */
+static void
+strip_rows(GLfloat u, GLfloat z)
+{
+    for (unsigned r = 0; r < 4; ++r) {
+        glBegin(GL_TRIANGLE_STRIP);
+        for (unsigned i = 0; i <= 12; ++i) {
+            for (unsigned j = 0; j < 2; ++j) {
+                glNormal3f(0, 0, 1);
+                glTexCoord2f(u, .25f);
+                glVertex3f(.125f * i - .75f, .375f * (r + 1 - j) - .75f, z);
+            }
+        }
+        glEnd();
+    }
+}
+
+static int
+strip_probe(Display *d, Window win)
+{
+    const GLfloat lamp[] = {0, 0, 1, 0}, half[] = {.5f, .5f, .5f, 1};
+    const GLfloat black[] = {0, 0, 0, 1}, white[] = {1, 1, 1, .5f};
+    const GLubyte pixels[] = {255,0,0,255,0,255,0,255,255,0,0,255,0,255,0,255};
+    FILE *f = fopen("strips.bin", "wb");
+    GLuint id;
+    if (!f)
+        return 1;
+    glViewport(0, 0, W, H);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_NORMALIZE);
+    glEnable(GL_LIGHT0);
+    glEnable(GL_LIGHT1);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_TEXTURE_2D);
+    glEnable(GL_CULL_FACE);
+    glLightfv(GL_LIGHT0, GL_DIFFUSE, half);
+    glLightfv(GL_LIGHT0, GL_SPECULAR, black);
+    glLightfv(GL_LIGHT1, GL_POSITION, lamp);
+    glLightfv(GL_LIGHT1, GL_DIFFUSE, half);
+    glLightfv(GL_LIGHT1, GL_SPECULAR, black);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_DIFFUSE, white);
+    glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 1);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_AMBIENT, black);
+    glGenTextures(1, &id);
+    texture(id, GL_NEAREST, 2, 2, pixels);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    /* Force the inverse normal transform used by the two-light program. */
+    glScalef(1.0f, 1.0f, .75f);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    for (unsigned i = 0; i < 3; ++i) {
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        strip_rows(.25f, .5f);
+        glEnable(GL_BLEND);
+        glDepthMask(GL_FALSE);
+        strip_rows(i == 1 ? .25f : .75f, .25f);
+        if (i == 2) {
+            /* Force software resolution after replacing the live state. */
+            glDisable(GL_LIGHTING);
+            glDeleteTextures(1, &id);
+            glScalef(.5f, .5f, 1);
+            readback(f);
+            break;
+        }
+        glXSwapBuffers(d, win);
+        glFinish();
+        XImage *img = XGetImage(d, win, 0, 0, W, H, AllPlanes, ZPixmap);
+        if (!img || glGetError())
+            return 1;
+        for (unsigned j = 0; j < 4; ++j) {
+            sample(img, 73, 42 + j*36, i ? 255 : 128, i ? 0 : 128, 0);
+            sample(img, 181, 47 + j*36, i ? 255 : 128, i ? 0 : 128, 0);
+        }
+        XDestroyImage(img);
+    }
+    return fclose(f) != 0;
+}
+
 static int
 mapped_lists(Display *d, Window win)
 {
@@ -673,6 +773,7 @@ mapped_lists(Display *d, Window win)
     GLuint id, list = glGenLists(1);
     if (!f || !list)
         return 1;
+    double_matrices();
     glViewport(0, 0, W, H);
     glEnable(GL_LIGHTING);
     glEnable(GL_NORMALIZE);
@@ -701,6 +802,31 @@ mapped_lists(Display *d, Window win)
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glCallList(list);
         if (i == 4) {
+            /* Reuse this span with the same programs but new uniforms.
+             * The second row moves down. A closer culled copy must not
+             * obscure it. The next texture matrix selects the red texel. */
+            glTranslatef(0, -1, 0);
+            glCallList(list);
+            glEnable(GL_CULL_FACE);
+            glCullFace(GL_FRONT);
+            glTranslatef(0, .5f, -.25f);
+            glCallList(list);
+            glDisable(GL_CULL_FACE);
+            glMatrixMode(GL_TEXTURE);
+            glTranslatef(.5f, 0, 0);
+            glMatrixMode(GL_MODELVIEW);
+            glCallList(list);
+            /* Change the sampler and replace part of the same image
+             * without invalidating the previously submitted colours. */
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 1, 0, 1, 1,
+                            GL_RGBA, GL_UNSIGNED_BYTE, green);
+            glMatrixMode(GL_TEXTURE);
+            glTranslatef(.125f, 0, 0);
+            glMatrixMode(GL_MODELVIEW);
+            glTranslatef(.09375f, 0, -.25f);
+            glCallList(list);
             /* The deferred back image owns its geometry and texture. */
             glDeleteLists(list, 1);
             glDeleteTextures(1, &id);
@@ -835,6 +961,8 @@ main(void)
         glViewport(0, 0, W, H);
         return objects(d, v, ctx, win, map);
     }
+    if (getenv("XIRI_STRIP_PROBE"))
+        return strip_probe(d, win);
     if (getenv("XIRI_MAPPED_PROBE"))
         return mapped_lists(d, win);
     FILE *out = fopen("materials.bin", "wb");

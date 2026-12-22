@@ -125,16 +125,10 @@ impact_queue(struct impact_batch *b, const struct impact_key *key,
 {
    struct hq4_list_scene *rec = &b->record;
    /* Older kernels and small DMA pools can still draw the v4 path. */
-   if (rec->compiled == UINT64_MAX)
+   if (b->strips || rec->compiled == UINT64_MAX)
       return false;
-   if (!b->lists) {
-      b->lists = calloc(1, sizeof(*b->lists));
-      if (!b->lists)
-         return false;
-      rec->objects = (uintptr_t)b->lists->saved;
-      rec->mapped = (uintptr_t)b->lists->mapped;
-      rec->runs = (uintptr_t)b->lists->run;
-   }
+   if (!impact_have_lists(b))
+      return false;
    struct impact_lists *cache = b->lists;
    if (triangles > HQ4_LIST_REPLAY - cache->submitted ||
        (key->texture && triangles > HQ4_LIST_TEXTRIANGLES - cache->textured))
@@ -159,7 +153,22 @@ impact_queue(struct impact_batch *b, const struct impact_key *key,
       r->flags = flags;
    }
    if (key->texture) {
-      unsigned image = impact_snapshot(b, sp);
+      struct impact_binding *bind = key->bind;
+      unsigned image;
+      if (bind->replay) {
+         assert(bind->image && bind->saved.image);
+         image = impact_pixels(b, bind->image, bind->saved.filter);
+      } else {
+         image = impact_snapshot(b, sp);
+         struct pipe_resource *used =
+            sp->sampler_views[PIPE_SHADER_FRAGMENT][0]->texture;
+         unsigned id = softpipe_resource(used)->impact_image;
+         if (id && id != UINT_MAX && used == bind->image) {
+            bind->saved.image = id;
+            bind->saved.filter = impact_filter(sp);
+         } else
+            bind->saved.variant = NULL;
+      }
       if (!image)
          return false;
       for (unsigned j = rec->nruns; j < next; ++j)

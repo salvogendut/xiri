@@ -599,6 +599,29 @@ lists(int fd, uint32_t *fb, struct hq4_frame f)
 		p.lit.generation = 0;
 		memset(image, 0, sizeof(image));
 		SHOW(0);
+#ifdef HQ4_STRIP_VERSION
+		if (caps & HQ4_CAP_STRIPS) {
+			/* Reuse the valid mapped triples but address by vertex. */
+			struct hq4_strip_scene s = { .lists = p, .alpha = { ONE } };
+			s.lists.lit.scene.frame.version = HQ4_STRIP_VERSION;
+#define STRIP_BAD() do { \
+	if (ioctl(fd, HQ4IO_STRIPS, &s) != -1 || errno != EINVAL) \
+		errx(1, "bad strip at line %d, errno %d", __LINE__, errno); \
+} while (0)
+			r->flags |= HQ4_LIST_TWO_SIDE; STRIP_BAD();
+			r->flags = HQ4_LIST_CCW | HQ4_STRIP_BLEND | HQ4_STRIP_KEEP_Z;
+			r->first = 1; STRIP_BAD(); r->first = 0;
+			r->count = UINT32_MAX; STRIP_BAD(); r->count = 1;
+			r->texture = 0; STRIP_BAD(); r->texture = 1;
+			s.alpha[0] = 0x7fc00000; STRIP_BAD(); s.alpha[0] = ONE;
+			s.lists.triangles = 1; STRIP_BAD(); s.lists.triangles = 0;
+			if (ioctl(fd, HQ4IO_STRIPS, &s))
+				err(1, "mapped vertex bank replay");
+			if (s.lists.compiled != p.compiled)
+				errx(1, "mapped vertex bank generation changed");
+#undef STRIP_BAD
+		}
+#endif
 		puts("HQ4_LIST_PASS 1");
 	}
 #undef BAD
@@ -644,6 +667,11 @@ main(int argc, char **argv)
 		if (ioctl(fd, HQ4IO_LIT, &lit) != -1 || errno != EPERM)
 			errx(1, "unprivileged lighting submission");
 #ifdef HQ4_LIST_VERSION
+#ifdef HQ4_STRIP_VERSION
+		struct hq4_strip_scene strip = { 0 };
+		if (ioctl(fd, HQ4IO_STRIPS, &strip) != -1 || errno != EPERM)
+			errx(1, "unprivileged strip submission");
+#endif
 		struct hq4_list_scene record = { 0 };
 		if (ioctl(fd, HQ4IO_LISTS, &record) != -1 || errno != EPERM)
 			errx(1, "unprivileged list submission");

@@ -12,14 +12,22 @@ impact_replay(struct impact_batch *b, const struct hq4_list_run *r)
    const bool cull = !(r->flags & (HQ4_LIST_OPEN | HQ4_LIST_TWO_SIDE));
    const bool both = r->flags & HQ4_LIST_TWO_SIDE, ccw = r->flags & HQ4_LIST_CCW;
    struct setup_context s;
-   const struct hq4_material opaque = { .texture = r->texture };
+   struct hq4_material opaque = { .texture = r->texture };
+   if (b->strips) {
+      if (r->flags & HQ4_STRIP_BLEND)
+         opaque.flags |= HQ4_SRC_ALPHA;
+      if (r->flags & HQ4_STRIP_KEEP_Z)
+         opaque.flags |= HQ4_KEEP_Z;
+   }
 
    for (unsigned i = 0; i < r->count; ++i) {
-      const unsigned first = 3 * (r->first + i);
+      unsigned first = b->strips ? r->first + i : 3 * (r->first + i);
+      unsigned swap = b->strips && (i & 1);
       const struct hq4_object_vertex *v[3];
       float pos[3][4];
       for (unsigned k = 0; k < 3; ++k) {
-         v[k] = mapped ? &b->lists->mapped[first + k].v :
+         unsigned slot = swap && k < 2 ? 1 - k : k;
+         v[k] = mapped ? &b->lists->mapped[first + slot].v :
                          b->lists->saved + first + k;
          impact_reproject(c, v[k]->xyz, f, pos[k]);
       }
@@ -36,7 +44,8 @@ impact_replay(struct impact_batch *b, const struct hq4_list_run *r)
          const unsigned index = sorted[k] - pos;
          const struct hq4_object_vertex *p = v[index];
          if (mapped) {
-            const uint32_t *stq = b->lists->mapped[first + index].stq;
+            unsigned slot = swap && index < 2 ? 1 - index : index;
+            const uint32_t *stq = b->lists->mapped[first + slot].stq;
             float vals[3];
             memcpy(vals, stq, sizeof(vals));
             ASSIGN_4V(saved.tri.v[k][2], vals[0], vals[1], 0, vals[2]);
@@ -45,7 +54,10 @@ impact_replay(struct impact_batch *b, const struct hq4_list_run *r)
          for (unsigned j = 0; j < 3; ++j)
             normal[j] = p->normal[j] ^ flip;
          COPY_4V(saved.tri.v[k][0], *sorted[k]);
-         impact_relight(c, p->xyz, normal, saved.tri.v[k]);
+         if (b->strips)
+            impact_pair_color(c, normal, saved.tri.v[k]);
+         else
+            impact_relight(c, p->xyz, normal, saved.tri.v[k]);
       }
       struct impact_primitive tri;
       impact_planes(&saved, mapped, &tri);

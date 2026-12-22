@@ -109,10 +109,13 @@ for mode in stock legacy impact; do
     lit_after=$(object_counts)
     XIRI_MAPPED_PROBE=1 "$dir/glx-materials" || { tail -15 server.out; exit 1; }
     mapped_after=$(object_counts)
+    XIRI_STRIP_PROBE=1 "$dir/glx-materials" || { tail -15 server.out; exit 1; }
+    strip_after=$(object_counts)
     if [ "$mode" = stock ]; then
         test "$before" = "$after"
         test "$lit_before" = "$lit_after"
         test "$lit_after" = "$mapped_after"
+        test "$mapped_after" = "$strip_after"
     fi
     if [ "$mode" = impact ]; then
         # A stock Xorg can otherwise shadow the private module's decoder
@@ -169,6 +172,8 @@ for mode in stock legacy impact; do
             print "IMPACT_PACKED", accelerated+0, software+0
             if (accelerated!=3 || software!=3) exit 1
         }' server.out
+        echo "$mapped_after $strip_after" | awk 'NF != 10 {exit 1}
+            {print "IMPACT_STRIPS", $8-$3, $9-$4, $10-$5}'
         echo "$lit_after $mapped_after" | awk 'NF != 10 {exit 1}
             {print "IMPACT_MAPPED", $8-$3, $9-$4, $10-$5}'
         probes=$(awk '/^IMPACT_CENTRES / { print $2 }' objects.log)
@@ -176,7 +181,7 @@ for mode in stock legacy impact; do
             {print "IMPACT_LISTS", $6-$1, $7-$2, $8-$3, $9-$4, $10-$5, $11}'
         echo "$old_before $old_after" | awk '$8 != $3 || $9 != $4 || $10 != $5 {exit 1}
             {print "IMPACT_OBJECTS", $6-$1, $7-$2}'
-        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin materials.bin packed.bin motion.bin objects.bin mapped.bin; do
+        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin materials.bin packed.bin motion.bin objects.bin mapped.bin strips.bin; do
             test -s "$file"
             cmp "../stock/$file" "$file"
             sha256 "$file"
