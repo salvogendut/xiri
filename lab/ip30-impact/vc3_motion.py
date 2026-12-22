@@ -107,6 +107,11 @@ def summarize(origin, events, samples):
 
 def measure(guest, out, label, move, x=1160, y=810, button=0):
     move(guest, x, y)
+    return track(guest, out, label, button)
+
+
+def track(guest, out, label, button, *, held=False):
+    """Continue an existing grab when the caller owns the button."""
     reply = guest.monitor('mgras vc3')
     if 'cursor: Some(' not in reply:
         raise ValueError('the VC3 cursor must be visible')
@@ -115,13 +120,13 @@ def measure(guest, out, label, move, x=1160, y=810, button=0):
     previous = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY)
     sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     try:
-        if button:
+        if button and not held:
             guest.monitor(f'ps2 mouse 0 0 {button}')
         time.sleep(.28)
         events, samples = sample(sock, button)
     finally:
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, previous)
-        if button:
+        if button and not held:
             guest.monitor('ps2 mouse 0 0 0')
     record = dict(origin=origin, events=events, samples=samples)
     (out / f'{label}-cursor.json').write_text(json.dumps(record) + '\n')

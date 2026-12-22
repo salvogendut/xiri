@@ -248,6 +248,18 @@ class MazeEvidenceTests(unittest.TestCase):
 
 @unittest.skipUnless(find_spec('PIL'), 'Scanout checks use Pillow')
 class GraphicsDisplayTests(unittest.TestCase):
+    def test_winterm_focus_accepts_both_window_heights(self):
+        from PIL import Image, ImageDraw
+
+        with patch.object(sys, 'path', [str(ROOT/'scripts'), *sys.path]):
+            focus = runpy.run_path(str(LAB/'xdm_login.py'))['focus_terminal']
+        for y in (16, 28):
+            frame = Image.new('RGB', (1280, 1024), (0, 0, 62))
+            ImageDraw.Draw(frame).rectangle((600, y, 745, y+15), fill=(196, 192, 168))
+            lab = Mock()
+            focus(lab, '4Dwm', lambda: frame)
+            lab.monitor_command.assert_not_called()
+
     def test_winterm_focus_retries_a_missed_click_and_keeps_active_window(self):
         with patch.object(sys, 'path', [str(ROOT/'scripts'), *sys.path]):
             focus = runpy.run_path(str(LAB/'xdm_login.py'))['focus_terminal']
@@ -381,7 +393,10 @@ class GraphicsDisplayTests(unittest.TestCase):
                    '--observer', '.', '--output', '.']
         for options in (['--seconds', '25'], ['--seconds', '0', '--octane-scenes'],
                         ['--seconds', '296', '--scene', 'Shuttle'],
-                        ['--require-strips', '--scene', 'Shuttle']):
+                        ['--require-strips', '--scene', 'Shuttle'],
+                        ['--cursor-motion', '--shuttle-poses'],
+                        ['--drag-outside', '--scene', 'Shuttle'],
+                        ['--drag-outside', '--cursor-motion', '--scene', 'OctaneIntro']):
             with self.subTest(options=options), patch.object(sys, 'argv', program + options):
                 with patch('sys.stderr'), self.assertRaises(SystemExit) as exc:
                     main()
@@ -552,6 +567,65 @@ class GraphicsDisplayTests(unittest.TestCase):
             guest.lab.args.raster = 'cpu'
             with self.assertRaisesRegex(ValueError, 'cpu'):
                 sample(guest, trace, 'end')
+
+    def test_cli_passes_external_drag_to_the_desktop_and_keeps_both_readings(self):
+        main = self.timing()['main']
+        probe = Mock()
+        lab = probe.Lab.return_value
+        lab.process.poll.return_value = 0
+        record = dict(irix='6.5.30', board='highimpact', components={})
+        lab.outside = dict(scene={'changes': 130}, cursor={'changes': 750})
+
+        def run(guest_lab, *args):
+            self.assertIs(guest_lab.drag_outside, True)
+            self.assertEqual(guest_lab.scene_seconds, 23)
+            guest_lab.cursor_results['drag'] = {'changes': 749}
+            return dict(board='highimpact', scenes={'Shuttle': {'ge': {}}})
+
+        with TemporaryDirectory() as work:
+            out = Path(work)/'run'
+            program = ['measure-texture', '--emulator', '.', '--bundle', '.',
+                       '--observer', '.', '--output', str(out), '--scene', 'Shuttle',
+                       '--seconds', '23', '--cursor-motion', '--drag-outside']
+            with patch.object(sys, 'argv', program), patch.dict(main.__globals__,
+                    verified_profile=Mock(return_value=(probe, record, {})),
+                    copy_bundle=Mock(return_value='ci = true'),
+                    catalog=Mock(return_value={'texture': (), 'Shuttle': ()}),
+                    exercise=run), patch('signal.signal'), patch.dict('os.environ'), patch('sys.stdout'):
+                main()
+            result = json.loads((out/'result.json').read_text())
+            self.assertEqual(result['outside'], lab.outside)
+            self.assertEqual(result['cursor']['drag']['changes'], 749)
+            lab.close.assert_called_once()
+
+    def test_outside_drag_needs_a_moving_demo_and_a_pointer_beyond_the_view(self):
+        timing = self.timing()
+        outside = timing['outside_drag']
+        guest = Mock()
+        vc3 = Mock(SECONDS=10)
+        vc3.track.return_value = {'changes': 720}
+        with TemporaryDirectory() as work, patch.dict(sys.modules, vc3_motion=vc3):
+            out = Path(work)
+            path = out/'outside-cursor.json'
+            path.write_text(json.dumps(dict(origin=[671, 530], samples=[[0, 671, 530]])))
+
+            def capture(*args, during):
+                during()
+                (out/'outside.trace').write_text('us hash red green blue\n' +
+                    ''.join(f'{i*1000000} {i//2:016x} 3 2 1\n' for i in range(12)))
+
+            with patch.dict(outside.__globals__, observe=capture, move=Mock(), time=Mock()):
+                result = outside(guest, out, 'observer', 32, 32)
+                self.assertEqual(result['cursor']['changes'], 720)
+                self.assertGreater(result['scene']['changes'], 0)
+                vc3.track.assert_called_once_with(guest, out, 'outside', 1, held=True)
+                path.write_text(json.dumps(dict(origin=[671, 530], samples=[[0, 490, 410]])))
+                with self.assertRaisesRegex(ValueError, 'lower right'):
+                    outside(guest, out, 'observer', 32, 32)
+                vc3.track.side_effect = TimeoutError
+                with self.assertRaises(TimeoutError):
+                    outside(guest, out, 'observer', 32, 32)
+                guest.monitor.assert_called_with('ps2 mouse 0 0 0')
 
     def test_animation_leaves_mouse_alone_and_failed_drag_releases_it(self):
         observe = self.timing()['observe']

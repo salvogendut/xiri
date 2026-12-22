@@ -60,3 +60,12 @@ class CursorTest(unittest.TestCase):
                 measure(guest, None, 'drag', Mock(), button=1)
         guest.monitor.assert_called_with('ps2 mouse 0 0 0')
         self.assertEqual(sock.setsockopt.call_args.args[-1], 0)
+
+    def test_existing_grab_keeps_button_owned_by_caller(self):
+        track = VC3['track']
+        guest = Mock()
+        guest.monitor.return_value = '0x00: 0000 0000 0040 0080\ncursor: Some((33,97))'
+        with patch.dict(track.__globals__, sample=Mock(side_effect=TimeoutError), time=Mock()):
+            with self.assertRaises(TimeoutError):
+                track(guest, None, 'outside', 1, held=True)
+        guest.monitor.assert_called_once_with('mgras vc3')

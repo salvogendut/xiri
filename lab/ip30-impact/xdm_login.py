@@ -28,7 +28,9 @@ def focus_terminal(lab, wm, frame):
     # right edge first, then the middle if the first click overshot.
     def active():
         image = frame()
-        return any(image.getpixel((x, 36)) == (196, 192, 168)
+        # Row 30 intersects the active title both on the usual desktop
+        # and when 4Dwm has maximized winterm (its text starts at 36).
+        return any(image.getpixel((x, 30)) == (196, 192, 168)
                    for x in (640, 680, 720))
 
     if wm == '4Dwm' and active():
