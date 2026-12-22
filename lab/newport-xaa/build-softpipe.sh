@@ -102,7 +102,10 @@ if "$impact"; then
     (cd "$gallium/.." && GIT_CEILING_DIRECTORIES="$stage" git apply "$hq4/impact-mesa.patch")
     (cd "$gallium/.." && sha256sum -c "$hq4/list-inputs.sha256" &&
         GIT_CEILING_DIRECTORIES="$stage" git apply "$hq4/impact-lists.patch")
-    cp "$hq4/impact-bounds.h" "$hq4/impact-store.h" "$hq4/impact-list.h" "$hq4/impact-replay.h" \
+    (cd "$gallium/.." && sha256sum -c "$hq4/plan-inputs.sha256" &&
+        GIT_CEILING_DIRECTORIES="$stage" git apply "$hq4/impact-plans.patch")
+    cp "$hq4/impact-plan.h" "$hq4/impact-pairs.h" \
+        "$hq4/impact-bounds.h" "$hq4/impact-store.h" "$hq4/impact-list.h" "$hq4/impact-replay.h" \
         "$gallium/include/"
 fi
 export MACHINE=sgimips MACHINE_ARCH=mipseb MAKEWRAPPERMACHINE=sgimips

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="438" viewBox="0 0 1040 438" role="img" aria-labelledby="title description">
+  <title id="title">Cursor movement while dragging outside Shuttle</title>
+  <desc id="description">Mouse movement measured at the emulated Octane cursor registers. The previous build averaged 25.1 updates per second, the new build 76.3 and IRIX 80.0.</desc>
+  <rect width="1040" height="438" rx="14" fill="#f7fafb"/>
+  <g font-family="DejaVu Sans, sans-serif">
+    <text x="26" y="38" text-anchor="start" font-size="25" font-weight="bold" fill="#182d42">Cursor movement while dragging outside Shuttle</text>
+    <text x="26" y="65" text-anchor="start" font-size="16" font-weight="normal" fill="#465965">Each bar counts changes in 200 ms. IRIS sends 16 mouse movements in that time.</text>
+    <text x="1011" y="93" text-anchor="end" font-size="13" font-weight="bold" fill="#465965">Updates/s</text>
+    <text x="26" y="141" text-anchor="start" font-size="18" font-weight="bold" fill="#182d42">XiriBSD</text>
+    <text x="26" y="164" text-anchor="start" font-size="15" font-weight="normal" fill="#465965">Previous</text>
+    <text x="202" y="181.0" text-anchor="end" font-size="13" font-weight="normal" fill="#465965">0</text>
+    <path d="M213 177H899" stroke="#c6d3db" stroke-width="1"/>
+    <text x="202" y="145.0" text-anchor="end" font-size="13" font-weight="normal" fill="#465965">8</text>
+    <path d="M213 141H899" stroke="#c6d3db" stroke-width="1"/>
+    <text x="202" y="109.0" text-anchor="end" font-size="13" font-weight="normal" fill="#465965">16</text>
+    <path d="M213 105H899" stroke="#c6d3db" stroke-width="1"/>
+    <path fill="#ad532d" d="M214 177v-27h12V177ZM228 177v-22.5h12V177ZM242 177v-22.5h12V177ZM256 177v-27h12V177ZM270 177v-13.5h12V177ZM284 177v-22.5h12V177ZM298 177v-22.5h12V177ZM312 177v-18h12V177ZM326 177v-27h12V177ZM340 177v-18h12V177ZM354 177v-27h12V177ZM368 177v-22.5h12V177ZM382 177v-22.5h12V177ZM396 177v-27h12V177ZM410 177v-27h12V177ZM424 177v-22.5h12V177ZM438 177v-13.5h12V177ZM452 177v-27h12V177ZM466 177v-22.5h12V177ZM480 177v-13.5h12V177ZM494 177v-31.5h12V177ZM508 177v-27h12V177ZM522 177v-27h12V177ZM536 177v-27h12V177ZM550 177v-22.5h12V177ZM564 177v-18h12V177ZM578 177v-18h12V177ZM592 177v-22.5h12V177ZM606 177v-27h12V177ZM620 177v-18h12V177ZM634 177v-22.5h12V177ZM648 177v-22.5h12V177ZM662 177v-31.5h12V177ZM676 177v-22.5h12V177ZM690 177v-18h12V177ZM704 177v-22.5h12V177ZM718 177v-22.5h12V177ZM732 177v-22.5h12V177ZM746 177v-22.5h12V177ZM760 177v-18h12V177ZM774 177v-22.5h12V177ZM788 177v-27h12V177ZM802 177v-22.5h12V177ZM816 177v-18h12V177ZM830 177v-18h12V177ZM844 177v-18h12V177ZM858 177v-22.5h12V177ZM872 177v-22.5h12V177ZM886 177v-27h12V177Z"/>
+    <text x="1011" y="151" text-anchor="end" font-size="25" font-weight="bold" fill="#ad532d">25.1</text>
+    <text x="26" y="246" text-anchor="start" font-size="18" font-weight="bold" fill="#182d42">XiriBSD</text>
+    <text x="26" y="269" text-anchor="start" font-size="15" font-weight="normal" fill="#465965">Updated</text>
+    <text x="202" y="286.0" text-anchor="end" font-size="13" font-weight="normal" fill="#465965">0</text>
+    <path d="M213 282H899" stroke="#c6d3db" stroke-width="1"/>
+    <text x="202" y="250.0" text-anchor="end" font-size="13" font-weight="normal" fill="#465965">8</text>
+    <path d="M213 246H899" stroke="#c6d3db" stroke-width="1"/>
+    <text x="202" y="214.0" text-anchor="end" font-size="13" font-weight="normal" fill="#465965">16</text>
+    <path d="M213 210H899" stroke="#c6d3db" stroke-width="1"/>
+    <path fill="#00786d" d="M214 282v-72h12V282ZM228 282v-72h12V282ZM242 282v-63h12V282ZM256 282v-67.5h12V282ZM270 282v-72h12V282ZM284 282v-72h12V282ZM298 282v-72h12V282ZM312 282v-58.5h12V282ZM326 282v-72h12V282ZM340 282v-67.5h12V282ZM354 282v-76.5h12V282ZM368 282v-72h12V282ZM382 282v-63h12V282ZM396 282v-63h12V282ZM410 282v-72h12V282ZM424 282v-72h12V282ZM438 282v-67.5h12V282ZM452 282v-63h12V282ZM466 282v-67.5h12V282ZM480 282v-72h12V282ZM494 282v-72h12V282ZM508 282v-72h12V282ZM522 282v-63h12V282ZM536 282v-67.5h12V282ZM550 282v-72h12V282ZM564 282v-72h12V282ZM578 282v-72h12V282ZM592 282v-58.5h12V282ZM606 282v-72h12V282ZM620 282v-72h12V282ZM634 282v-72h12V282ZM648 282v-72h12V282ZM662 282v-58.5h12V282ZM676 282v-63h12V282ZM690 282v-72h12V282ZM704 282v-72h12V282ZM718 282v-72h12V282ZM732 282v-63h12V282ZM746 282v-63h12V282ZM760 282v-67.5h12V282ZM774 282v-76.5h12V282ZM788 282v-72h12V282ZM802 282v-58.5h12V282ZM816 282v-67.5h12V282ZM830 282v-72h12V282ZM844 282v-72h12V282ZM858 282v-67.5h12V282ZM872 282v-67.5h12V282ZM886 282v-67.5h12V282Z"/>
+    <text x="1011" y="256" text-anchor="end" font-size="25" font-weight="bold" fill="#00786d">76.3</text>
+    <text x="26" y="351" text-anchor="start" font-size="18" font-weight="bold" fill="#182d42">IRIX</text>
+    <text x="26" y="374" text-anchor="start" font-size="15" font-weight="normal" fill="#465965">6.5.30f</text>
+    <text x="202" y="391.0" text-anchor="end" font-size="13" font-weight="normal" fill="#465965">0</text>
+    <path d="M213 387H899" stroke="#c6d3db" stroke-width="1"/>
+    <text x="202" y="355.0" text-anchor="end" font-size="13" font-weight="normal" fill="#465965">8</text>
+    <path d="M213 351H899" stroke="#c6d3db" stroke-width="1"/>
+    <text x="202" y="319.0" text-anchor="end" font-size="13" font-weight="normal" fill="#465965">16</text>
+    <path d="M213 315H899" stroke="#c6d3db" stroke-width="1"/>
+    <path fill="#506689" d="M214 387v-72h12V387ZM228 387v-72h12V387ZM242 387v-72h12V387ZM256 387v-72h12V387ZM270 387v-72h12V387ZM284 387v-72h12V387ZM298 387v-72h12V387ZM312 387v-72h12V387ZM326 387v-72h12V387ZM340 387v-72h12V387ZM354 387v-72h12V387ZM368 387v-72h12V387ZM382 387v-72h12V387ZM396 387v-72h12V387ZM410 387v-72h12V387ZM424 387v-72h12V387ZM438 387v-72h12V387ZM452 387v-72h12V387ZM466 387v-72h12V387ZM480 387v-72h12V387ZM494 387v-72h12V387ZM508 387v-72h12V387ZM522 387v-72h12V387ZM536 387v-72h12V387ZM550 387v-72h12V387ZM564 387v-72h12V387ZM578 387v-72h12V387ZM592 387v-72h12V387ZM606 387v-72h12V387ZM620 387v-72h12V387ZM634 387v-72h12V387ZM648 387v-72h12V387ZM662 387v-72h12V387ZM676 387v-72h12V387ZM690 387v-72h12V387ZM704 387v-72h12V387ZM718 387v-72h12V387ZM732 387v-72h12V387ZM746 387v-72h12V387ZM760 387v-72h12V387ZM774 387v-72h12V387ZM788 387v-72h12V387ZM802 387v-72h12V387ZM816 387v-72h12V387ZM830 387v-72h12V387ZM844 387v-72h12V387ZM858 387v-72h12V387ZM872 387v-72h12V387ZM886 387v-72h12V387Z"/>
+    <text x="1011" y="361" text-anchor="end" font-size="25" font-weight="bold" fill="#506689">80.0</text>
+    <text x="213" y="410" text-anchor="middle" font-size="13" font-weight="normal" fill="#465965">0 s</text>
+    <text x="353" y="410" text-anchor="middle" font-size="13" font-weight="normal" fill="#465965">2 s</text>
+    <text x="493" y="410" text-anchor="middle" font-size="13" font-weight="normal" fill="#465965">4 s</text>
+    <text x="633" y="410" text-anchor="middle" font-size="13" font-weight="normal" fill="#465965">6 s</text>
+    <text x="773" y="410" text-anchor="middle" font-size="13" font-weight="normal" fill="#465965">8 s</text>
+    <text x="899" y="410" text-anchor="middle" font-size="13" font-weight="normal" fill="#465965">9.8 s</text>
+    <text x="26" y="411" text-anchor="start" font-size="13" font-weight="normal" fill="#465965">Elapsed time</text>
+  </g>
+</svg>

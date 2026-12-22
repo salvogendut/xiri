@@ -153,6 +153,10 @@ def check(lab, ci, out, observer=None, board=None):
     packed = wait(r'IMPACT_PACKED (\d+) (\d+)')
     if packed.groups() != ('3', '3'):
         raise ValueError(f'wrong packed depth paths: {packed.groups()}')
+    strips = wait(r'IMPACT_STRIPS (\d+) (\d+) (\d+)')
+    expected_strips = (384, 2, 0) if board == 'highimpact' else (0, 0, 0)
+    if tuple(map(int, strips.groups())) != expected_strips:
+        raise ValueError(f'{board} did not process lit strips: {strips[0]}')
     mapped = wait(r'IMPACT_MAPPED (\d+) (\d+) (\d+)')
     expected_mapped = (20, 2, 2) if board == 'highimpact' else (0, 0, 0)
     if tuple(map(int, mapped.groups())) != expected_mapped:
@@ -165,7 +169,8 @@ def check(lab, ci, out, observer=None, board=None):
             not plays or builds + plays != meshes + 2):
         raise ValueError(f'{board} did not compile and replay GE lists: {lists[0]}')
     motion['lists'] = dict(triangles=listed, builds=builds, plays=plays,
-                           sample_triangles=centres, mapped_triangles=int(mapped[1]))
+                           sample_triangles=centres, mapped_triangles=int(mapped[1]),
+                           strip_triangles=int(strips[1]))
     lit, retained = map(int, wait(r'IMPACT_OBJECTS (\d+) (\d+)').groups())
     # Two untextured meshes and 64 of the 128 subpixel triangles run
     # everywhere. High adds six textured meshes with one complete reuse.
@@ -177,7 +182,7 @@ def check(lab, ci, out, observer=None, board=None):
                               lab.serial_text()[start:lab.offset]))
     if set(digests) != {'back.rgba', 'back.z', 'screen.rgb', 'z32-scenes.bin',
                         'color-scenes.bin', 'rows.bin', 'materials.bin', 'packed.bin',
-                        'motion.bin', 'objects.bin', 'mapped.bin'}:
+                        'motion.bin', 'objects.bin', 'mapped.bin', 'strips.bin'}:
         raise ValueError('missing GLX readback checksums')
     for label, powers in [('DEFAULT', (1, 1, 1)), ('CUSTOM', (1.7, 1.2, 2)), ('RESET', (1, 1, 1))]:
         wait('IMPACT_GAMMA_' + label)

@@ -25,7 +25,7 @@ BOARDS = {'solidimpact': 'solid', 'highimpact': 'high'}
 # Interior offset and mouse motion rate. OctaneIntro animates itself.
 OCTANE_SCENES = {'Shuttle': (75, 42, 24), 'OctaneIntro': (352, 226, 0)}
 WARMUP = 4
-SAMPLE = 20
+DEFAULT_SAMPLE = 20
 
 
 def drag(lab, rate=60, seconds=13):
@@ -67,8 +67,10 @@ def board_sample(guest, trace, mark):
     trace.with_name(f'{trace.stem}-{mark}-stats').write_text(stats)
 
 
-def observe(guest, out, observer, trace, x, y, duration, rate):
-    """Sample a 300x300 interior. Rate zero leaves an animation alone."""
+def observe(guest, out, observer, trace, x, y, duration, rate, *, during=None):
+    """Observe the interior during a drag, a separate probe or a free animation."""
+    if rate and during is not None:
+        raise ValueError('only one source of mouse events is allowed')
     pid = (out/'emulator.pid').read_text().strip()
     events = 0
     board_sample(guest, trace, 'begin')
@@ -82,7 +84,10 @@ def observe(guest, out, observer, trace, x, y, duration, rate):
                 if rate:
                     events = drag(guest.lab, rate=rate, seconds=duration)
                 else:
-                    time.sleep(duration)
+                    if during is None:
+                        time.sleep(duration)
+                    else:
+                        during()
                 if process.wait(timeout=10):
                     raise ValueError('host observer failed')
             finally:
@@ -94,6 +99,44 @@ def observe(guest, out, observer, trace, x, y, duration, rate):
             guest.monitor('ps2 mouse 0 0 0')
     board_sample(guest, trace, 'end')
     return events
+
+
+def outside_drag(guest, out, observer, left, top):
+    """Keep Shuttle drawing while the cursor travels over the desktop."""
+    import vc3_motion
+
+    trace = out/'outside.trace'
+    result = {}
+
+    def sample():
+        result['cursor'] = vc3_motion.track(guest, out, 'outside', 1, held=True)
+
+    move(guest, left+363, top+160)
+    try:
+        guest.monitor('ps2 mouse 0 0 1')
+        time.sleep(.25)
+        for _ in range(10):
+            guest.monitor('ps2 mouse 28 34 1')
+            time.sleep(.06)
+        time.sleep(.42)
+        guest.monitor('screen shot ' + str(out/'outside.png'))
+        dx, dy, _ = OCTANE_SCENES['Shuttle']
+        observe(guest, out, observer, trace, left+dx, top+dy,
+                vc3_motion.SECONDS+1, 0, during=sample)
+    finally:
+        guest.monitor('ps2 mouse 0 0 0')
+
+    # Check every position, including the cursor hotspot offset. No pointer
+    # pixels should enter the observer's crop or even touch the 515x426 view.
+    path = json.loads((out/'outside-cursor.json').read_text())
+    if any(x <= left+515 or y <= top+426 for t, x, y in path['samples']):
+        raise ValueError('the drag did not stay beyond the lower right of Shuttle')
+    result['origin'] = path['origin']
+    result['scene'] = visible_rgb(trace, seconds=vc3_motion.SECONDS-1, minimum=0,
+                                  warmup=1, report_span=True)
+    result['scene'].update(warmup_seconds=1, trace_sha256=sha256(trace))
+    (out/'outside.json').write_text(json.dumps(result, indent=2) + '\n')
+    return result
 
 
 def rotate(guest, out, observer, left, top):
@@ -194,10 +237,19 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
         motion = shuttle_poses(guest, snapshot, ox, oy)
     else:
         trace = out / f'{name}.trace'
+        SAMPLE = guest.lab.scene_seconds
         events = observe(guest, out, observer, trace, ox, oy, WARMUP+SAMPLE, rate)
         final = snapshot('after')
     after = counters(guest)
     delta = {key: value-before[key] for key, value in after.items()}
+    cursors = getattr(guest.lab, 'cursor_results', None)
+    if isinstance(cursors, dict):
+        from vc3_motion import measure
+        if name == 'Shuttle':
+            cursors['drag'] = measure(guest, out, 'drag', move, left+363, top+160, 1)
+        cursors[name] = measure(guest, out, name, move)
+        if name == 'Shuttle' and guest.lab.drag_outside:
+            guest.lab.outside = outside_drag(guest, out, observer, left, top)
     if stock and any(delta.values()):
         raise ValueError(f'unexpected GE usage with stock Mesa: {delta}')
     if not poses:
@@ -223,6 +275,9 @@ def exercise(lab, out, record, observer, stock, scenes=(), poses=False):
     guest = Guest(lab)
     saver.login_catalog(guest, saver.desktop.greeter, login)
     guest.command('xset m 1/1 0 && xset s off')
+    if isinstance(getattr(lab, 'cursor_results', None), dict):
+        from vc3_motion import measure
+        lab.cursor_results['idle'] = measure(guest, out, 'idle', move)
     x, y = saver.position(guest, 'Icon Catalog:')
     click(guest, x+760, y-14)
     click(guest, x+420, y+461)
@@ -287,6 +342,15 @@ def check_lists(shuttle):
         raise ValueError(f'Shuttle did not reuse compiled geometry: {shuttle}')
 
 
+def check_strips(intro):
+    """Distinguish GE-lit OctaneIntro strips from the earlier textured draws."""
+    listed = intro.get('listed', 0)
+    if (intro.get('builds', 0) <= 0 or listed <= 0 or
+            not listed <= intro.get('lit', 0) <= intro.get('triangles', 0) or
+            listed > intro.get('textured', 0)):
+        raise ValueError(f'OctaneIntro did not submit lit strips: {intro}')
+
+
 def check_resident(scenes):
     """Every demo must have replaced unread pixels during its own run."""
     for name, scene in scenes.items():
@@ -303,6 +367,14 @@ def main():
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--require-lists', action='store_true',
                         help='require more GE replays than uploads in Shuttle')
+    parser.add_argument('--require-strips', action='store_true',
+                        help='require GE lighting of the textured OctaneIntro strips')
+    parser.add_argument('--seconds', type=int,
+                        help='time each Octane demo for this many seconds after warmup (default 20)')
+    parser.add_argument('--drag-outside', action='store_true',
+                        help='also keep Shuttle spinning while measuring the cursor outside it')
+    parser.add_argument('--cursor-motion', action='store_true',
+                        help='measure VC3 cursor movement outside the timed intervals')
     parser.add_argument('--stock', action='store_true', help='restart xdm with stock Mesa')
     parser.add_argument('--require-ge', action='store_true',
                         help='require textured and blended hardware draws in each selected Octane demo')
@@ -322,6 +394,21 @@ def main():
     args = parser.parse_args()
     if args.require_resident:
         args.require_ge = True
+    if args.seconds is not None:
+        # observe-window accepts at most 300 seconds including the tail.
+        if not 1 <= args.seconds <= 300 - WARMUP - 1:
+            parser.error(f'--seconds must be between 1 and {300 - WARMUP - 1}')
+        if not (args.scene or args.octane_scenes):
+            parser.error('--seconds needs --scene or --octane-scenes')
+    if args.require_strips:
+        if not (args.scene == 'OctaneIntro' or args.octane_scenes):
+            parser.error('--require-strips needs a timed OctaneIntro run')
+        args.require_ge = True
+    if args.cursor_motion and not (args.scene or args.octane_scenes):
+        parser.error('--cursor-motion needs --scene or --octane-scenes')
+    if args.drag_outside and not (args.cursor_motion and
+                                  (args.scene == 'Shuttle' or args.octane_scenes)):
+        parser.error('--drag-outside needs --cursor-motion and a timed Shuttle run')
     out, bundle = args.output.resolve(), args.bundle.resolve()
     probe, record, inputs = verified_profile(bundle, args.emulator, raster=bool(args.raster))
     positions = catalog(record['components'])
@@ -355,10 +442,18 @@ def main():
     options = SimpleNamespace(mode='ci', debugger=False, raster=args.raster)
     lab = probe.Lab(options, out, config_text=config,
                     extra_iris_args=extra, working_directory=out, scsi1_from_config=True)
+    lab.scene_seconds = args.seconds or DEFAULT_SAMPLE
+    if args.cursor_motion:
+        lab.cursor_results = {}
+        lab.drag_outside = args.drag_outside
     try:
         active = dict(record, board=args.board or record['board'])
         result = exercise(lab, out, active, args.observer, args.stock, scenes, args.shuttle_poses)
         result['default_board'] = record['board']
+        if args.cursor_motion:
+            result['cursor'] = lab.cursor_results
+        if args.drag_outside:
+            result['outside'] = lab.outside
     finally:
         lab.close()
     if lab.process.poll() is None or any(sha256(bundle/p) != h for p, h in inputs.items()):
@@ -367,6 +462,8 @@ def main():
         result['raster'] = args.raster
         result['iris_sha256'] = sha256(probe.IRIS)
         result['iris_ci_sha256'] = sha256(probe.CI)
+    if args.require_strips:
+        check_strips(result['scenes']['OctaneIntro']['ge'])
     if args.require_lists:
         check_lists(result['scenes']['Shuttle']['ge'])
     if args.require_resident:

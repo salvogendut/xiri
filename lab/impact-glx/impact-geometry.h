@@ -224,11 +224,73 @@ impact_relight(const float (*c)[4], const uint32_t *position,
 }
 
 static bool
+impact_light_valid(struct hq4_lighting *state)
+{
+   /* Reject a non-representable light before queuing any of the draw.
+    * Invalid products would make the driver decline the entire swap. */
+   for (unsigned j = 0; j < 3; ++j) {
+      /* GL clamps the final vertex colour. All subsequent contributions
+       * are nonnegative, so a saturated base stays saturated. */
+      if (state->emission[j] > 0x47800000u)
+         return false;
+      state->emission[j] = MIN2(state->emission[j], 0x3f800000u);
+      for (unsigned k = 0; k < 2; ++k) {
+         const struct hq4_light *light = &state->source[k];
+         if (light->ambient[j] > 0x3f800000u ||
+             light->diffuse[j] > 0x3f800000u ||
+             light->specular[j] > 0x3f800000u ||
+             (light->position[j] & 0x7fffffffu) > 0x47800000u)
+            return false;
+      }
+   }
+   if (state->shininess > 0x43000000u)
+      return false;
+   for (unsigned j = 0; j < 16; ++j)
+      if ((state->view[j] & 0x7fffffffu) > 0x47800000u ||
+          (state->projection[j] & 0x7fffffffu) > 0x47800000u)
+         return false;
+   return true;
+}
+
+void
+impact_pair_color(const float (*c)[4], const uint32_t *normal, float (*out)[4])
+{
+   float n[3];
+   memcpy(n, normal, sizeof(n));
+   transform_color(TRANSFORM_TWO_LIGHTS_TEX, n, c, true, out[1]);
+}
+
+static bool
+impact_pairs(struct draw_context *draw, const float *base, const float (*c)[4],
+             const uint16_t *lengths, unsigned runs, unsigned total)
+{
+   struct setup_context *s = sp_impact_setup(draw->render);
+   struct hq4_lighting l;
+   if (!s || fui(c[8][3]) > 0x3f800000u || !impact_pair_view(draw->pipe, c, &l))
+      return false;
+   memcpy(l.emission, c[8], sizeof(l.emission));
+   l.shininess = fui(c[7][0]);
+   for (unsigned k = 0; k < 2; ++k) {
+      unsigned j = k ? 15 : 9;
+      struct hq4_light *light = &l.source[k];
+      memcpy(light->position, c[j], sizeof(light->position));
+      memcpy(light->ambient, c[j + 3], sizeof(light->ambient));
+      memcpy(light->diffuse, c[j + 4], sizeof(light->diffuse));
+      memcpy(light->specular, c[j + 5], sizeof(light->specular));
+   }
+   if (!impact_light_valid(&l))
+      return false;
+   const struct pipe_vertex_element *e = draw->pt.vertex_element;
+   return sp_impact_pairs(s, &l, c, base, e[0].src_offset / 4, e[1].src_offset / 4,
+                          e[2].src_offset / 4, lengths, runs, total);
+}
+
+static bool
 impact_objects(struct draw_context *draw, const float *base,
                const float (*src)[4], float (*out)[4], unsigned count,
                bool both, const uint16_t *idx, unsigned fetch,
                const struct point_variant *extra,
-               const struct impact_span *span)
+               const struct impact_span *span, struct impact_binding *bind)
 {
    const struct pipe_viewport_state *vp = &draw->viewports[0];
    const struct pipe_rasterizer_state *rs = draw->rasterizer;
@@ -249,7 +311,7 @@ impact_objects(struct draw_context *draw, const float *base,
       memcpy(f + 15, src + 20, 10 * sizeof(*src));
       c = f;
    }
-   if (!s || !rs->clamp_vertex_color || c[8][3] != 1.0f ||
+   if (!s || (!(bind && bind->replay) && !rs->clamp_vertex_color) || c[8][3] != 1.0f ||
        c[9][3] != 0.0f || c[15][3] != 1.0f ||
        !impact_projection(draw->pipe, c, c + 16, l.projection))
       return false;
@@ -268,32 +330,12 @@ impact_objects(struct draw_context *draw, const float *base,
       for (unsigned i = 0; i < count; ++i)
          if (idx[i] >= fetch)
             return false;
-   /* Reject a non-representable light before queuing any of the draw.
-    * Invalid products would make the driver decline the entire swap. */
-   for (unsigned j = 0; j < 3; ++j) {
-      /* GL clamps the final vertex colour. All subsequent contributions
-       * are nonnegative, so a saturated base stays saturated. */
-      if (l.emission[j] > 0x47800000u)
-         return false;
-      l.emission[j] = MIN2(l.emission[j], 0x3f800000u);
-      for (unsigned k = 0; k < 2; ++k) {
-         const struct hq4_light *light = &l.source[k];
-         if (light->ambient[j] > 0x3f800000u ||
-             light->diffuse[j] > 0x3f800000u ||
-             light->specular[j] > 0x3f800000u ||
-             (light->position[j] & 0x7fffffffu) > 0x47800000u)
-            return false;
-      }
-   }
-   if (l.shininess > 0x43000000u)
+   if (!impact_light_valid(&l))
       return false;
-   for (unsigned j = 0; j < 16; ++j)
-      if ((l.view[j] & 0x7fffffffu) > 0x47800000u ||
-          (l.projection[j] & 0x7fffffffu) > 0x47800000u)
-         return false;
    if (span) {
       const struct impact_key key = {
          .span = span,
+         .bind = bind,
          .texture = extra && extra->kind != POINT_FRONT ? extra->kind : 0,
          .params = extra ? extra->constants - IMPACT_LIGHT_VECTORS : 0
       };

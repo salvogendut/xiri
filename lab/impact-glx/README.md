@@ -479,12 +479,13 @@ It reserves room for the worst case of 24 words per triangle within
 each 64-word burst. A repeated normal costs nothing within a group.
 Projected and textured triangles still use the buffered writer.
 Use `--shuttle-poses` followed by `compare-shuttle.py` to check the
-lit path. OctaneIntro exercises the textured path without GE lighting.
+lit path. On this earlier driver, OctaneIntro used the textured path
+without GE lighting.
 
 ### Compiled display lists
 
 The [geometry measurements and disk launchers](../../docs/results/2026-12-22-octane-compiled.md)
-cover both desktop releases. Build with the
+cover both desktop releases. That build introduced the
 [version 5 header](https://github.com/salvogendut/NetBSD-xiri/blob/6bd76acba42ae990470d53ec4a9896bdcf46fb05/sys/arch/sgimips/dev/hq4io.h).
 The private DRI driver queries wsfb for list support on each new back
 buffer. An older driver or kernel, or a smaller DMA allocation, keeps
@@ -545,7 +546,69 @@ submitted triangles before culling and depth-strip expansion. Each
 successful list frame increments either `builds` or `plays`. The
 `waits` counter counts pending flips retired synchronously. A list-only
 frame can have zero ordinary triangles in the Xorg swap timing log.
-OctaneIntro uses immediate-mode strips and serves as a control.
+OctaneIntro uses immediate-mode strips and served as a control for v5.
+
+### Two-light strips and input during GLX
+
+See the [tests, disk launchers and limits](../../docs/results/2026-12-22-octane-strips.md).
+Build with the [version 6 header](https://github.com/salvogendut/NetBSD-xiri/blob/5410cd1a45cd9d8518d1dfda7f7e2c1efe39117c/sys/arch/sgimips/dev/hq4io.h).
+The new driver still negotiates features with the running kernel. Use
+`XIRI_IMPACT_STRIPS=0` in the Xorg server environment to keep display
+lists and use the earlier lighting path for strips. Turning off lists
+also disables the new strip path.
+
+* During a sequence of immutable list draws, the
+  [state tracker](impact-plan.h) can reuse a validated fixed-function
+  shader match. Each context holds up to 64 matches with program
+  references. Check the current rasterizer, vertex stride, texture
+  binding, sampler state and image generation. Load the live parameters
+  and check the buffer bounds on every draw. On a miss, validate normally.
+  The next ordinary draw still sees pending state changes.
+* [Eligible strips](impact-pairs.h) have positions, normals and texture
+  coordinates, a matching two-light program and a supported transform.
+  Mesa submits the vertices in order, starts fresh winding at each
+  strip and uploads changed geometry each frame. This increases both
+  `listed` and `builds` during OctaneIntro. The `plays` counter is useful
+  for Shuttle's static objects. GE11 transforms and lights both.
+* The [kernel](https://github.com/salvogendut/NetBSD-xiri/blob/5410cd1a45cd9d8518d1dfda7f7e2c1efe39117c/xiri/platforms/ip30/HQ4-GL)
+  uses the existing mapped vertex bank. A v6 run counts triangles and
+  consumes two more vertices than triangles. It checks every range
+  before emitting calls. Each run can select front winding, culling,
+  blending and depth writes. Solid IMPACT or an older wsfb module keeps
+  the earlier rendering path. Software reads can replay the original
+  data after the application has changed its lighting or texture.
+* Keep `__GLX_ALIGN64` enabled in the private GLX extension. A Render
+  command may place a double matrix at a four-byte boundary. The
+  R10000 can fault on a double load there. The native test checks the
+  matrix result, changes state between list calls and compares the
+  colour and depth output of both paths with stock Mesa.
+
+The [wsfb patch](impact-wsfb.patch) enables Xorg's SilkenMouse
+when the server and hardware cursor support it. To compare with the
+synchronous path use `Option "SilkenMouse" "false"` in the Xorg Device
+section and restart X. The [file monitor](../native-fam/README.md)
+also yields between batches of desktop watches.
+
+For a longer test, add `--seconds 60` to `--octane-scenes` on High IMPACT.
+This times each demo for one minute after warmup. Add `--require-lists`
+to check that Shuttle replays more geometry than it builds. Add
+`--require-strips` to check for lit, listed and textured triangles
+in OctaneIntro. Omit the latter on a v5 build.
+
+Add `--cursor-motion` to include a separate mouse test.
+The [checker](../ip30-impact/vc3_motion.py) injects 80 relative PS/2
+moves per second and reads the VC3 hardware cursor registers separately
+from the scene measurements. The `drag` entry covers a pressed button
+in Shuttle. The entries named after the demos cover the pointer on the
+desktop outside each window. Shuttle stops spinning when the button is
+released. The logo keeps animating. These figures measure cursor
+movement in the emulated board, before the host presents it.
+
+To check a drag that continues outside the window, add `--drag-outside`
+as well. The test presses inside Shuttle and moves beyond its lower
+right corner. It checks every sampled cursor position and also requires
+visible motion inside the viewer. See `outside.scene` and `outside.cursor`
+in `result.json`. The cursor measurements do not count as demo frames.
 
 ### Keeping complete frames on IMPACT
 

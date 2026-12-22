@@ -1,0 +1,387 @@
+--- a/gallium/drivers/softpipe/sp_draw_arrays.c
++++ b/gallium/drivers/softpipe/sp_draw_arrays.c
+@@ -51,18 +51,28 @@
+ 
+ bool
+ sp_impact_span(struct pipe_context *pipe, const struct impact_span *span,
+-               struct pipe_resource *res, const float (*constants)[4], unsigned n)
++               struct pipe_resource *res, const float (*constants)[4],
++               unsigned n, struct impact_binding *bind)
+ {
+    if (pipe->draw_vbo != softpipe_draw_vbo)
+       return false;
+    struct softpipe_context *sp = softpipe_context(pipe);
+    if (!sp->framebuffer.nr_cbufs || !sp->framebuffer.cbufs[0] ||
+        !sp->framebuffer.cbufs[0]->texture ||
+-       !softpipe_resource(sp->framebuffer.cbufs[0]->texture)->impact_lists ||
++       !(softpipe_resource(sp->framebuffer.cbufs[0]->texture)->impact_lists & HQ4_CAP_LISTS) ||
+        sp->render_cond_query || sp->num_so_targets || sp->gs ||
+        sp->active_query_count || sp->active_statistics_queries ||
+        softpipe_screen(sp->pipe.screen)->use_llvm)
+       return false;
++   if (bind->replay) {
++      if (sp->dirty || sp->reduced_api_prim != PIPE_PRIM_TRIANGLES ||
++          !sp->cbuf_cache[0] || !sp->zsbuf_cache)
++         return false;
++      if (bind->saved.image &&
++          (!bind->image || softpipe_resource(bind->image)->impact_image !=
++                           bind->saved.image))
++         return false;
++   }
+    sp->reduced_api_prim = PIPE_PRIM_TRIANGLES;
+    if (sp->dirty)
+       softpipe_update_derived(sp, sp->reduced_api_prim);
+@@ -70,7 +80,7 @@
+    if (!base || ((uintptr_t)(base + span->offset) & 3))
+       return false;
+    bool ok = draw_impact_span(sp->draw, span, (const float *)(base + span->offset),
+-                              constants, n);
++                              constants, n, bind);
+    if (ok)
+       sp->dirty_render_cache = TRUE;
+    return ok;
+--- a/gallium/drivers/softpipe/sp_texture.h
++++ b/gallium/drivers/softpipe/sp_texture.h
+@@ -67,7 +67,8 @@
+ 
+    unsigned timestamp;
+    struct newport_frame *newport;
+-   bool impact_back, impact_lists;
++   bool impact_back;
++   uint8_t impact_lists;
+    struct impact_batch *impact;
+    /* Exclusive DRI attachment, disabled on overlapping maps. */
+    bool private_rows, mapped_rows;
+--- a/gallium/include/vertex-batch.h
++++ b/gallium/include/vertex-batch.h
+@@ -53,8 +53,21 @@
+  * transient VBO ranges or re-create indices for each polygon. */
+ bool
+ draw_impact_span(struct draw_context *draw, const struct impact_span *span,
+-                 const float *base, const float (*c)[4], unsigned n)
++                 const float *base, const float (*c)[4], unsigned n,
++                 struct impact_binding *bind)
+ {
++   if (bind->replay) {
++      /* This shader layout passed every check below on a previous
++       * draw. The state tracker matched both immutable programs and
++       * the rasterizer. Do not inspect the previous bound shaders. */
++      const struct point_variant *p = bind->saved.variant;
++      if (!p || draw->pt.frontend || !draw->render || !sp_impact_setup(draw->render) ||
++          n < p->constants || draw->so.num_targets || draw->collect_statistics)
++         return false;
++      const bool both = p->kind == POINT_BOTH;
++      return impact_objects(draw, base, c, NULL, span->count, both, NULL, span->count,
++                            both ? NULL : p, span, bind);
++   }
+    struct draw_vertex_shader *vs = draw->vs.vertex_shader;
+    const struct pipe_rasterizer_state *rs = draw->rasterizer;
+    struct vbuf_render *r = draw->render;
+@@ -96,8 +109,9 @@
+    for (unsigned i = 0; i < slots; ++i)
+       if (layout->attrib[i].emit != EMIT_4F || layout->attrib[i].src_index != i)
+          return false;
++   bind->saved.variant = evs->point;
+    return impact_objects(draw, base, c, NULL, span->count, both, NULL, span->count,
+-                         both ? NULL : evs->point, span);
++                         both ? NULL : evs->point, span, bind);
+ }
+ 
+ bool
+@@ -196,6 +210,13 @@
+    for (unsigned i = 0; i < slots; ++i)
+       if (layout->attrib[i].emit != EMIT_4F || layout->attrib[i].src_index != i)
+          return false;
++   if (prim == PIPE_PRIM_TRIANGLE_STRIP && count >= 3 && !evs->audit &&
++       evs->kind == TRANSFORM_TWO_LIGHTS_TEX) {
++      const uint16_t single = count;
++      if (impact_pairs(draw, input, constants, runs ? lengths : &single,
++                       runs ? runs : 1, count))
++         return true;
++   }
+    if (!r->allocate_vertices(r, stride, emit))
+       return false;
+    float (*out)[4] = r->map_vertices(r);
+@@ -213,7 +234,7 @@
+     * object submission has already queued the faces, so emit nothing. */
+    if (both) {
+       if (count >= 48 && impact_objects(draw, input, constants, out, count,
+-                                        true, idx, fetch, NULL, NULL)) {
++                                        true, idx, fetch, NULL, NULL, NULL)) {
+          emit = 0;
+       } else {
+          complete = impact_faces(draw, input, idx, out, constants, count, evs);
+@@ -265,7 +286,7 @@
+               !rs->flatshade && (rs->cull_face == PIPE_FACE_BACK ||
+                                  rs->cull_face == PIPE_FACE_FRONT)) {
+       if (count >= 192 && impact_objects(draw, input, constants, out, count,
+-                                         false, NULL, count, NULL, NULL)) {
++                                         false, NULL, count, NULL, NULL, NULL)) {
+          emit = 0;
+       } else {
+          complete = impact_front(draw, input, out, constants, count, &emit);
+--- a/gallium/state_trackers/dri/drisw.c
++++ b/gallium/state_trackers/dri/drisw.c
+@@ -386,8 +386,17 @@
+          struct softpipe_resource *spr = softpipe_resource(res);
+          if (statts[i] == ST_ATTACHMENT_BACK_LEFT) {
+             typedef uint32_t (*caps_fn)(int);
+-            caps_fn caps = (caps_fn)dlsym(RTLD_DEFAULT, "WsfbImpactCaps");
+-            spr->impact_lists = caps && (caps(drawable->sPriv->myNum) & HQ4_CAP_LISTS);
++            caps_fn caps = (caps_fn)dlsym(RTLD_DEFAULT, "WsfbImpactStripCaps");
++            if (caps) {
++               uint32_t mask = caps(drawable->sPriv->myNum);
++               spr->impact_lists = mask & (HQ4_CAP_LISTS | HQ4_CAP_STRIPS);
++               if (!debug_get_bool_option("XIRI_IMPACT_LISTS", true) ||
++                   !debug_get_bool_option("XIRI_IMPACT_STRIPS", true))
++                  spr->impact_lists &= ~HQ4_CAP_STRIPS;
++            } else {
++               caps = (caps_fn)dlsym(RTLD_DEFAULT, "WsfbImpactCaps");
++               spr->impact_lists = caps && (caps(drawable->sPriv->myNum) & HQ4_CAP_LISTS);
++            }
+             spr->impact_back = spr->private_rows = true;
+          }
+          if (statts[i] == ST_ATTACHMENT_DEPTH_STENCIL &&
+--- a/mesa/state_tracker/st_atom.c
++++ b/mesa/state_tracker/st_atom.c
+@@ -169,8 +169,9 @@
+  * Update all derived state:
+  */
+ 
+-static void
+-st_validate_except(struct st_context *st, enum st_pipeline pipeline, uint64_t hold)
++static bool
++st_validate_except(struct st_context *st, enum st_pipeline pipeline,
++                   const struct impact_span *span)
+ {
+    struct gl_context *ctx = st->ctx;
+    uint64_t dirty, pipeline_mask;
+@@ -247,10 +248,22 @@
+       unreachable("Invalid pipeline specified");
+    }
+ 
+-   pipeline_mask &= ~hold;
++   if (span) {
++      /* Leave the skipped atoms dirty. On a miss, validate everything
++       * except what the existing direct span already supplies. Only a
++       * previous successful span can seed this shortcut. */
++      const uint64_t direct = ST_NEW_VERTEX_ARRAYS | ST_NEW_VS_CONSTANTS;
++      const uint64_t plans = direct | ST_NEW_VS_STATE | ST_NEW_FS_STATE |
++         ST_NEW_FS_CONSTANTS | ST_NEW_FS_SAMPLER_VIEWS | ST_NEW_FS_SAMPLERS |
++         ST_NEW_RASTERIZER | ST_NEW_SAMPLE_SHADING;
++      if (!(st->dirty & pipeline_mask & ~plans) && st_impact_try(st, span))
++         return true;
++      pipeline_mask &= ~direct;
++   }
++   st_impact_reset(st);
+    dirty = st->dirty & pipeline_mask;
+    if (!dirty)
+-      return;
++      return false;
+ 
+    dirty_lo = dirty;
+    dirty_hi = dirty >> 32;
+@@ -266,15 +279,16 @@
+ 
+    /* Clear the render or compute state bits. */
+    st->dirty &= ~pipeline_mask;
++   return false;
+ }
+ 
+ void st_validate_state( struct st_context *st, enum st_pipeline pipeline )
+ {
+-   st_validate_except(st, pipeline, 0);
+-}
+-
+-void
+-st_validate_impact(struct st_context *st)
+-{
+-   st_validate_except(st, ST_PIPELINE_RENDER, ST_NEW_VERTEX_ARRAYS | ST_NEW_VS_CONSTANTS);
+-}
++   st_validate_except(st, pipeline, NULL);
++}
++
++bool
++st_validate_impact(struct st_context *st, const struct impact_span *span)
++{
++   return st_validate_except(st, ST_PIPELINE_RENDER, span);
++}
+--- a/mesa/state_tracker/st_atom.h
++++ b/mesa/state_tracker/st_atom.h
+@@ -56,7 +56,13 @@
+ void st_init_atoms( struct st_context *st );
+ void st_destroy_atoms( struct st_context *st );
+ void st_validate_state( struct st_context *st, enum st_pipeline pipeline );
+-void st_validate_impact(struct st_context *);
++struct impact_span;
++struct pipe_rasterizer_state;
++bool st_validate_impact(struct st_context *, const struct impact_span *);
++bool st_impact_try(struct st_context *, const struct impact_span *);
++void st_impact_reset(struct st_context *);
++void st_impact_destroy(struct st_context *);
++void st_impact_rasterizer(struct st_context *, struct pipe_rasterizer_state *);
+ GLuint st_compare_func_to_pipe(GLenum func);
+ 
+ void
+--- a/mesa/state_tracker/st_atom_rasterizer.c
++++ b/mesa/state_tracker/st_atom_rasterizer.c
+@@ -63,10 +63,9 @@
+ 
+ 
+ void
+-st_update_rasterizer(struct st_context *st)
++st_impact_rasterizer(struct st_context *st, struct pipe_rasterizer_state *raster)
+ {
+    struct gl_context *ctx = st->ctx;
+-   struct pipe_rasterizer_state *raster = &st->state.rasterizer;
+    const struct gl_program *vertProg = ctx->VertexProgram._Current;
+    const struct gl_program *fragProg = ctx->FragmentProgram._Current;
+ 
+@@ -317,5 +316,11 @@
+    raster->subpixel_precision_x = ctx->SubpixelPrecisionBias[0];
+    raster->subpixel_precision_y = ctx->SubpixelPrecisionBias[1];
+ 
+-   cso_set_rasterizer(st->cso_context, raster);
+ }
++
++void
++st_update_rasterizer(struct st_context *st)
++{
++   st_impact_rasterizer(st, &st->state.rasterizer);
++   cso_set_rasterizer(st->cso_context, &st->state.rasterizer);
++}
+--- a/mesa/state_tracker/st_context.c
++++ b/mesa/state_tracker/st_context.c
+@@ -967,6 +967,7 @@
+       }
+    }
+ 
++   st_impact_destroy(st);
+    st_context_free_zombie_objects(st);
+ 
+    mtx_destroy(&st->zombie_sampler_views.mutex);
+--- a/mesa/state_tracker/st_context.h
++++ b/mesa/state_tracker/st_context.h
+@@ -338,6 +338,7 @@
+       mtx_t mutex;
+    } zombie_shaders;
+ 
++   struct impact_plans *plans;
+ };
+ 
+ 
+--- a/mesa/state_tracker/st_draw.c
++++ b/mesa/state_tracker/st_draw.c
+@@ -115,8 +115,9 @@
+    return prim;
+ }
+ 
+-static inline void
+-prepare_draw(struct st_context *st, struct gl_context *ctx, bool compiled)
++static inline bool
++prepare_draw(struct st_context *st, struct gl_context *ctx,
++             const struct impact_span *span)
+ {
+    /* Mesa core state should have been validated already */
+    assert(ctx->NewState == 0x0);
+@@ -129,8 +130,10 @@
+    /* Validate state. */
+    if ((st->dirty | ctx->NewDriverState) & ST_PIPELINE_RENDER_STATE_MASK ||
+        st->gfx_shaders_may_be_dirty) {
+-      if (compiled)
+-         st_validate_impact(st);
++      if (span) {
++         if (st_validate_impact(st, span))
++            return true;
++      }
+       else
+          st_validate_state(st, ST_PIPELINE_RENDER);
+    }
+@@ -158,12 +161,14 @@
+                                  L3_cache);
+       }
+    }
++   return false;
+ }
+ 
+ #include "impact-polygons.h"
+ #include "main/context.h"
+ #include "impact-object.h"
+ #include "program/prog_parameter.h"
++#include "impact-plan.h"
+ 
+ /* The private buffer is immutable for the life of this vertex list.
+  * Leave the regular Gallium arrays and constant buffer dirty while a
+@@ -181,18 +186,13 @@
+        st->vp->input_to_index[VERT_ATTRIB_NORMAL] != 1 ||
+        (span->stride == 8 && st->vp->input_to_index[VERT_ATTRIB_TEX0] != 2))
+       return false;
+-   struct gl_program_parameter_list *params = st->vp->Base.Parameters;
+-   if (!params || !params->NumParameters)
+-      return false;
+-   struct pipe_resource *res = st_buffer_object(span->bo)->buffer;
+-   if (!res || span->offset > res->width0 ||
+-       span->count > (res->width0 - span->offset) / (span->stride * sizeof(float)))
+-      return false;
+-   if (params->StateFlags)
+-      _mesa_load_state_parameters(st->ctx, params);
+-   return sp_impact_span(st->pipe, span, res,
+-                         (const float (*)[4])params->ParameterValues,
+-                         params->NumParameterValues / 4);
++   struct impact_binding bind = {0};
++   bool remember = impact_binding(st, &bind);
++   if (!impact_submit(st, span, &bind))
++      return false;
++   if (remember && bind.saved.variant)
++      impact_remember(st, span, &bind);
++   return true;
+ }
+ 
+ /* The shader exposes the combined and model-view matrices. Recover
+@@ -215,6 +215,28 @@
+    if (!(fabsf(det) >= 0x1p-32f))
+       return false;
+    memcpy(proj, ctx->ProjectionMatrixStack.Top->m, 16 * sizeof(float));
++   return true;
++}
++
++/* Two directional lights need no eye-space positions in Mesa's shader.
++ * Compare the normal transform with this context's live inverse and
++ * recover the affine view for the board. */
++bool
++impact_pair_view(struct pipe_context *pipe, const float (*c)[4],
++                 struct hq4_lighting *l)
++{
++   struct gl_context *ctx = _mesa_get_current_context();
++   if (!ctx || st_context(ctx)->pipe != pipe ||
++       !ctx->VertexProgram._Current || !ctx->FragmentProgram._Current ||
++       ctx->VertexProgram._Current != ctx->VertexProgram._TnlProgram ||
++       ctx->FragmentProgram._Current != ctx->FragmentProgram._TexEnvProgram ||
++       !ctx->ModelviewMatrixStack.Top->inv ||
++       memcmp(c + 4, ctx->ModelviewMatrixStack.Top->inv, 12 * sizeof(float)))
++      return false;
++   const float (*mv)[4] = (const float (*)[4])ctx->ModelviewMatrixStack.Top->m;
++   if (!impact_projection(pipe, c, mv, l->projection))
++      return false;
++   memcpy(l->view, mv, sizeof(l->view));
+    return true;
+ }
+ 
+@@ -251,12 +273,16 @@
+    for (unsigned j = 0; compiled && j < MESA_SHADER_STAGES; ++j)
+       if (ctx->_Shader->CurrentProgram[j])
+          compiled = false;
+-   prepare_draw(st, ctx, compiled);
++   if (prepare_draw(st, ctx, compiled ? span : NULL))
++      return;
+    if (compiled) {
+       if (impact_direct_draw(st, span))
+          return;
+       st_validate_state(st, ST_PIPELINE_RENDER);
+    }
++
++   /* Even a clean, ordinary draw ends the span sequence. */
++   st_impact_reset(st);
+ 
+    /* Initialize pipe_draw_info. */
+    info.primitive_restart = false;

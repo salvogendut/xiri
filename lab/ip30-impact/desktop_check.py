@@ -103,6 +103,9 @@ def check_desktop(guest, out, components, board):
                        ('libglx.so.0', '/usr/X11R7/lib/modules/extensions/libglx.so.0'),
                        ('cdromd', '/usr/local/libexec/xiri/cdromd')):
         guest.command(f'test "$(sha256 -q {path})" = {components[name]}')
+    if 'famd' in components:
+        guest.command(f"""test "$(sha256 -q /usr/local/sbin/famd)" = {components['famd']} """
+                      '&& kill -0 "$(cat /var/run/xiri_famd.pid)"')
     for name, digest in {**FONT_HASHES, INDEX: INDEX_SHA}.items():
         guest.command(f'test "$(sha256 -q /emul/irix/{FONT_DIR}{name})" = {digest}')
 

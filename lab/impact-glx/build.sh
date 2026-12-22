@@ -15,8 +15,10 @@ dev="$netbsd/sys/arch/sgimips/dev"
 ws="$xsrc/external/mit/xf86-video-wsfb"
 server="$xsrc/external/mit/xorg-server.old"
 if ! grep -Eq '^#define[[:space:]]+HQ4IO_CAPS[[:space:]]' "$dev/hq4io.h" ||
-   ! grep -Eq '^#define[[:space:]]+HQ4_LIST_VERSION[[:space:]]+5$' "$dev/hq4io.h"; then
-    echo "Use a NetBSD-xiri source tree with the HQ4 version 5 display-list interface." >&2
+   ! grep -Eq '^#define[[:space:]]+HQ4_LIST_VERSION[[:space:]]+5$' "$dev/hq4io.h" ||
+   ! grep -Eq '^#define[[:space:]]+HQ4IO_STRIPS[[:space:]]' "$dev/hq4io.h" ||
+   ! grep -Eq '^#define[[:space:]]+HQ4_STRIP_VERSION[[:space:]]+6$' "$dev/hq4io.h"; then
+    echo "Build with NetBSD-xiri headers for HQ4 v5 lists and v6 strips." >&2
     exit 1
 fi
 (cd "$ws" && sha256sum -c "$lab/wsfb-inputs.sha256")
@@ -45,7 +47,9 @@ export MACHINE=sgimips MACHINE_ARCH=mipseb MAKEWRAPPERMACHINE=sgimips
 export MKUNPRIVED=yes MAKE_OBJDIR_CHECK_WRITABLE=no HOST_SH=/bin/sh
 # NetBSD's Xorg also exports the GLX extension and dispatch tables. Keep
 # the private module's entry points, tables and context state together.
-"$TOOLDIR/bin/nbmake" -m "$NETBSDSRCDIR/share/mk" \
+# Render payloads need only four-byte alignment. The R10000 can load
+# matrices with ldc1, so enable Xorg's native and swapped double fixups.
+CPPFLAGS="-D__GLX_ALIGN64" "$TOOLDIR/bin/nbmake" -m "$NETBSDSRCDIR/share/mk" \
     -C "$NETBSDSRCDIR/external/mit/xorg/server/xorg-server.old/hw/xfree86/dixmods/glx" \
     -j "${JOBS:-6}" X11SRCDIR="$tmp/xsrc" DESTDIR="$sdk" MKX11=yes MKDEBUG=no \
     MKPROFILE=no MKPICLIB=no MKLINT=no DPADD= LDFLAGS.libglx=-Wl,-Bsymbolic \

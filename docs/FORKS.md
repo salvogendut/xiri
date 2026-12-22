@@ -67,6 +67,17 @@ No additional emulator patch was needed. Use the
 [HQ4 v5 kernel sources](https://github.com/salvogendut/NetBSD-xiri/commit/6bd76acba42ae990470d53ec4a9896bdcf46fb05)
 when building the matching Xorg modules.
 
+The December 22 follow-up started from [Xiri main at
+`5d72ef2a`](https://github.com/salvogendut/xiri/commit/5d72ef2a7fd428680fe86387d6e33fbe594d20fd)
+and [NetBSD xiri at
+`f92ee65f`](https://github.com/salvogendut/NetBSD-xiri/commit/f92ee65facbdc3028f306d53d1b7621f76a85de3)
+after the display-list merges. A fresh fetch of `techomancer/iris` still
+returned [`6fdbccc3`](https://github.com/techomancer/iris/commit/6fdbccc3275e6532fbc7ee1d7e70e79a2e77b249),
+already included in `54a7fb22` on [IRIS PR 22](https://github.com/salvogendut/iris/pull/22).
+We used that build for the [Octane geometry, motion and cursor tests](results/2026-12-22-octane-strips.md)
+on High IMPACT. No further IRIS change was needed.
+Build the private Xorg modules against the [v6 NetBSD sources](https://github.com/salvogendut/NetBSD-xiri/commit/5410cd1a45cd9d8518d1dfda7f7e2c1efe39117c).
+
 The clean Indy installer cycle rechecked IRIS upstream at `a05289ef`. The
 `xiri` branch at `08e53ba7` already contains it. The stock bootstrap and
 desktop tests use the pinned accelerated Newport build at `0bc52567`.

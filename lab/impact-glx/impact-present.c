@@ -53,6 +53,14 @@ WsfbImpactCaps(int index)
     return caps;
 }
 
+/* Older DDX builds can pass through kernel capability bits they
+ * cannot submit. Publish a distinct entry for the strip protocol. */
+_X_EXPORT uint32_t
+WsfbImpactStripCaps(int index)
+{
+    return WsfbImpactCaps(index);
+}
+
 _X_EXPORT Bool
 WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, struct hq4_frame *src)
 {
@@ -85,6 +93,7 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, struct hq4_frame *src)
         struct hq4_scene scene;
         struct hq4_lit_scene lit;
         struct hq4_list_scene lists;
+        struct hq4_strip_scene strips;
     } draw;
     unsigned long request;
     switch (src->version) {
@@ -93,6 +102,9 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, struct hq4_frame *src)
         break;
     case HQ4_MATERIAL_VERSION:
         request = HQ4IO_MATERIALS;
+        break;
+    case HQ4_STRIP_VERSION:
+        request = HQ4IO_STRIPS;
         break;
     case HQ4_LIST_VERSION:
         request = HQ4IO_LISTS;
@@ -125,17 +137,18 @@ WsfbImpactSwap2(DrawablePtr d, RegionPtr clip, struct hq4_frame *src)
     if (defer)
         draw.frame.version |= HQ4_FRAME_DEFER;
     int rc = ioctl(p->fd, request, &draw);
-    if (rc && request == HQ4IO_LISTS && errno == ESTALE) {
+    Bool compiled = request == HQ4IO_LISTS || request == HQ4IO_STRIPS;
+    if (rc && compiled && errno == ESTALE) {
         draw.lists.compiled = 0;
         rc = ioctl(p->fd, request, &draw);
     }
-    if (rc && defer && errno == EINVAL && request != HQ4IO_LISTS) {
+    if (rc && defer && errno == EINVAL && !compiled) {
         draw.frame.version &= ~HQ4_FRAME_DEFER;
         rc = ioctl(p->fd, request, &draw);
         if (!rc)
             defer = 0;
     }
-    if (request == HQ4IO_LISTS) {
+    if (compiled) {
         struct hq4_list_scene *scene = (struct hq4_list_scene *)src;
         if (!rc) {
             scene->compiled = draw.lists.compiled;
