@@ -48,7 +48,8 @@ def run(lab, ci, out, *, uploads=None, present=False, glx=False, observer=None, 
     if present:
         from present import check_present
         results['present'] = check_present(lab, ci, out, board)
-        status = lab.wait(r'(?m)^HQ4_LIST_(?:PASS [01]|SKIP)$|^OCTANE_X_RC=\d+|panic:', 120)[0]
+        status = lab.wait(r'(?m)^HQ4_LIST_(?:PASS [01]|SKIP)$|^OCTANE_X_RC=\d+|'
+                          r'panic:|HQ4 page flip timeout', 120)[0]
         if status != 'HQ4_LIST_SKIP':
             if status != f"HQ4_LIST_PASS {int(board == 'highimpact')}":
                 raise ValueError(f'GE list playback failed with {status}')

@@ -239,6 +239,8 @@ def exercise(lab, out, record, observer, stock, scenes=(), poses=False):
     lab.logged_in = False
     lab.wait('unmounting done', 150)
     lab.wait(r'Option\?', 120)
+    if 'HQ4 page flip timeout' in lab.serial_text():
+        raise RuntimeError('HQ4 page flip timeout during desktop measurement')
     lab.clean_shutdown = True
     return dict(irix=record['irix'], board=record['board'], stock=stock,
                 chd_sha256=record['chd_sha256'], **result)
