@@ -37,7 +37,47 @@
  	pWsfb->cursor.image = src;
  	pWsfb->cursor.mask = src + pWsfb->maskoffset;
  	if(ioctl(pWsfb->fd, WSDISPLAYIO_SCURSOR, &pWsfb->cursor) == -1)
-@@ -125,12 +125,12 @@
+@@ -93,26 +93,20 @@
+ WsfbSetCursorPosition(ScrnInfoPtr pScrn, int x, int y)
+ {
+ 	WsfbPtr pWsfb = WSFBPTR(pScrn);
+-	int xoff = 0, yoff = 0;
+-	
+-	pWsfb->cursor.which = WSDISPLAY_CURSOR_DOPOS | WSDISPLAY_CURSOR_DOHOT;
+-	
+-	if (x < 0) {
+-		xoff = -x;
+-		x = 0;
+-	}
+-	if (y < 0) {
+-		yoff = -y;
+-		y = 0;
+-	}
+-	
+-	pWsfb->cursor.pos.x = x;
+-	pWsfb->cursor.hot.x = xoff;
+-	pWsfb->cursor.pos.y = y;
+-	pWsfb->cursor.hot.y = yoff;
+-	
+-	if(ioctl(pWsfb->fd, WSDISPLAYIO_SCURSOR, &pWsfb->cursor) == -1)
++	/* SilkenMouse can enter this callback from SIGIO while the
++	 * main loop is loading a cursor. Never touch its shared request
++	 * or call the server logger in the signal handler. */
++	const int saved = errno;
++	struct wsdisplay_cursor move = {
++		.which = WSDISPLAY_CURSOR_DOPOS | WSDISPLAY_CURSOR_DOHOT,
++		.pos = { .x = x < 0 ? 0 : x, .y = y < 0 ? 0 : y },
++		.hot = { .x = x < 0 ? -x : 0, .y = y < 0 ? -y : 0 },
++	};
++
++	if (ioctl(pWsfb->fd, WSDISPLAYIO_SCURSOR, &move) == -1 &&
++	    !pScrn->silkenMouse)
+ 		xf86Msg(X_ERROR, "WsfbSetCursorPosition: %d\n", errno);
++	errno = saved;
+ }
+ 
+ static void
+@@ -125,12 +119,12 @@
  	pWsfb->cursor.cmap.red = r;
  	pWsfb->cursor.cmap.green = g;
  	pWsfb->cursor.cmap.blue = b;
@@ -54,3 +94,11 @@
  	pWsfb->cursor.cmap.index = 0;
  	pWsfb->cursor.cmap.count = 2;
  	if(ioctl(pWsfb->fd, WSDISPLAYIO_SCURSOR, &pWsfb->cursor) == -1)
+@@ -184,5 +178,7 @@
+ 	infoPtr->ShowCursor = WsfbShowCursor;
+ 	infoPtr->UseHWCursor = NULL;
+ 
++	/* Follow the Device option and the server's SIGIO support. */
++	xf86SetSilkenMouse(pScreen);
+ 	return xf86InitCursor(pScreen, infoPtr);
+ }

@@ -198,6 +198,12 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
         final = snapshot('after')
     after = counters(guest)
     delta = {key: value-before[key] for key, value in after.items()}
+    cursors = getattr(guest.lab, 'cursor_results', None)
+    if isinstance(cursors, dict):
+        from vc3_motion import measure
+        if name == 'Shuttle':
+            cursors['drag'] = measure(guest, out, 'drag', move, left+363, top+160, 1)
+        cursors[name] = measure(guest, out, name, move)
     if stock and any(delta.values()):
         raise ValueError(f'unexpected GE usage with stock Mesa: {delta}')
     if not poses:
@@ -223,6 +229,9 @@ def exercise(lab, out, record, observer, stock, scenes=(), poses=False):
     guest = Guest(lab)
     saver.login_catalog(guest, saver.desktop.greeter, login)
     guest.command('xset m 1/1 0 && xset s off')
+    if isinstance(getattr(lab, 'cursor_results', None), dict):
+        from vc3_motion import measure
+        lab.cursor_results['idle'] = measure(guest, out, 'idle', move)
     x, y = saver.position(guest, 'Icon Catalog:')
     click(guest, x+760, y-14)
     click(guest, x+420, y+461)
@@ -303,6 +312,8 @@ def main():
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--require-lists', action='store_true',
                         help='require more GE replays than uploads in Shuttle')
+    parser.add_argument('--cursor-motion', action='store_true',
+                        help='measure VC3 cursor movement outside the timed intervals')
     parser.add_argument('--stock', action='store_true', help='restart xdm with stock Mesa')
     parser.add_argument('--require-ge', action='store_true',
                         help='require textured and blended hardware draws in each selected Octane demo')
@@ -339,6 +350,8 @@ def main():
         parser.error('--require-ge needs an Octane scene and accelerated High IMPACT')
     if args.require_lists and 'Shuttle' not in scenes:
         parser.error('--require-lists needs a Shuttle run')
+    if args.cursor_motion and not (args.scene or args.octane_scenes):
+        parser.error('--cursor-motion needs --scene or --octane-scenes')
     if not positions.keys() >= set(scenes):
         parser.error('use a demo profile with the optional Octane disc')
     extra = []
@@ -355,10 +368,14 @@ def main():
     options = SimpleNamespace(mode='ci', debugger=False, raster=args.raster)
     lab = probe.Lab(options, out, config_text=config,
                     extra_iris_args=extra, working_directory=out, scsi1_from_config=True)
+    if args.cursor_motion:
+        lab.cursor_results = {}
     try:
         active = dict(record, board=args.board or record['board'])
         result = exercise(lab, out, active, args.observer, args.stock, scenes, args.shuttle_poses)
         result['default_board'] = record['board']
+        if args.cursor_motion:
+            result['cursor'] = lab.cursor_results
     finally:
         lab.close()
     if lab.process.poll() is None or any(sha256(bundle/p) != h for p, h in inputs.items()):
