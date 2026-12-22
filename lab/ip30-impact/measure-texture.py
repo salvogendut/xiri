@@ -194,7 +194,8 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
         motion = shuttle_poses(guest, snapshot, ox, oy)
     else:
         trace = out / f'{name}.trace'
-        events = observe(guest, out, observer, trace, ox, oy, WARMUP+SAMPLE, rate)
+        seconds = getattr(guest.lab, 'scene_seconds', SAMPLE)
+        events = observe(guest, out, observer, trace, ox, oy, WARMUP+seconds, rate)
         final = snapshot('after')
     after = counters(guest)
     delta = {key: value-before[key] for key, value in after.items()}
@@ -207,7 +208,7 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
     if stock and any(delta.values()):
         raise ValueError(f'unexpected GE usage with stock Mesa: {delta}')
     if not poses:
-        motion = visible_rgb(trace, seconds=SAMPLE, minimum=0, warmup=WARMUP, report_span=True)
+        motion = visible_rgb(trace, seconds=seconds, minimum=0, warmup=WARMUP, report_span=True)
         changed = check_motion(name, initial, final, left, top, motion['channel_span'])
         motion.update(events=events, warmup_seconds=WARMUP, changed_pixels=changed)
     guest.command(f'xkill -id {client} && xdpyinfo >/dev/null')
@@ -296,6 +297,15 @@ def check_lists(shuttle):
         raise ValueError(f'Shuttle did not reuse compiled geometry: {shuttle}')
 
 
+def check_strips(intro):
+    """Distinguish GE-lit OctaneIntro strips from the earlier textured draws."""
+    listed = intro.get('listed', 0)
+    if (intro.get('builds', 0) <= 0 or listed <= 0 or
+            not listed <= intro.get('lit', 0) <= intro.get('triangles', 0) or
+            listed > intro.get('textured', 0)):
+        raise ValueError(f'OctaneIntro did not submit lit strips: {intro}')
+
+
 def check_resident(scenes):
     """Every demo must have replaced unread pixels during its own run."""
     for name, scene in scenes.items():
@@ -312,6 +322,10 @@ def main():
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--require-lists', action='store_true',
                         help='require more GE replays than uploads in Shuttle')
+    parser.add_argument('--require-strips', action='store_true',
+                        help='require GE lighting of the textured OctaneIntro strips')
+    parser.add_argument('--seconds', type=int,
+                        help='time each Octane demo for this many seconds after warmup (default 20)')
     parser.add_argument('--cursor-motion', action='store_true',
                         help='measure VC3 cursor movement outside the timed intervals')
     parser.add_argument('--stock', action='store_true', help='restart xdm with stock Mesa')
@@ -331,6 +345,16 @@ def main():
     parser.add_argument('--require-resident', action='store_true',
                         help='require GE draws and more replaced bands than downloads per demo')
     args = parser.parse_args()
+    if args.seconds is not None:
+        # observe-window accepts at most 300 seconds including the tail.
+        if not 1 <= args.seconds <= 300 - WARMUP - 1:
+            parser.error(f'--seconds must be between 1 and {300 - WARMUP - 1}')
+        if not (args.scene or args.octane_scenes):
+            parser.error('--seconds needs --scene or --octane-scenes')
+    if args.require_strips:
+        if not (args.scene == 'OctaneIntro' or args.octane_scenes):
+            parser.error('--require-strips needs a timed OctaneIntro run')
+        args.require_ge = True
     if args.require_resident:
         args.require_ge = True
     out, bundle = args.output.resolve(), args.bundle.resolve()
@@ -368,6 +392,8 @@ def main():
     options = SimpleNamespace(mode='ci', debugger=False, raster=args.raster)
     lab = probe.Lab(options, out, config_text=config,
                     extra_iris_args=extra, working_directory=out, scsi1_from_config=True)
+    if args.seconds is not None:
+        lab.scene_seconds = args.seconds
     if args.cursor_motion:
         lab.cursor_results = {}
     try:
@@ -384,6 +410,8 @@ def main():
         result['raster'] = args.raster
         result['iris_sha256'] = sha256(probe.IRIS)
         result['iris_ci_sha256'] = sha256(probe.CI)
+    if args.require_strips:
+        check_strips(result['scenes']['OctaneIntro']['ge'])
     if args.require_lists:
         check_lists(result['scenes']['Shuttle']['ge'])
     if args.require_resident:

@@ -365,6 +365,28 @@ class GraphicsDisplayTests(unittest.TestCase):
                 f'hq4fb0 GE {k}    {v}   0 misc\n' for k, v in expected.items())
             self.assertEqual(counters(guest), expected)
 
+    def test_strip_check_rejects_an_ordinary_textured_draw(self):
+        check = self.timing()['check_strips']
+        sample = dict(triangles=4576, lit=4320, listed=4320, textured=4320, builds=1)
+        check(sample)
+        for bad in ({}, dict(sample, listed=0), dict(sample, builds=0),
+                    dict(sample, lit=0), dict(sample, textured=320),
+                    dict(sample, triangles=0)):
+            with self.assertRaisesRegex(ValueError, 'lit strips'):
+                check(bad)
+
+    def test_timing_options_require_an_appropriate_scene(self):
+        main = self.timing()['main']
+        program = ['measure-texture', '--emulator', '.', '--bundle', '.',
+                   '--observer', '.', '--output', '.']
+        for options in (['--seconds', '25'], ['--seconds', '0', '--octane-scenes'],
+                        ['--seconds', '296', '--scene', 'Shuttle'],
+                        ['--require-strips', '--scene', 'Shuttle']):
+            with self.subTest(options=options), patch.object(sys, 'argv', program + options):
+                with patch('sys.stderr'), self.assertRaises(SystemExit) as exc:
+                    main()
+                self.assertEqual(exc.exception.code, 2)
+
     def test_list_replay_requires_counted_reuse(self):
         check = self.timing()['check_lists']
         sample = dict(triangles=9000, lit=8600, listed=8500, builds=1, plays=7)
