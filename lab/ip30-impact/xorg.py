@@ -48,6 +48,11 @@ def run(lab, ci, out, *, uploads=None, present=False, glx=False, observer=None, 
     if present:
         from present import check_present
         results['present'] = check_present(lab, ci, out, board)
+        status = lab.wait(r'(?m)^HQ4_LIST_(?:PASS [01]|SKIP)$|^OCTANE_X_RC=\d+|panic:', 120)[0]
+        if status != 'HQ4_LIST_SKIP':
+            if status != f"HQ4_LIST_PASS {int(board == 'highimpact')}":
+                raise ValueError(f'GE list playback failed with {status}')
+            results['present']['lists'] = dict(replay=True, mapped=board == 'highimpact')
     if glx:
         import glx_check
         results['impact_glx'] = glx_check.check(lab, ci, out, observer, board)

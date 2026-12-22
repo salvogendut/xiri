@@ -20,8 +20,9 @@ counts() {
         END {if (b=="" || t=="") exit 1; print b,t}'
 }
 object_counts() {
-    vmstat -ev | awk '/^hq4fb0 GE lit / {l=$4} /^hq4fb0 GE retained / {r=$4}
-        END {if (l=="" || r=="") exit 1; print l,r}'
+    vmstat -ev | awk '/^hq4fb0 GE / {n[$3]=$4}
+        END {if (!("plays" in n)) exit 1
+            print n["lit"],n["retained"],n["listed"],n["builds"],n["plays"]}'
 }
 transfer_counts() {
     vmstat -ev | awk '/^hq4fb0 GE / {n[$3]=$4}
@@ -57,17 +58,18 @@ EOF
     vmstat -ev | awk '/^hq4fb0 VC3 moves / {n=$4}
         END {if (n < 2) exit 1; print "IMPACT_CURSOR_PASS",n}'
 }
-for mode in stock impact; do
+for mode in stock legacy impact; do
     mkdir "$mode"
     cd "$work/$mode"
     bin=/usr/X11R7/bin/Xorg
     cursor=-nocursor
-    if [ "$mode" = impact ]; then
+    if [ "$mode" != stock ]; then
         bin=/usr/local/libexec/xiri/xorg-impact
         export XIRI_IMPACT_TIMING=1
         initial=$(transfer_counts)
         if vmstat -ev | grep -q '^hq4fb0 VC3 moves '; then cursor=; fi
     fi
+    if [ "$mode" = legacy ]; then export XIRI_IMPACT_LISTS=0; else unset XIRI_IMPACT_LISTS; fi
     "$bin" :0 -config /usr/local/share/xiri/xorg.conf -nolisten tcp -noreset \
         $cursor -dumbSched -logfile "$work/$mode/Xorg.log" >server.out 2>&1 &
     server=$!
@@ -77,6 +79,17 @@ for mode in stock impact; do
         n=$((n+1)); test "$n" -lt 60 || exit 1; sleep 1
     done
     xset s off
+    if [ "$mode" = legacy ]; then
+        # The previous GE path culls faces without a sample on the CPU.
+        # Keep its exact counts and back-buffer checks independently.
+        old_before=$(object_counts)
+        XIRI_OBJECT_PROBE=1 "$dir/glx-materials" || { tail -15 server.out; exit 1; }
+        old_after=$(object_counts)
+        cmp ../stock/objects.bin objects.bin
+        stop
+        cd "$work"
+        continue
+    fi
     if [ "$mode" = impact ]; then
         if [ -z "$cursor" ]; then cursor_test; else echo IMPACT_CURSOR_UNAVAILABLE; fi
     fi
@@ -88,11 +101,18 @@ for mode in stock impact; do
     after=$(counts)
     "$dir/glx-packed" || { tail -15 server.out; exit 1; }
     lit_before=$(object_counts)
-    XIRI_OBJECT_PROBE=1 "$dir/glx-materials" || { tail -15 server.out; exit 1; }
+    XIRI_OBJECT_PROBE=1 XIRI_REPLAY_PROBE=1 "$dir/glx-materials" >objects.log || {
+        cat objects.log
+        tail -15 server.out
+        exit 1
+    }
     lit_after=$(object_counts)
+    XIRI_MAPPED_PROBE=1 "$dir/glx-materials" || { tail -15 server.out; exit 1; }
+    mapped_after=$(object_counts)
     if [ "$mode" = stock ]; then
         test "$before" = "$after"
         test "$lit_before" = "$lit_after"
+        test "$lit_after" = "$mapped_after"
     fi
     if [ "$mode" = impact ]; then
         # A stock Xorg can otherwise shadow the private module's decoder
@@ -149,8 +169,14 @@ for mode in stock impact; do
             print "IMPACT_PACKED", accelerated+0, software+0
             if (accelerated!=3 || software!=3) exit 1
         }' server.out
-        echo "$lit_before $lit_after" | awk '{print "IMPACT_OBJECTS", $3-$1, $4-$2}'
-        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin materials.bin packed.bin motion.bin objects.bin; do
+        echo "$lit_after $mapped_after" | awk 'NF != 10 {exit 1}
+            {print "IMPACT_MAPPED", $8-$3, $9-$4, $10-$5}'
+        probes=$(awk '/^IMPACT_CENTRES / { print $2 }' objects.log)
+        echo "$lit_before $lit_after $probes" | awk 'NF != 11 {exit 1}
+            {print "IMPACT_LISTS", $6-$1, $7-$2, $8-$3, $9-$4, $10-$5, $11}'
+        echo "$old_before $old_after" | awk '$8 != $3 || $9 != $4 || $10 != $5 {exit 1}
+            {print "IMPACT_OBJECTS", $6-$1, $7-$2}'
+        for file in back.rgba back.z screen.rgb z32-scenes.bin color-scenes.bin rows.bin materials.bin packed.bin motion.bin objects.bin mapped.bin; do
             test -s "$file"
             cmp "../stock/$file" "$file"
             sha256 "$file"

@@ -27,6 +27,7 @@ if [ -f /cdrom/present.c ]; then
     cc -O2 -Wall -Wextra -Werror -o present /cdrom/present.c
     ./present </dev/ttyC0 >/dev/ttyC0
     vmstat -ev | grep '^hq4fb0 GE'
+    ./present lists </dev/ttyC0 >/dev/ttyC0
 fi
 if [ -f /cdrom/impact/check.sh ]; then
     sh /cdrom/impact/check.sh

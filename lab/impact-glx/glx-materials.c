@@ -587,6 +587,7 @@ object_draw(GLuint id, GLboolean both, unsigned angle)
 static void
 centres(Display *d, Window win, FILE *out)
 {
+    unsigned submitted = 0;
     GLuint id = glGenLists(1);
     if (!id)
         exit(1);
@@ -594,6 +595,7 @@ centres(Display *d, Window win, FILE *out)
     glBegin(GL_TRIANGLES);
     for (unsigned i = 0; i < 4; ++i) {
         for (unsigned j = 0; j < 32; ++j) {
+            ++submitted;
             const GLfloat x = 4.5f + 8*j, y = 40.5f + 32*i;
             const GLfloat centre = i == 1 ? x - .25f : x;
             const GLfloat half = i == 1 ? .125f : i == 3 ? 1.f/64 : .375f;
@@ -608,6 +610,14 @@ centres(Display *d, Window win, FILE *out)
     glEnd();
     glEndList();
 
+    /* Compiled lists submit every triangle, including those without a
+     * covered sample. Replay the same object before the pixel checks. */
+    if (getenv("XIRI_REPLAY_PROBE")) {
+        printf("IMPACT_CENTRES %u\n", submitted);
+        object_draw(id, GL_FALSE, 0);
+        glXSwapBuffers(d, win);
+        glFinish();
+    }
     /* Reading the back buffer revokes private storage on this drawable. */
     object_draw(id, GL_FALSE, 0);
     glXSwapBuffers(d, win);
@@ -628,6 +638,88 @@ centres(Display *d, Window win, FILE *out)
     object_draw(id, GL_FALSE, 0);
     readback(out);
     glDeleteLists(id, 1);
+}
+
+/* One saved vertex stream containing three different primitive modes.
+ * Replacing the list under the same GL name must change all three. */
+static void
+compile_shapes(GLuint list, float shift)
+{
+    static const GLenum modes[] = { GL_TRIANGLES, GL_QUADS, GL_POLYGON };
+    static const GLfloat x[] = { -.25f, .25f, .25f, -.25f };
+    static const GLfloat y[] = { -.625f, -.625f, -.125f, -.125f };
+    glNewList(list, GL_COMPILE);
+    for (unsigned i = 0; i < 3; ++i) {
+        glBegin(modes[i]);
+        for (unsigned j = 0; j < (i ? 4u : 3u); ++j) {
+            glNormal3f(0, 0, 1);
+            glTexCoord2f(.25f, .25f);
+            glVertex3f((i - 1.f) * .625f + (!i && j == 2 ? 0 : x[j]),
+                       y[j] + shift, 0);
+        }
+        glEnd();
+    }
+    glEndList();
+}
+
+static int
+mapped_lists(Display *d, Window win)
+{
+    FILE *f = fopen("mapped.bin", "wb");
+    const GLfloat lamp[] = {0, 0, 2, 1}, white[] = {1, 1, 1, 1};
+    const GLfloat black[] = {0, 0, 0, 1};
+    const GLubyte red[] = {255,0,0,255,255,0,0,255,255,0,0,255,255,0,0,255};
+    const GLubyte green[] = {0,255,0,255};
+    GLuint id, list = glGenLists(1);
+    if (!f || !list)
+        return 1;
+    glViewport(0, 0, W, H);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_NORMALIZE);
+    glEnable(GL_LIGHT0);
+    glEnable(GL_LIGHT1);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_TEXTURE_2D);
+    glLightfv(GL_LIGHT1, GL_POSITION, lamp);
+    glLightfv(GL_LIGHT1, GL_DIFFUSE, white);
+    glLightfv(GL_LIGHT1, GL_SPECULAR, white);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, white);
+    glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 23);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_AMBIENT, black);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, white);
+    glGenTextures(1, &id);
+    texture(id, GL_NEAREST, 2, 2, red);
+    compile_shapes(list, 0);
+    for (unsigned i = 0; i < 5; ++i) {
+        if (i == 2)
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA,
+                            GL_UNSIGNED_BYTE, green);
+        if (i == 3) {
+            glDeleteLists(list, 1);
+            compile_shapes(list, 1);
+        }
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glCallList(list);
+        if (i == 4) {
+            /* The deferred back image owns its geometry and texture. */
+            glDeleteLists(list, 1);
+            glDeleteTextures(1, &id);
+            glRotatef(50, 0, 0, 1);
+            readback(f);
+            break;
+        }
+        glXSwapBuffers(d, win);
+        glFinish();
+        XImage *img = XGetImage(d, win, 0, 0, W, H, AllPlanes, ZPixmap);
+        if (!img || glGetError())
+            return 1;
+        for (int x = 48; x <= 208; x += 80) {
+            sample(img, x, i < 3 ? 60 : 156, i < 2 ? 255 : 0, i < 2 ? 0 : 255, 0);
+            sample(img, x, i < 3 ? 156 : 60, 0, 0, 0);
+        }
+        XDestroyImage(img);
+    }
+    return fclose(f) != 0;
 }
 
 static int
@@ -743,6 +835,8 @@ main(void)
         glViewport(0, 0, W, H);
         return objects(d, v, ctx, win, map);
     }
+    if (getenv("XIRI_MAPPED_PROBE"))
+        return mapped_lists(d, win);
     FILE *out = fopen("materials.bin", "wb");
     if (!out)
         return 1;

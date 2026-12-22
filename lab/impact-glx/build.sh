@@ -14,7 +14,11 @@ tools=$(directory "$4")
 dev="$netbsd/sys/arch/sgimips/dev"
 ws="$xsrc/external/mit/xf86-video-wsfb"
 server="$xsrc/external/mit/xorg-server.old"
-test -s "$dev/hq4io.h"
+if ! grep -Eq '^#define[[:space:]]+HQ4IO_CAPS[[:space:]]' "$dev/hq4io.h" ||
+   ! grep -Eq '^#define[[:space:]]+HQ4_LIST_VERSION[[:space:]]+5$' "$dev/hq4io.h"; then
+    echo "Use a NetBSD-xiri source tree with the HQ4 version 5 display-list interface." >&2
+    exit 1
+fi
 (cd "$ws" && sha256sum -c "$lab/wsfb-inputs.sha256")
 (cd "$server/dist" && sha256sum -c "$lab/../newport-glx/glx-inputs.sha256")
 (cd "$server/dist" && sha256sum -c "$lab/glx-inputs.sha256")

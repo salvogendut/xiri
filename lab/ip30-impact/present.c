@@ -448,8 +448,166 @@ check_cursor(int fd)
 		errx(1, "cursor moved on failed update");
 }
 
+#ifdef HQ4_LIST_VERSION
+static void
+submit_list(int fd, volatile uint32_t *fb, struct hq4_list_scene *p,
+    uint32_t expected, int line)
+{
+	struct hq4_frame *f = &p->lit.scene.frame;
+	uint64_t cookie = p->compiled;
+
+	if (ioctl(fd, HQ4IO_LISTS, p))
+		err(1, "list at line %d", line);
+	if (!p->compiled || (cookie && p->compiled != cookie))
+		errx(1, "bad list generation at line %d", line);
+	/* A first read through the mapping must retire a deferred flip. */
+	uint32_t pixel = fb[(f->y + f->height / 2) * WIDTH + f->x + f->width / 2];
+	if (pixel != expected)
+		errx(1, "list at line %d gave %#x, expected %#x", line, pixel, expected);
+}
+
+static void
+lists(int fd, uint32_t *fb, struct hq4_frame f)
+{
+	struct hq4_lighting l = { .shininess = ONE };
+	struct hq4_object_vertex v[3] = { 0 };
+	struct hq4_mapped_vertex t[3] = { 0 };
+	struct hq4_list_run r[2] = {{
+		.count = 1, .light = 1, .flags = HQ4_LIST_CCW,
+		.low = NEG | ONE, .high = ONE,
+	}};
+	struct hq4_material m = { .alpha = {ONE, ONE, ONE} };
+	struct hq4_vertex red[3];
+	const uint32_t green = 0xff00, blue = 0xff, white = 0xffffffff;
+	uint32_t image[4] = { white, white, white, white };
+
+	uint32_t caps = 0;
+	if (ioctl(fd, HQ4IO_CAPS, &caps))
+		err(1, "get HQ4 capabilities");
+	if (!(caps & HQ4_CAP_LISTS))
+		errx(1, "display-list DMA unavailable");
+	f.version = HQ4_LIST_VERSION;
+	f.vertices = (uintptr_t)red;
+	f.triangles = 0;
+	struct hq4_list_scene p = {
+		.lit.scene.frame = f, .lit.scene.materials = (uintptr_t)&m,
+		.lit.lighting = (uintptr_t)&l, .lit.count = 1,
+		.runs = (uintptr_t)r, .nruns = 1,
+		.objects = (uintptr_t)v, .triangles = 1,
+	};
+	for (unsigned i = 0; i < 4; i++)
+		l.view[i * 5] = l.projection[i * 5] = ONE;
+	l.source[0].position[2] = l.source[1].position[2] = ONE;
+	l.source[0].diffuse[2] = ONE;
+	for (unsigned i = 0; i < 3; i++) {
+		memcpy(v[i].xyz, scene[i].xyz, sizeof(v[i].xyz));
+		v[i].normal[2] = ONE;
+		t[i].v = v[i];
+		t[i].stq[2] = ONE;
+		red[i] = scene[i];
+		red[i].rgb[2] = 0;
+		red[i].rgb[0] = ONE;
+	}
+#define BAD(code) do { \
+	if (ioctl(fd, HQ4IO_LISTS, &p) != -1 || errno != (code)) \
+		errx(1, "bad list at line %d, errno %d", __LINE__, errno); \
+} while (0)
+#define SHOW(rgb) submit_list(fd, fb, &p, (rgb), __LINE__)
+	p.lit.scene.frame.version = HQ4_LIT_VERSION; BAD(EINVAL);
+	p.lit.scene.frame.version = HQ4_LIST_VERSION;
+	p.reserved = 1; BAD(EINVAL); p.reserved = 0;
+	p.nruns = 0; BAD(EINVAL);
+	p.nruns = HQ4_LIST_RUNS + 1; BAD(EINVAL); p.nruns = 1;
+	p.triangles = HQ4_LIST_TRIANGLES + 1; BAD(EINVAL); p.triangles = 1;
+	p.textured = HQ4_LIST_TEXTRIANGLES + 1; BAD(EINVAL); p.textured = 0;
+	/* Overlapping valid ranges can still exceed the replay budget.
+	 * Check the budget before copying either full vertex array. */
+	p.objects = 1;
+	p.nruns = 2;
+	p.triangles = r[0].count = HQ4_LIST_TRIANGLES;
+	r[1] = r[0];
+	r[1].count = HQ4_LIST_REPLAY - p.triangles + 1;
+	BAD(EINVAL);
+	r[1].count--;
+	BAD(EFAULT);
+	p.nruns = p.triangles = r[0].count = 1;
+	p.runs = 1; BAD(EFAULT); p.runs = (uintptr_t)r;
+	p.objects = 1; BAD(EFAULT); p.objects = (uintptr_t)v;
+	v[2].normal[2] = 0x7fc00000; BAD(EINVAL); v[2].normal[2] = ONE;
+	r->count = 0; BAD(EINVAL);
+	r->count = UINT32_MAX; BAD(EINVAL); r->count = 1;
+	r->first = UINT32_MAX; BAD(EINVAL); r->first = 0;
+	r->light = 0; BAD(EINVAL); r->light = 1;
+	r->texture = 1; BAD(EINVAL); r->texture = 0;
+	r->low = 0x7f800000; BAD(EINVAL); r->low = NEG | ONE;
+	r->flags = HQ4_LIST_OPEN | HQ4_LIST_TWO_SIDE; BAD(EINVAL);
+	r->flags = HQ4_LIST_CCW;
+	r->before = 1; BAD(EINVAL);
+	p.lit.scene.frame.triangles = 1;
+	p.nruns = 2; r[1] = r[0]; r[1].before = 0; BAD(EINVAL);
+	p.nruns = 1; r->before = 0;
+	p.lit.scene.frame.triangles = 0;
+	SHOW(blue);
+	uint64_t cookie = p.compiled;
+	p.objects = 1;		/* hits cannot read the original arrays */
+	p.lit.scene.frame.version |= HQ4_FRAME_DEFER;
+	l.view[12] = HALF;
+	SHOW(green);
+	l.view[12] = 0;
+	l.source[0].diffuse[2] = 0;
+	SHOW(0);
+	l.source[0].diffuse[2] = ONE;
+	r->flags = 0;
+	SHOW(green);		/* cull the CCW triangle */
+	r->flags = HQ4_LIST_OPEN;
+	SHOW(blue);
+	r->flags = HQ4_LIST_TWO_SIDE;
+	SHOW(0);		/* the back face lights with -N */
+	r->flags = HQ4_LIST_CCW;
+	p.lit.scene.frame.triangles = 1;
+	SHOW(0xff0000);		/* equal depth, ordinary triangle last */
+	r->before = 1;
+	SHOW(blue);
+	p.lit.scene.frame.triangles = 0;
+	r->before = 0;
+	p.compiled = 0;
+	p.objects = (uintptr_t)v;
+	SHOW(blue);
+	uint64_t fresh = p.compiled;
+	p.compiled = cookie; BAD(ESTALE);
+	p.compiled = fresh;
+	p.triangles++; BAD(ESTALE); p.triangles--;
+	p.compiled = 0;
+	p.triangles = 0;
+	p.textured = 1;
+	p.mapped = (uintptr_t)t;
+	r->texture = 1;
+	t[1].stq[2] = 0; BAD(EINVAL);
+	t[1].stq[2] = ONE;
+	BAD(EINVAL);		/* missing image */
+	p.lit.scene.textures[0] = (struct hq4_texture){
+		(uintptr_t)image, 2, 2, HQ4_FILTER_NEAREST
+	};
+	if (ioctl(fd, HQ4IO_LISTS, &p)) {
+		if (errno != EOPNOTSUPP)
+			err(1, "mapped list");
+		puts("HQ4_LIST_PASS 0");
+	} else {
+		if (!p.compiled || !p.lit.generation)
+			errx(1, "missing list or texture generation");
+		SHOW(blue);
+		p.lit.generation = 0;
+		memset(image, 0, sizeof(image));
+		SHOW(0);
+		puts("HQ4_LIST_PASS 1");
+	}
+#undef BAD
+#undef SHOW
+}
+#endif
+
 int
-main(void)
+main(int argc, char **argv)
 {
 	struct hq4_frame f = {
 		.vertices = (uintptr_t)scene, .version = HQ4_FRAME_VERSION,
@@ -485,6 +643,11 @@ main(void)
 		lit.scene.frame.version = HQ4_LIT_VERSION;
 		if (ioctl(fd, HQ4IO_LIT, &lit) != -1 || errno != EPERM)
 			errx(1, "unprivileged lighting submission");
+#ifdef HQ4_LIST_VERSION
+		struct hq4_list_scene record = { 0 };
+		if (ioctl(fd, HQ4IO_LISTS, &record) != -1 || errno != EPERM)
+			errx(1, "unprivileged list submission");
+#endif
 		struct wsdisplay_curpos pos = { 0, 0 };
 		if (ioctl(fd, WSDISPLAYIO_SCURPOS, &pos) != -1 || errno != EPERM)
 			errx(1, "unprivileged cursor movement");
@@ -498,6 +661,18 @@ main(void)
 	uint32_t *fb = mmap(NULL, SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 	if (fb == MAP_FAILED)
 		err(1, "mmap");
+	if (argc == 2 && !strcmp(argv[1], "lists")) {
+#ifdef HQ4_LIST_VERSION
+		lists(fd, fb, f);
+#else
+		puts("HQ4_LIST_SKIP");
+#endif
+		mode = WSDISPLAYIO_MODE_EMUL;
+		if (munmap(fb, SIZE) || ioctl(fd, WSDISPLAYIO_SMODE, &mode))
+			err(1, "list restore");
+		close(fd);
+		return 0;
+	}
 	f.version++; REJECT(EINVAL); f.version--;
 	f.width = UINT32_MAX; REJECT(EINVAL); f.width = 413;
 	f.y = HEIGHT; REJECT(EINVAL); f.y = 203;

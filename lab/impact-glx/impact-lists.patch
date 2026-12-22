@@ -1,0 +1,580 @@
+--- a/mesa/vbo/vbo_save.h
++++ b/mesa/vbo/vbo_save.h
+@@ -36,6 +36,7 @@
+ 
+ #include "vbo.h"
+ #include "vbo_attrib.h"
++#include "impact-object.h"
+ 
+ 
+ struct vbo_save_copied_vtx {
+@@ -60,6 +61,7 @@
+  * compiled using the fallback opcode mechanism provided by dlist.c.
+  */
+ struct vbo_save_vertex_list {
++   struct impact_span impact;
+    struct gl_vertex_array_object *VAO[VP_MODE_MAX];
+ 
+    /* Copy of the final vertex from node->vertex_store->bufferobj.
+@@ -168,6 +170,7 @@
+    GLboolean out_of_memory;  /**< True if last VBO allocation failed */
+ 
+    GLbitfield replay_flags;
++   const struct impact_span *impact_active;
+ 
+    struct _mesa_prim *prims;
+    GLuint prim_count, prim_max;
+--- a/mesa/vbo/vbo_save_api.c
++++ b/mesa/vbo/vbo_save_api.c
+@@ -82,6 +82,7 @@
+ #include "main/state.h"
+ #include "main/varray.h"
+ #include "util/bitscan.h"
++#include "util/u_debug.h"
+ 
+ #include "vbo_noop.h"
+ #include "vbo_private.h"
+@@ -524,6 +525,68 @@
+ }
+ 
+ 
++DEBUG_GET_ONCE_BOOL_OPTION(impact_lists, "XIRI_IMPACT_LISTS", TRUE)
++
++/* Record a description of a saved vertex stream. Draw-time state and
++ * the actual shader still have to match before we can use this. */
++static void
++impact_save_span(struct vbo_save_vertex_list *node,
++                 const struct vbo_save_context *save, GLintptr offset,
++                 const GLuint *offsets)
++{
++   static unsigned last;
++   const unsigned p = VBO_ATTRIB_POS, n = VBO_ATTRIB_NORMAL, t = VBO_ATTRIB_TEX0;
++   const GLbitfield64 pair = BITFIELD64_BIT(p) | BITFIELD64_BIT(n);
++   const bool tex = save->enabled == (pair | BITFIELD64_BIT(t));
++
++   /* A generic input, current normal or alternate representation
++    * must always go through the ordinary state tracker fetch. */
++   node->impact = (struct impact_span){0};
++   if (!node->prim_count || (!tex && save->enabled != pair) ||
++       save->vertex_size != (tex ? 8 : 6) ||
++       save->attrsz[p] != 3 || save->attrsz[n] != 3 ||
++       save->attrtype[p] != GL_FLOAT || save->attrtype[n] != GL_FLOAT ||
++       (tex && (save->attrsz[t] != 2 || save->attrtype[t] != GL_FLOAT)) ||
++       !debug_get_option_impact_lists())
++      return;
++
++   const unsigned first = node->prims[0].start;
++   unsigned count = 0, tris = 0;
++   for (unsigned i = 0; i < node->prim_count; ++i) {
++      const struct _mesa_prim *prim = node->prims + i;
++      if (prim->start != first + count || prim->count < 3 ||
++          prim->indexed || prim->is_indirect || prim->basevertex ||
++          prim->num_instances != 1 || prim->base_instance || prim->draw_id ||
++          prim->count > node->vertex_count - count)
++         return;
++      /* At a store boundary copy_vertices already carries the
++       * trailing vertices into the next triangle or quad span.
++       * A split polygon would need a fan restart. */
++      if (prim->mode == GL_TRIANGLES)
++         tris += prim->count / 3;
++      else if (prim->mode == GL_QUADS && prim->count >= 4)
++         tris += (prim->count / 4) * 2;
++      else if (prim->mode == GL_POLYGON && prim->begin && prim->end)
++         tris += prim->count - 2;
++      else
++         return;
++      count += prim->count;
++   }
++
++   const unsigned serial = impact_next_id(&last);
++   if (serial == UINT_MAX)
++      return;
++   node->impact = (struct impact_span) {
++      .serial = serial, .prims = node->prims, .nprims = node->prim_count,
++      .start = first, .count = count, .triangles = tris,
++      .bo = node->VAO[VP_MODE_FF]->BufferBinding[0].BufferObj,
++      .offset = offset + first * save->vertex_size * sizeof(GLfloat),
++      .stride = save->vertex_size,
++      .p = offsets[p] / 4, .n = offsets[n] / 4, .t = tex ? offsets[t] / 4 : 0
++   };
++}
++
++
+ /**
+  * Insert the active immediate struct onto the display list currently
+  * being built.
+@@ -652,6 +715,8 @@
+    for (unsigned i = 0; i < node->prim_count; i++) {
+       node->prims[i].start += start_offset;
+    }
++
++   impact_save_span(node, save, buffer_offset, offsets);
+ 
+    /* Deal with GL_COMPILE_AND_EXECUTE:
+     */
+--- a/mesa/vbo/vbo_save_draw.c
++++ b/mesa/vbo/vbo_save_draw.c
+@@ -39,6 +39,27 @@
+ #include "util/bitscan.h"
+ 
+ #include "vbo_private.h"
++#include "impact-object.h"
++
++bool
++impact_next_prim(const struct impact_span *span, unsigned i, struct impact_prim *out)
++{
++   if (i >= span->nprims)
++      return false;
++   const struct _mesa_prim *p = span->prims + i;
++   out->mode = p->mode;
++   out->first = p->start - span->start;
++   out->triangles = p->mode == GL_QUADS ? (p->count / 4) * 2 :
++                    p->mode == GL_POLYGON ? p->count - 2 : p->count / 3;
++   return out->triangles && out->first <= span->count &&
++          p->count <= span->count - out->first;
++}
++
++const struct impact_span *
++impact_active_span(struct gl_context *ctx)
++{
++   return vbo_context(ctx)->save.impact_active;
++}
+ 
+ 
+ static void
+@@ -212,8 +233,11 @@
+       if (node->vertex_count > 0) {
+          GLuint min_index = _vbo_save_get_min_index(node);
+          GLuint max_index = _vbo_save_get_max_index(node);
++         const struct impact_span *prior = save->impact_active;
++         save->impact_active = &node->impact;
+          ctx->Driver.Draw(ctx, node->prims, node->prim_count, NULL, GL_TRUE,
+                           min_index, max_index, NULL, 0, NULL);
++         save->impact_active = prior;
+       }
+    }
+ 
+--- a/gallium/drivers/softpipe/sp_setup.c
++++ b/gallium/drivers/softpipe/sp_setup.c
+@@ -308,17 +308,11 @@
+  * \return FALSE if coords are inf/nan (cull the tri), TRUE otherwise
+  */
+ static boolean
+-setup_sort_vertices(struct setup_context *setup,
+-                    float det,
+-                    const float (*v0)[4],
+-                    const float (*v1)[4],
+-                    const float (*v2)[4])
+-{
+-   if (setup->softpipe->rasterizer->flatshade_first)
+-      setup->vprovoke = v0;
+-   else
+-      setup->vprovoke = v2;
+-
++setup_sort_positions(struct setup_context *setup,
++                     const float (*v0)[4],
++                     const float (*v1)[4],
++                     const float (*v2)[4])
++{
+    /* determine bottom to top order of vertices */
+    {
+       float y0 = v0[0][1];
+@@ -390,6 +384,23 @@
+       if (util_is_inf_or_nan(setup->oneoverarea))
+          return FALSE;
+    }
++
++   return TRUE;
++}
++
++static boolean
++setup_sort_vertices(struct setup_context *setup,
++                    float det,
++                    const float (*v0)[4],
++                    const float (*v1)[4],
++                    const float (*v2)[4])
++{
++   if (setup->softpipe->rasterizer->flatshade_first)
++      setup->vprovoke = v0;
++   else
++      setup->vprovoke = v2;
++   if (!setup_sort_positions(setup, v0, v1, v2))
++      return FALSE;
+ 
+    /* We need to know if this is a front or back-facing triangle for:
+     *  - the GLSL gl_FrontFacing fragment attribute (bool)
+--- a/gallium/include/vertex-batch.h
++++ b/gallium/include/vertex-batch.h
+@@ -49,6 +49,57 @@
+ 
+ #include "impact-geometry.h"
+ 
++/* Validate the complete span before letting draw_pt split it into
++ * transient VBO ranges or re-create indices for each polygon. */
++bool
++draw_impact_span(struct draw_context *draw, const struct impact_span *span,
++                 const float *base, const float (*c)[4], unsigned n)
++{
++   struct draw_vertex_shader *vs = draw->vs.vertex_shader;
++   const struct pipe_rasterizer_state *rs = draw->rasterizer;
++   struct vbuf_render *r = draw->render;
++   if (!vs || vs->run_linear != vs_exec_run_linear || !rs || !r ||
++       !sp_impact_setup(r) || draw->force_passthrough || draw->pt.frontend ||
++       draw->pt.middle.llvm || draw->gs.geometry_shader || draw->so.num_targets ||
++       vs->state.stream_output.num_outputs || draw->collect_statistics ||
++       draw->extra_shader_outputs.num || draw->bypass_viewport ||
++       draw->clip_user || !draw->clip_xy || !draw->clip_z || rs->clip_halfz ||
++       draw->vs.edgeflag_output || draw->vs.position_output != 0 ||
++       draw->pt.user.eltSizeIB || draw->pt.user.elts ||
++       (draw->fs.fragment_shader && draw->fs.fragment_shader->info.uses_primid) ||
++       rs->flatshade || rs->poly_stipple_enable || rs->rasterizer_discard ||
++       rs->offset_tri || rs->offset_line || rs->offset_point ||
++       rs->fill_front != PIPE_POLYGON_MODE_FILL ||
++       rs->fill_back != PIPE_POLYGON_MODE_FILL ||
++       rs->cull_face == PIPE_FACE_FRONT_AND_BACK ||
++       (rs->light_twoside && rs->cull_face))
++      return false;
++   struct exec_vertex_shader *evs = exec_vertex_shader(vs);
++   if (!evs->batch || evs->audit || evs->expected_count)
++      return false;
++   vs_exec_prepare(vs, draw);
++   if (!evs->checked || !evs->point || !c || n < evs->point->constants)
++      return false;
++   const enum point_kind kind = evs->point->kind;
++   const bool both = kind == POINT_BOTH;
++   if (both != rs->light_twoside || rs->flatshade_first)
++      return false;
++   unsigned fetch = kind == POINT_TEX || kind == POINT_MATRIX ? 3 : 2;
++   if ((fetch == 3) != (span->stride == 8))
++      return false;
++   draw_do_flush(draw, DRAW_FLUSH_BACKEND);
++   r->set_primitive(r, PIPE_PRIM_TRIANGLES);
++   const struct vertex_info *layout = r->get_vertex_info(r);
++   const unsigned slots = kind == POINT_FRONT || both ? 2 : 3;
++   if (layout->num_attribs != slots || layout->size != slots * 4)
++      return false;
++   for (unsigned i = 0; i < slots; ++i)
++      if (layout->attrib[i].emit != EMIT_4F || layout->attrib[i].src_index != i)
++         return false;
++   return impact_objects(draw, base, c, NULL, span->count, both, NULL, span->count,
++                         both ? NULL : evs->point, span);
++}
++
+ bool
+ draw_exec_batch(struct draw_context *draw, unsigned prim, unsigned start, unsigned count)
+ {
+@@ -156,11 +207,13 @@
+    const struct pipe_vertex_element *e = draw->pt.vertex_element;
+    const unsigned step = draw->pt.vertex_buffer[0].stride / sizeof(float);
+    bool complete = true;
++   const bool faces = (prim == PIPE_PRIM_TRIANGLES && !(count % 3)) ||
++                      (prim == PIPE_PRIM_QUADS && !(count % 4) && !rs->flatshade_first);
+    /* Avoid the per-material GE setup for small batches. A successful
+     * object submission has already queued the faces, so emit nothing. */
+    if (both) {
+       if (count >= 48 && impact_objects(draw, input, constants, out, count,
+-                                        true, idx, fetch)) {
++                                        true, idx, fetch, NULL, NULL)) {
+          emit = 0;
+       } else {
+          complete = impact_faces(draw, input, idx, out, constants, count, evs);
+@@ -212,7 +265,7 @@
+               !rs->flatshade && (rs->cull_face == PIPE_FACE_BACK ||
+                                  rs->cull_face == PIPE_FACE_FRONT)) {
+       if (count >= 192 && impact_objects(draw, input, constants, out, count,
+-                                         false, NULL, count)) {
++                                         false, NULL, count, NULL, NULL)) {
+          emit = 0;
+       } else {
+          complete = impact_front(draw, input, out, constants, count, &emit);
+--- a/mesa/state_tracker/st_draw.c
++++ b/mesa/state_tracker/st_draw.c
+@@ -116,7 +116,7 @@
+ }
+ 
+ static inline void
+-prepare_draw(struct st_context *st, struct gl_context *ctx)
++prepare_draw(struct st_context *st, struct gl_context *ctx, bool compiled)
+ {
+    /* Mesa core state should have been validated already */
+    assert(ctx->NewState == 0x0);
+@@ -129,7 +129,10 @@
+    /* Validate state. */
+    if ((st->dirty | ctx->NewDriverState) & ST_PIPELINE_RENDER_STATE_MASK ||
+        st->gfx_shaders_may_be_dirty) {
+-      st_validate_state(st, ST_PIPELINE_RENDER);
++      if (compiled)
++         st_validate_impact(st);
++      else
++         st_validate_state(st, ST_PIPELINE_RENDER);
+    }
+ 
+    struct pipe_context *pipe = st->pipe;
+@@ -160,6 +163,37 @@
+ #include "impact-polygons.h"
+ #include "main/context.h"
+ #include "impact-object.h"
++#include "program/prog_parameter.h"
++
++/* The private buffer is immutable for the life of this vertex list.
++ * Leave the regular Gallium arrays and constant buffer dirty while a
++ * span reads that buffer and the live fixed-function parameters directly.
++ * A failed attempt or the first conventional draw validates both. */
++static bool
++impact_direct_draw(struct st_context *st, const struct impact_span *span)
++{
++   if (!st->vp || !st->vp_variant)
++      return false;
++   const unsigned mask = VERT_BIT_POS | VERT_BIT_NORMAL |
++                         (span->stride == 8 ? VERT_BIT_TEX0 : 0);
++   if (st->vp_variant->vert_attrib_mask != mask ||
++       st->vp->input_to_index[VERT_ATTRIB_POS] != 0 ||
++       st->vp->input_to_index[VERT_ATTRIB_NORMAL] != 1 ||
++       (span->stride == 8 && st->vp->input_to_index[VERT_ATTRIB_TEX0] != 2))
++      return false;
++   struct gl_program_parameter_list *params = st->vp->Base.Parameters;
++   if (!params || !params->NumParameters)
++      return false;
++   struct pipe_resource *res = st_buffer_object(span->bo)->buffer;
++   if (!res || span->offset > res->width0 ||
++       span->count > (res->width0 - span->offset) / (span->stride * sizeof(float)))
++      return false;
++   if (params->StateFlags)
++      _mesa_load_state_parameters(st->ctx, params);
++   return sp_impact_span(st->pipe, span, res,
++                         (const float (*)[4])params->ParameterValues,
++                         params->NumParameterValues / 4);
++}
+ 
+ /* The shader exposes the combined and model-view matrices. Recover
+  * the projection from this very draw, never from another GL context.
+@@ -208,7 +242,21 @@
+    unsigned i;
+    unsigned start = 0;
+ 
+-   prepare_draw(st, ctx);
++   const struct impact_span *span = impact_active_span(ctx);
++   bool compiled = span && span->bo && span->prims == prims &&
++      span->nprims == nr_prims && !ib && !tfb_vertcount &&
++      !indirect && ctx->RenderMode == GL_RENDER &&
++      ctx->VertexProgram._VPMode == VP_MODE_FF && !ctx->VertexProgram.Enabled &&
++      !ctx->FragmentProgram.Enabled && !ctx->TransformFeedback.CurrentObject->Active;
++   for (unsigned j = 0; compiled && j < MESA_SHADER_STAGES; ++j)
++      if (ctx->_Shader->CurrentProgram[j])
++         compiled = false;
++   prepare_draw(st, ctx, compiled);
++   if (compiled) {
++      if (impact_direct_draw(st, span))
++         return;
++      st_validate_state(st, ST_PIPELINE_RENDER);
++   }
+ 
+    /* Initialize pipe_draw_info. */
+    info.primitive_restart = false;
+@@ -320,7 +368,7 @@
+    struct pipe_draw_indirect_info indirect;
+ 
+    assert(stride);
+-   prepare_draw(st, ctx);
++   prepare_draw(st, ctx, false);
+ 
+    memset(&indirect, 0, sizeof(indirect));
+    util_draw_init_info(&info);
+--- a/gallium/drivers/softpipe/sp_draw_arrays.c
++++ b/gallium/drivers/softpipe/sp_draw_arrays.c
+@@ -44,6 +44,37 @@
+ #include "sp_screen.h"
+ 
+ #include "draw/draw_context.h"
++
++/* The state tracker has updated all dirty state for this draw. Use
++ * only the real softpipe driver and its ordinary mapped buffer. */
++#include "impact-object.h"
++
++bool
++sp_impact_span(struct pipe_context *pipe, const struct impact_span *span,
++               struct pipe_resource *res, const float (*constants)[4], unsigned n)
++{
++   if (pipe->draw_vbo != softpipe_draw_vbo)
++      return false;
++   struct softpipe_context *sp = softpipe_context(pipe);
++   if (!sp->framebuffer.nr_cbufs || !sp->framebuffer.cbufs[0] ||
++       !sp->framebuffer.cbufs[0]->texture ||
++       !softpipe_resource(sp->framebuffer.cbufs[0]->texture)->impact_lists ||
++       sp->render_cond_query || sp->num_so_targets || sp->gs ||
++       sp->active_query_count || sp->active_statistics_queries ||
++       softpipe_screen(sp->pipe.screen)->use_llvm)
++      return false;
++   sp->reduced_api_prim = PIPE_PRIM_TRIANGLES;
++   if (sp->dirty)
++      softpipe_update_derived(sp, sp->reduced_api_prim);
++   const uint8_t *base = softpipe_resource_data(res);
++   if (!base || ((uintptr_t)(base + span->offset) & 3))
++      return false;
++   bool ok = draw_impact_span(sp->draw, span, (const float *)(base + span->offset),
++                              constants, n);
++   if (ok)
++      sp->dirty_render_cache = TRUE;
++   return ok;
++}
+ 
+ /**
+  * This function handles drawing indexed and non-indexed prims,
+--- a/gallium/drivers/softpipe/sp_texture.h
++++ b/gallium/drivers/softpipe/sp_texture.h
+@@ -67,11 +67,16 @@
+ 
+    unsigned timestamp;
+    struct newport_frame *newport;
+-   bool impact_back;
++   bool impact_back, impact_lists;
+    struct impact_batch *impact;
+    /* Exclusive DRI attachment, disabled on overlapping maps. */
+    bool private_rows, mapped_rows;
+    struct softpipe_tile_cache *held_rows;
++
++   /* Zero means untracked. UINT_MAX permanently opts out (surfaces,
++    * shader images, persistent maps and overlapping writers). */
++   unsigned impact_image;
++   bool impact_writing;
+ };
+ 
+ 
+--- a/gallium/drivers/softpipe/sp_texture.c
++++ b/gallium/drivers/softpipe/sp_texture.c
+@@ -35,6 +35,7 @@
+ 
+ #include "util/u_format.h"
+ #include "util/u_math.h"
++#include "impact-object.h"
+ #include "util/u_memory.h"
+ #include "util/u_transfer.h"
+ #include "util/u_surface.h"
+@@ -311,6 +312,8 @@
+ {
+    struct pipe_surface *ps;
+ 
++   /* Writes to render targets need not involve a transfer. */
++   softpipe_resource(pt)->impact_image = UINT_MAX;
+    ps = CALLOC_STRUCT(pipe_surface);
+    if (ps) {
+       pipe_reference_init(&ps->reference, 1);
+@@ -468,6 +471,15 @@
+       spr->newport->cleared = 0;
+    if (spr->private_rows)
+       spr->mapped_rows = true;
++   if ((usage & PIPE_TRANSFER_WRITE) && resource->target == PIPE_TEXTURE_2D &&
++       !spr->dt && !spr->userBuffer && !(resource->bind & PIPE_BIND_SHARED) &&
++       !(resource->flags & (PIPE_RESOURCE_FLAG_MAP_PERSISTENT |
++                            PIPE_RESOURCE_FLAG_MAP_COHERENT)) &&
++       spr->impact_image != UINT_MAX) {
++      spr->impact_image = spr->impact_writing ||
++         (usage & (PIPE_TRANSFER_PERSISTENT | PIPE_TRANSFER_COHERENT)) ? UINT_MAX : 0;
++      spr->impact_writing = true;
++   }
+    *transfer = pt;
+    return map + spt->offset;
+ }
+@@ -500,6 +512,14 @@
+    if (transfer->usage & PIPE_TRANSFER_WRITE) {
+       /* Mark the texture as dirty to expire the tile caches. */
+       spr->timestamp++;
++      if (spr->impact_writing && !spr->impact_image) {
++         /* A token describes one completed write to a private 2D
++          * image. Unlike the sampler timestamp it also distinguishes
++          * replacement textures and recycled addresses. Never wrap. */
++         static unsigned last;
++         spr->impact_writing = false;
++         spr->impact_image = impact_next_id(&last);
++      }
+    }
+ 
+    pipe_resource_reference(&transfer->resource, NULL);
+--- a/gallium/drivers/softpipe/sp_state_image.c
++++ b/gallium/drivers/softpipe/sp_state_image.c
+@@ -25,6 +25,7 @@
+ #include "sp_state.h"
+ #include "sp_image.h"
+ #include "sp_buffer.h"
++#include "sp_texture.h"
+ 
+ static void softpipe_set_shader_images(struct pipe_context *pipe,
+                                        enum pipe_shader_type shader,
+@@ -42,6 +43,8 @@
+       int idx = start + i;
+ 
+       if (images) {
++         if (images[i].resource)
++            softpipe_resource(images[i].resource)->impact_image = UINT_MAX;
+          pipe_resource_reference(&softpipe->tgsi.image[shader]->sp_iview[idx].resource, images[i].resource);
+          softpipe->tgsi.image[shader]->sp_iview[idx] = images[i];
+       }
+--- a/mesa/state_tracker/st_atom.c
++++ b/mesa/state_tracker/st_atom.c
+@@ -169,7 +169,8 @@
+  * Update all derived state:
+  */
+ 
+-void st_validate_state( struct st_context *st, enum st_pipeline pipeline )
++static void
++st_validate_except(struct st_context *st, enum st_pipeline pipeline, uint64_t hold)
+ {
+    struct gl_context *ctx = st->ctx;
+    uint64_t dirty, pipeline_mask;
+@@ -246,6 +247,7 @@
+       unreachable("Invalid pipeline specified");
+    }
+ 
++   pipeline_mask &= ~hold;
+    dirty = st->dirty & pipeline_mask;
+    if (!dirty)
+       return;
+@@ -265,3 +267,14 @@
+    /* Clear the render or compute state bits. */
+    st->dirty &= ~pipeline_mask;
+ }
++
++void st_validate_state( struct st_context *st, enum st_pipeline pipeline )
++{
++   st_validate_except(st, pipeline, 0);
++}
++
++void
++st_validate_impact(struct st_context *st)
++{
++   st_validate_except(st, ST_PIPELINE_RENDER, ST_NEW_VERTEX_ARRAYS | ST_NEW_VS_CONSTANTS);
++}
+--- a/mesa/state_tracker/st_atom.h
++++ b/mesa/state_tracker/st_atom.h
+@@ -56,6 +56,7 @@
+ void st_init_atoms( struct st_context *st );
+ void st_destroy_atoms( struct st_context *st );
+ void st_validate_state( struct st_context *st, enum st_pipeline pipeline );
++void st_validate_impact(struct st_context *);
+ GLuint st_compare_func_to_pipe(GLenum func);
+ 
+ void
+--- a/gallium/state_trackers/dri/drisw.c
++++ b/gallium/state_trackers/dri/drisw.c
+@@ -38,6 +38,7 @@
+ #include "dri_screen.h"
+ #include "postdepth-dri.h"
+ #include "impact-loader.h"
++#include <dlfcn.h>
+ #include "softpipe/sp_texture.h"
+ #include "softpipe/sp_tile_cache.h"
+ #include "dri_context.h"
+@@ -383,8 +384,12 @@
+           width <= 1280 && height <= 1024 &&
+           !strcmp(res->screen->get_name(res->screen), "softpipe")) {
+          struct softpipe_resource *spr = softpipe_resource(res);
+-         if (statts[i] == ST_ATTACHMENT_BACK_LEFT)
++         if (statts[i] == ST_ATTACHMENT_BACK_LEFT) {
++            typedef uint32_t (*caps_fn)(int);
++            caps_fn caps = (caps_fn)dlsym(RTLD_DEFAULT, "WsfbImpactCaps");
++            spr->impact_lists = caps && (caps(drawable->sPriv->myNum) & HQ4_CAP_LISTS);
+             spr->impact_back = spr->private_rows = true;
++         }
+          if (statts[i] == ST_ATTACHMENT_DEPTH_STENCIL &&
+              res->bind == PIPE_BIND_DEPTH_STENCIL &&
+              (res->format == PIPE_FORMAT_Z32_UNORM ||

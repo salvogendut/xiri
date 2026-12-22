@@ -51,6 +51,10 @@ def counters(guest):
         match = re.search(r'GE ' + name + r'\s+(\d+)', text)
         if match:
             values[name] = int(match[1])
+    # A missing optional counter distinguishes earlier drivers from
+    # a compiled-list driver that handled no geometry in this scene.
+    for name, count in re.findall(r'GE (listed|builds|plays|waits)\s+(\d+)', text):
+        values[name] = int(count)
     return values
 
 
