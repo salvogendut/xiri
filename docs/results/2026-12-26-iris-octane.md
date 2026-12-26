@@ -90,3 +90,6 @@ through SGI Software Manager with both discs remains untested.
   the lower 162 rows, 103,645 of 103,680 camera pixels and 116,605 of
   116,640 analog pixels changed. Physical board initialization, real
   signal routing and capture from an external camera remain unqualified.
+
+See [Octane Personal Video on XiriBSD](2026-12-26-octane-personal-video.md)
+for the native capture results, SGI application comparisons and launchers.
