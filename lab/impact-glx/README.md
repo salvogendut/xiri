@@ -6,7 +6,9 @@ the server side of indirect GLX. The renderer submits eligible triangles
 through the emulated Octane's HQ4 interface. This is specific to the
 single-CPU IRIS Octane and its Solid and High IMPACT models.
 
-[Latest private disks, local display selection and repeat launches](../../docs/results/2026-12-21-octane-submit.md)
+[Octane regression disks and post-exit memory measurements](../../docs/results/2026-12-26-octane-memory.md)
+
+[Local display selection and repeat launches](../../docs/results/2026-12-21-octane-submit.md)
 
 [Shuttle and OctaneIntro timings and test disks](../../docs/results/2026-12-20-octane-raster.md)
  · [Strip grouping and clear costs](../../docs/results/2026-12-20-octane-motion.md)
@@ -380,7 +382,12 @@ larger model. Each launch gets 32 mouse movements with the button
 held. The test checks the image and compiled geometry reuse on every
 launch. For either demo, add `--max-closed-growth-mib 16` to fail
 if any post-exit RSS exceeds the pre-launch sample by more than
-16 MiB. Omit the limit to collect results on an older disk.
+16 MiB. Omit the limit to collect results on an older disk. For a stock
+Mesa control use `--stock --reopen-shuttle 6 --require-local` with
+a fresh output directory. Omit the IMPACT-specific assertions.
+The control sends the same drag and allows up to 45 seconds for
+an outstanding software frame to change the model before closing.
+A static picture still fails the test.
 
 The private GLX driver links the NetBSD base system's `libjemalloc`.
 After it destroys an IMPACT context it queues one request for the

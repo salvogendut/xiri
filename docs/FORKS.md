@@ -84,6 +84,20 @@ desktop tests use the pinned accelerated Newport build at `0bc52567`.
 
 ## Octane integration
 
+On December 26 we consolidated the previously qualified graphics stack.
+The trees after merging [NetBSD PR 31](https://github.com/salvogendut/NetBSD-xiri/pull/31)
+and [34](https://github.com/salvogendut/NetBSD-xiri/pull/34) and Xiri
+[PR 44](https://github.com/salvogendut/xiri/pull/44),
+[49](https://github.com/salvogendut/xiri/pull/49) and
+[50](https://github.com/salvogendut/xiri/pull/50) matched the local merge
+previews. The final revisions were NetBSD `6891eaeb` and Xiri `f5da74f`.
+All 223 host tests passed on the preview. The slower persistent mesh
+experiment in [PR 48](https://github.com/salvogendut/xiri/pull/48) was
+closed. The [GLX memory follow-up](results/2026-12-26-octane-memory.md)
+uses this base. We fetched [IRIS upstream at `97c9fff7`](https://github.com/techomancer/iris/commit/97c9fff77400ac2f199633223c5d87e0385bf9d8)
+and kept IRIS `54a7fb22` for direct comparisons with December 22. The
+upstream integration and its graphics checks are a separate step.
+
 The [December 21 Octane disks](results/2026-12-21-octane-submit.md#try-it)
 use Xiri `b898a6c2` and the IRIX module from
 [NetBSD PR 31](https://github.com/salvogendut/NetBSD-xiri/pull/31)

@@ -315,7 +315,9 @@ than builds on **each** launch. Both desktops passed.
 Xorg kept more memory after the clients closed, particularly with
 Shuttle. The previous build also retained memory with shorter drags.
 These runs verify reuse and client exit over 12 launches. They leave
-longer-session memory growth open for investigation.
+longer-session memory growth open for investigation. The
+[December 26 follow-up](2026-12-26-octane-memory.md) measured the
+allocator and repeated both applications after changing GLX teardown.
 
 ### Booting the two upgraded lab disks
 

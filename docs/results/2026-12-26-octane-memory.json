@@ -1,0 +1,772 @@
+{
+  "date": "2026-12-26",
+  "xiri": "c6efdcb",
+  "measurement": "080d97f",
+  "netbsd": "6891eaeb",
+  "iris_motion": "54a7fb22",
+  "iris_disk": "6377124f",
+  "releases": {
+    "6.5.22": {
+      "previous_shuttle": {
+        "pid": 2730,
+        "initial_kib": 26128,
+        "closed_kib": [
+          61472,
+          90256,
+          96184,
+          115864,
+          121464,
+          126352,
+          131008,
+          149608,
+          157560,
+          156632,
+          172128,
+          193520
+        ]
+      },
+      "current_shuttle": {
+        "pid": 2617,
+        "initial_kib": 27384,
+        "closed_kib": [
+          32032,
+          32048,
+          32048,
+          32064,
+          32048,
+          32048,
+          32048,
+          32048,
+          32048,
+          32072,
+          32072,
+          32056,
+          32072,
+          32088,
+          32072,
+          32080,
+          32072,
+          32080,
+          32080,
+          32080
+        ],
+        "open_kib": [
+          69480,
+          69344,
+          68248,
+          68176,
+          68688,
+          67592,
+          68136,
+          68624,
+          67448,
+          69288,
+          68544,
+          69360,
+          68576,
+          68400,
+          68080,
+          68688,
+          67320,
+          69104,
+          69464,
+          68456
+        ],
+        "min_changed_pixels": 9880,
+        "min_frames": 15
+      },
+      "previous_intro": {
+        "pid": 1894,
+        "initial_kib": 26080,
+        "closed_kib": [
+          40304,
+          45440,
+          49824,
+          51192,
+          51288,
+          58448,
+          59816,
+          61376,
+          61952,
+          60480,
+          66376,
+          70184
+        ],
+        "open_kib": [
+          44640,
+          51432,
+          56744,
+          59944,
+          61904,
+          62400,
+          69000,
+          70040,
+          71400,
+          71368,
+          69424,
+          75640
+        ],
+        "min_changed_pixels": 63270,
+        "min_frames": 88
+      },
+      "current_intro": {
+        "pid": 3237,
+        "initial_kib": 26112,
+        "closed_kib": [
+          29744,
+          29784,
+          29784,
+          29800,
+          29768,
+          29784,
+          29784,
+          29792,
+          29792,
+          29808,
+          29808,
+          29808
+        ],
+        "open_kib": [
+          43408,
+          42488,
+          42568,
+          41936,
+          41840,
+          41872,
+          41888,
+          42360,
+          42504,
+          41920,
+          41944,
+          42384
+        ],
+        "min_changed_pixels": 68520,
+        "min_frames": 90
+      },
+      "software_shuttle": {
+        "pid": 3497,
+        "initial_kib": 26504,
+        "closed_kib": [
+          46744,
+          55936,
+          58512,
+          70600,
+          67152,
+          81280
+        ],
+        "open_kib": [
+          148592,
+          157624,
+          158640,
+          163464,
+          168296,
+          170272
+        ],
+        "min_changed_pixels": 2091,
+        "min_frames": 0,
+        "snapshot_attempts": [
+          7,
+          7,
+          7,
+          7,
+          6,
+          6
+        ]
+      },
+      "disk": {
+        "chd_sha256": "1b036998efe041834546e0807b6ac49129254b6df82205eff43e788eace5e81a",
+        "parent_chd_sha256": "bdc228d3f8d345e25c37fd65b79b31a651d5b45a90ead21c0be63e86e50c6360",
+        "board": "solidimpact",
+        "components": 154,
+        "glx_sha256": "6d998ba31138d7f56c6ab8403278dc5b74adaee9679729f4b56d6831fc3b19f9",
+        "kernel_sha256": "a8b538b8eb201b8652888d6699a70ae93ac21bb1aeaadcfaa6995cd69e82f2a1",
+        "verified_cold_boots": 3,
+        "each_direction_mib": 32
+      },
+      "native": {
+        "gears_swaps": 324,
+        "gears_triangles": 126200,
+        "window_swaps": 9,
+        "software_swaps": 2,
+        "cursor_moves": 34,
+        "disconnected_clients": 10,
+        "lighting_programs": 6,
+        "readbacks": 12
+      },
+      "poses": {
+        "compared_pixels": 2852070,
+        "different_pixels": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "6.5.30": {
+      "previous_shuttle": {
+        "pid": 2450,
+        "initial_kib": 29416,
+        "closed_kib": [
+          60416,
+          58848,
+          75440,
+          85960,
+          105424,
+          123656,
+          144256,
+          140992,
+          161560,
+          179872,
+          180648,
+          201696,
+          200040,
+          212368,
+          218272,
+          233912,
+          213296,
+          208960,
+          222248,
+          202064
+        ]
+      },
+      "current_shuttle": {
+        "pid": 1371,
+        "initial_kib": 28808,
+        "closed_kib": [
+          30208,
+          30232,
+          30248,
+          30248,
+          30248,
+          30248,
+          30248,
+          30248,
+          30248,
+          30256,
+          30256,
+          30256,
+          30256,
+          30256,
+          30256,
+          30256,
+          30256,
+          30264,
+          30264,
+          30264
+        ],
+        "open_kib": [
+          67704,
+          67856,
+          67480,
+          67024,
+          66256,
+          66544,
+          66440,
+          66432,
+          67600,
+          66832,
+          66664,
+          65736,
+          66768,
+          66640,
+          66704,
+          66312,
+          66816,
+          66560,
+          67672,
+          67320
+        ],
+        "min_changed_pixels": 9834,
+        "min_frames": 13
+      },
+      "previous_intro": {
+        "pid": 3262,
+        "initial_kib": 32504,
+        "closed_kib": [
+          34880,
+          41584,
+          42504,
+          40440,
+          47184,
+          46136,
+          50424,
+          57976,
+          62416,
+          61792,
+          52456,
+          54136
+        ],
+        "open_kib": [
+          46600,
+          45584,
+          52112,
+          52792,
+          51176,
+          57072,
+          56904,
+          60352,
+          67864,
+          67456,
+          65984,
+          63264
+        ],
+        "min_changed_pixels": 62893,
+        "min_frames": 75
+      },
+      "current_intro": {
+        "pid": 2839,
+        "initial_kib": 27488,
+        "closed_kib": [
+          29736,
+          29776,
+          29776,
+          29776,
+          29736,
+          29776,
+          29792,
+          29800,
+          29784,
+          29784,
+          29792,
+          29784
+        ],
+        "open_kib": [
+          42392,
+          42336,
+          42008,
+          41856,
+          41880,
+          41968,
+          41896,
+          42288,
+          42152,
+          41856,
+          41840,
+          42360
+        ],
+        "min_changed_pixels": 64999,
+        "min_frames": 88
+      },
+      "software_shuttle": {
+        "pid": 2006,
+        "initial_kib": 32248,
+        "closed_kib": [
+          40840,
+          51664,
+          48688,
+          56856,
+          67784,
+          76200
+        ],
+        "open_kib": [
+          152488,
+          153280,
+          154568,
+          155528,
+          163896,
+          168888
+        ],
+        "min_changed_pixels": 2091,
+        "min_frames": 0,
+        "snapshot_attempts": [
+          7,
+          7,
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "disk": {
+        "chd_sha256": "2160ee40863cfd8d614181fa302cbbc2498e95d2d550b4c1ea77f09fb0dd13b2",
+        "parent_chd_sha256": "58ebe86a2fe2e2ebf3cb5e93552fe393bff4c46f0a7de69ccae83f28cef9803c",
+        "board": "highimpact",
+        "components": 154,
+        "glx_sha256": "6d998ba31138d7f56c6ab8403278dc5b74adaee9679729f4b56d6831fc3b19f9",
+        "kernel_sha256": "a8b538b8eb201b8652888d6699a70ae93ac21bb1aeaadcfaa6995cd69e82f2a1",
+        "verified_cold_boots": 3,
+        "each_direction_mib": 32
+      },
+      "native": {
+        "gears_swaps": 381,
+        "gears_triangles": 148582,
+        "window_swaps": 9,
+        "software_swaps": 2,
+        "cursor_moves": 34,
+        "disconnected_clients": 10,
+        "lighting_programs": 6,
+        "readbacks": 12
+      },
+      "poses": {
+        "compared_pixels": 2852070,
+        "different_pixels": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "probes": {
+    "manual_purge": [
+      {
+        "before": {
+          "time_ms": 108394,
+          "allocated_bytes": 9070912,
+          "active_bytes": 10928128,
+          "dirty_pages": 1864,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 52896
+        },
+        "after": {
+          "time_ms": 110394,
+          "allocated_bytes": 8799872,
+          "active_bytes": 10797056,
+          "dirty_pages": 0,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 31872
+        }
+      },
+      {
+        "before": {
+          "time_ms": 133574,
+          "allocated_bytes": 9076040,
+          "active_bytes": 10944512,
+          "dirty_pages": 2044,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 59888
+        },
+        "after": {
+          "time_ms": 136248,
+          "allocated_bytes": 8804536,
+          "active_bytes": 10813440,
+          "dirty_pages": 0,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 31888
+        }
+      },
+      {
+        "before": {
+          "time_ms": 161014,
+          "allocated_bytes": 9076232,
+          "active_bytes": 10960896,
+          "dirty_pages": 2008,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 59320
+        },
+        "after": {
+          "time_ms": 163024,
+          "allocated_bytes": 8804952,
+          "active_bytes": 10829824,
+          "dirty_pages": 0,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 31904
+        }
+      },
+      {
+        "before": {
+          "time_ms": 187184,
+          "allocated_bytes": 9082440,
+          "active_bytes": 10977280,
+          "dirty_pages": 1930,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 57968
+        },
+        "after": {
+          "time_ms": 189184,
+          "allocated_bytes": 8813512,
+          "active_bytes": 10846208,
+          "dirty_pages": 0,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 31920
+        }
+      },
+      {
+        "before": {
+          "time_ms": 214264,
+          "allocated_bytes": 9082464,
+          "active_bytes": 10977280,
+          "dirty_pages": 2034,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 59592
+        },
+        "after": {
+          "time_ms": 216264,
+          "allocated_bytes": 8813824,
+          "active_bytes": 10846208,
+          "dirty_pages": 0,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 31920
+        }
+      },
+      {
+        "before": {
+          "time_ms": 240918,
+          "allocated_bytes": 9082912,
+          "active_bytes": 10977280,
+          "dirty_pages": 1428,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 50528
+        },
+        "after": {
+          "time_ms": 243584,
+          "allocated_bytes": 8814144,
+          "active_bytes": 10846208,
+          "dirty_pages": 0,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 31920
+        }
+      },
+      {
+        "before": {
+          "time_ms": 267368,
+          "allocated_bytes": 9080992,
+          "active_bytes": 10977280,
+          "dirty_pages": 2586,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 61200
+        },
+        "after": {
+          "time_ms": 270035,
+          "allocated_bytes": 8810384,
+          "active_bytes": 10829824,
+          "dirty_pages": 0,
+          "dirty_decay_ms": 10000,
+          "rss_kib": 31904
+        }
+      }
+    ],
+    "one_second_decay": [
+      {
+        "time_ms": 108744,
+        "allocated_bytes": 9075536,
+        "active_bytes": 10960896,
+        "dirty_pages": 2063,
+        "dirty_decay_ms": 1000,
+        "rss_kib": 54760
+      },
+      {
+        "time_ms": 135814,
+        "allocated_bytes": 9076552,
+        "active_bytes": 10977280,
+        "dirty_pages": 3027,
+        "dirty_decay_ms": 1000,
+        "rss_kib": 65704
+      },
+      {
+        "time_ms": 164374,
+        "allocated_bytes": 9076744,
+        "active_bytes": 10977280,
+        "dirty_pages": 2987,
+        "dirty_decay_ms": 1000,
+        "rss_kib": 53504
+      },
+      {
+        "time_ms": 190514,
+        "allocated_bytes": 9084792,
+        "active_bytes": 10977280,
+        "dirty_pages": 4062,
+        "dirty_decay_ms": 1000,
+        "rss_kib": 65968
+      },
+      {
+        "time_ms": 216114,
+        "allocated_bytes": 9084792,
+        "active_bytes": 10977280,
+        "dirty_pages": 5748,
+        "dirty_decay_ms": 1000,
+        "rss_kib": 89488
+      },
+      {
+        "time_ms": 242794,
+        "allocated_bytes": 9085240,
+        "active_bytes": 10977280,
+        "dirty_pages": 7212,
+        "dirty_decay_ms": 1000,
+        "rss_kib": 109688
+      },
+      {
+        "time_ms": 269854,
+        "allocated_bytes": 9079752,
+        "active_bytes": 10977280,
+        "dirty_pages": 7771,
+        "dirty_decay_ms": 1000,
+        "rss_kib": 118040
+      },
+      {
+        "time_ms": 296358,
+        "allocated_bytes": 9079016,
+        "active_bytes": 10977280,
+        "dirty_pages": 9420,
+        "dirty_decay_ms": 1000,
+        "rss_kib": 136152
+      },
+      {
+        "time_ms": 323224,
+        "allocated_bytes": 9079248,
+        "active_bytes": 10977280,
+        "dirty_pages": 11181,
+        "dirty_decay_ms": 1000,
+        "rss_kib": 155824
+      },
+      {
+        "time_ms": 350984,
+        "allocated_bytes": 9079680,
+        "active_bytes": 10977280,
+        "dirty_pages": 11885,
+        "dirty_decay_ms": 1000,
+        "rss_kib": 168624
+      }
+    ],
+    "context_destroy": [
+      {
+        "time_ms": 112061,
+        "allocated_bytes": 9069432,
+        "active_bytes": 10960896,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32096
+      },
+      {
+        "time_ms": 137081,
+        "allocated_bytes": 9072976,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 161911,
+        "allocated_bytes": 9073120,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 192531,
+        "allocated_bytes": 9082760,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 220571,
+        "allocated_bytes": 9081224,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 245551,
+        "allocated_bytes": 9083256,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 271715,
+        "allocated_bytes": 9079784,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 297951,
+        "allocated_bytes": 9077352,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 324571,
+        "allocated_bytes": 9079376,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 350735,
+        "allocated_bytes": 9077920,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 377762,
+        "allocated_bytes": 9084680,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 405241,
+        "allocated_bytes": 9091936,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 431561,
+        "allocated_bytes": 9093968,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 457098,
+        "allocated_bytes": 9091544,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 482861,
+        "allocated_bytes": 9094880,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      },
+      {
+        "time_ms": 508551,
+        "allocated_bytes": 9095136,
+        "active_bytes": 10977280,
+        "dirty_pages": 0,
+        "dirty_decay_ms": 10000,
+        "rss_kib": 32120
+      }
+    ]
+  }
+}
