@@ -12,13 +12,26 @@ start_cmd=xiri_videod_start
 stop_cmd=xiri_videod_stop
 sockdir=/tmp/.vs-unix
 
-# Only the measured 6.5.22f server uses this request layout. Keep the
-# local-control service available to other donors and older kernels.
+# The dispatch adapter is specific to these server builds. EVO additionally
+# depends on the matching board module and the videod version of libvl.
 xiri_video_private_service()
 {
     local account=_xirivideo role=/var/run/xiri-video-peer
-    [ -x "$peerlib" ] && [ "$(sha256 -q "$command")" = \
-        4dee9248ab6d2ea567947f26aa3ab8c19a7e774c53505e1170a0949c184f03ce ] || return 0
+    [ -x "$peerlib" ] || return 0
+    case "$board" in
+    vino)
+        [ "$(sha256 -q "$command")" = \
+            4dee9248ab6d2ea567947f26aa3ab8c19a7e774c53505e1170a0949c184f03ce ] || return 0
+        ;;
+    evo)
+        [ "$(sha256 -q "$command")" = \
+            856ea92030f3efad891cbbb7a8334ff1f4ccf14f627abe652263edf6bc209228 ] &&
+            [ "$(sha256 -q /emul/irix/usr/lib32/dmedia/video/evo.so)" = \
+            7f52ff7255f20977212d980b9f42d13ec12902b138df839e3ca941590e70023f ] &&
+            [ "$(sha256 -q /emul/irix/usr/lib32/libvl.so)" = \
+            b48ab8265ba8167246fbaecd49da27cd7c9ab62058550bff7efe457cff211554 ] || return 1
+        ;;
+    esac
     sysctl -n kern.drivers | grep -q ' xiridms]' || return 0
     [ ! -L "$role" ] && { [ ! -e "$role" ] || [ -c "$role" ]; } || return 1
     mknod -r -u root -g wheel -m 600 "$role" c xiridms 1 || return 1
@@ -41,8 +54,19 @@ xiri_videod_start()
     local peerlib=/usr/local/libexec/xiri/videod-peer.so service_user=nobody service_role= oldgroup
     local lock=/var/run/xiri_videod.start.lock pid tries=0
     [ -z "$rc_pid" ] || return 0
-    [ -x "$command" ] && [ -c /emul/irix/dev/vino ] || return 0
-    [ "$(drvctl -pn vino0 indycam-present 2>/dev/null)" = true ] || return 0
+    local board
+    [ -x "$command" ] || return 0
+    if [ -c /emul/irix/dev/vino ] &&
+        [ "$(drvctl -pn vino0 indycam-present 2>/dev/null)" = true ]; then
+        board=vino
+    elif [ -c /emul/irix/dev/evo ] &&
+        [ "$(drvctl -pn video0 device-parent 2>/dev/null)" = evo0 ] &&
+        [ "$(drvctl -pn evo0 evo-revision 2>/dev/null)" = 2 ] &&
+        [ -x /emul/irix/usr/lib32/dmedia/video/evo.so ]; then
+        board=evo
+    else
+        return 0
+    fi
     [ -x "$lib" ] && [ -x "$probe" ] || return 1
     shlock -p "$$" -f "$lock" || return 1
     trap 'rm -f "$lock"' EXIT
@@ -52,6 +76,10 @@ xiri_videod_start()
         return 1
     fi
     xiri_video_private_service || return 1
+    if [ "$board" = evo ] && [ -z "$service_role" ]; then
+        warn "Personal Video requires private media buffers"
+        return 1
+    fi
     # Keep the well-known socket under a root-owned directory. Only the
     # unprivileged video server needs permission to create entries there.
     if [ ! -d "$sockdir" ]; then
@@ -79,7 +107,7 @@ xiri_videod_start()
     ) </dev/null >>/var/log/xiri-videod.log 2>&1 &
     pid=$!
     until [ -S "$sockdir/vs0" ] && kill -0 "$pid" 2>/dev/null &&
-        timeout -k 1 3 "$probe" 2>/dev/null | grep -q '^device: vino 0$'; do
+        timeout -k 1 3 "$probe" 2>/dev/null | grep -qx "device: $board 0"; do
         tries=$((tries+1))
         if [ "$tries" -ge 5 ] || ! kill -0 "$pid" 2>/dev/null; then
             kill -KILL "$pid" 2>/dev/null || :

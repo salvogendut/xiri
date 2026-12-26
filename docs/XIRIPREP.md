@@ -363,6 +363,46 @@ The optional browser, freeware and additional audio applications have
 separate installation procedures.
 [Desktop software](IRIX-SOFTWARE.md)
 
+### Octane Personal Video
+
+For SGI Video In, use the IP30 desktop kernel and its matching Xiri
+module with an installed IRIX 6.5.30f **Octane** donor containing SGI
+Personal Video. A stock O2 donor uses different video libraries. The
+Octane files are optional and specific to the installed-image path.
+The IRIX overlay update alone expects a separate Personal Video base CD.
+[Donor details and original IRIX check](results/2026-12-26-iris-octane.md#original-irix-video-control)
+
+On a fresh system run `xiriprep --source /path/to/irix.chd --user xiritest`
+as root, substituting the donor path and desktop login. Look for
+`Desktop profile: 6.5.30f-ip30.plan`. The importer checks the installed
+profile and Video Library before adding
+[five matching files](../packaging/xiriprep/plans/6.5.30f-ip30.video).
+Presenting an Octane donor to an existing O2 setup leaves its Video
+Library alone. This supplement does not apply to `--cds` or to IndyCam.
+
+In IRIS, add these devices after the High IMPACT graphics configuration.
+The test pattern requires no host camera access.
+
+```toml
+[[devices]]
+type = "personal_video"
+at = "slot_b"
+
+[[devices]]
+type = "camera"
+at = "slot_b/video"
+backend = "test_pattern"
+standard = "ntsc"
+```
+
+Reboot and log in through xdm. Double-click **camera** to open the
+original SGI Video In on camera input 1. From winterm run
+`/emul/irix/usr/sbin/vlinfo` to check for `evo 0` and 11 nodes.
+`/usr/local/bin/videoin` opens the same preview. To save one still, close
+the viewer and run `/emul/irix/usr/sbin/vidtomem -v 1 -f camera`
+in a writable directory. Keep only one capture open at a time.
+[Emulated hardware, checks and limits](results/2026-12-26-octane-personal-video.md)
+
 ## Account and session behavior
 
 - **Inspect first.** `--check` identifies the donor or lists the requested

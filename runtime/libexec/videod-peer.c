@@ -1,4 +1,4 @@
-/* Private extension for the IRIX 6.5.22f Indy video server. The native
+/* Private extension for the qualified Indy and Octane video servers. The native
  * supervisor supplies fd 9. Request identity comes from the kernel's
  * LOCAL_PEEREID for the client socket, including buffered VL requests. */
 #include "videod-capture.h"
@@ -20,6 +20,7 @@ int
 close(int fd)
 {
     capture_closed(fd);
+    evo_closed(fd);
     return _close(fd);
 }
 
@@ -28,9 +29,9 @@ static handler saved[256];
 static int peer = -1;
 
 static int
-peer_op(int fd, word op, word arg)
+peer_op(int client, int fd, word op, word arg)
 {
-    word call[4] = { (word)peer, (word)fd, op, arg };
+    word call[4] = { (word)client, (word)fd, op, arg };
     return _ioctl(SERVICE, FOR_PEER, call);
 }
 
@@ -50,8 +51,8 @@ dispatch(struct client *client)
         if ((((unsigned)req[2] << 8) | req[3]) < 7 ||
             (args[2] & 0xffc00000U) != client->resource_base ||
             (args[3] & 0xffc00000U) != client->resource_base ||
-            (args[4] && peer_op(-1, CHECK_ID, args[4]) < 0) ||
-            (args[5] && peer_op(-1, CHECK_ID, args[5]) < 0)) {
+            (args[4] && peer_op(peer, -1, CHECK_ID, args[4]) < 0) ||
+            (args[5] && peer_op(peer, -1, CHECK_ID, args[5]) < 0)) {
             peer = previous;
             return 10;  /* VLBadAccess */
         }
@@ -85,6 +86,8 @@ accept(int fd, void *address, int *length)
 int
 ioctl(int fd, unsigned long op, void *arg)
 {
+    if (op == 0x7664000a || (op >> 16) == 0x6d67)
+        return evo_request(fd, peer, op, arg, peer_op);
     switch (op) {
     case 0x76690002:
         return capture_start(fd, peer, arg, peer_op);
@@ -101,7 +104,7 @@ ioctl(int fd, unsigned long op, void *arg)
     case 0x64660201: case 0x64660202: /* create/attach FIFO */
     case 0x64660302: case 0x64660303: /* register/remove poll */
         if (peer >= 0)
-            return peer_op(fd, op, (word)arg);
+            return peer_op(peer, fd, op, (word)arg);
         break;
     }
     return _ioctl(fd, op, arg);

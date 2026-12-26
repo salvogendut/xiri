@@ -1,4 +1,4 @@
-/* SGI's VINO plug-in waits for its board descriptor, then reads an event.
+/* SGI's capture plug-in waits for its board descriptor, then reads an event.
  * Arm the registered drain and wait for native frame completion on its board.
  * Publish the SGI event only after the actual image is in the user's queue. */
 #include "videod-capture.h"
@@ -11,11 +11,11 @@ extern int _ioctl(int, unsigned long, void *), _poll(struct poll_record *, unsig
 extern void *_mmap(void *, unsigned, int, int, int, long);
 extern int _munmap(void *, unsigned), fcntl(int, int, ...), setoserror(int), oserror(void);
 extern int syssgi(int, ...), pipe(int [2]);
-extern void *malloc(unsigned);
-extern void free(void *);
+
 
 enum {
-    WIDTH = 640, HEIGHT = 480, NATIVE_BYTES = WIDTH * HEIGHT * 2,
+    WIDTH = 640, HEIGHT = 480,
+    EVO_WATCH = 0x78650001, EVO_READY = 0x78650002, EVO_FORMAT = 0x78650003,
     ATTACH_POOL = 0x64660002, ATTACH_FIFO = 0x64660202,
     ALLOC = 0x64660101, RELEASE = 0x64660103, MAP_BLOCK = 0x64660104,
     ENQUEUE = 0x64660204, SET_MASK = 0x76690009, EVENTS = 0x7669000a, WATCH_CAPTURE = 0x78760001, FRAME_READY = 0x40
@@ -23,14 +23,16 @@ enum {
 struct transfer {
     int control, client, pool, fifo;
     word limit, delivered, width, height, bytes_per_pixel;
-    int running, completion[2];
+    int running, completion[2], evo;
 };
 #define EMPTY_TRANSFER { .control = -1, .client = -1, .pool = -1, .fifo = -1, .completion = { -1, -1 } }
+/* evo.so runs DMA from an sproc sharing the server address space. The
+ * worker cannot extend the parent heap. One board owns the input buffer. */
+static unsigned char pixels[720 * 486 * 2];
 static struct transfer paths[2] = { EMPTY_TRANSFER, EMPTY_TRANSFER };
 static struct {
     int control, camera;
-    word mask;
-    unsigned char *pixels;
+    word mask, width, height;
 } source = { .control = -1, .camera = -1 };
 
 static int
@@ -54,13 +56,17 @@ stop_camera(struct transfer *t)
     for (unsigned i = 0; i < 2; i++)
         if (paths[i].running)
             drain = i;
-    _ioctl(source.control, WATCH_CAPTURE, &drain);
+    if (t->evo) {
+        word disable = 0;
+        _ioctl(source.control, EVO_WATCH, &disable);
+    } else {
+        _ioctl(source.control, WATCH_CAPTURE, &drain);
+        if (drain < 0)
+            _ioctl(source.control, SET_MASK, &source.mask);
+    }
     if (drain < 0) {
-        _ioctl(source.control, SET_MASK, &source.mask);
         _close(source.camera);
-        free(source.pixels);
         source.camera = source.control = -1;
-        source.pixels = 0;
     }
 }
 
@@ -89,11 +95,12 @@ private_open(const char *path, int flags)
     return fd;
 }
 
+static int begin(struct transfer, unsigned, word, word, peer_request);
+
 int
 capture_start(int control, int client, const word *args, peer_request attach)
 {
     struct transfer t = EMPTY_TRANSFER;
-    word params[14] = { 0 }, queue[10] = { 0 }, board[2];
     unsigned channel = args[0];
     if (client < 0)
         return fail(13);
@@ -116,42 +123,76 @@ capture_start(int control, int client, const word *args, peer_request attach)
         return fail(122);
     if (args[17] != t.width * t.bytes_per_pixel || args[10] != args[17] * t.height)
         return fail(122);
-    params[6] = args[24];
-    queue[0] = args[23];
+    return begin(t, channel, args[24], args[23], attach);
+}
+
+/* Both VGI1 channels are programmed for one interleaved NTSC capture.
+ * The EVO DMA request names the registered FIFO, pool and transfer count. */
+int
+evo_start(int control, int client, word width, const word *args, peer_request attach)
+{
+    struct transfer t = EMPTY_TRANSFER;
+    if (client < 0)
+        return fail(13);
+    if (args[0] || args[3] || args[4] || args[5] || args[7] ||
+        (width != 640 && width != 720))
+        return fail(122);
+    if (source.camera >= 0 || paths[0].control >= 0)
+        return fail(16);
+    t.evo = 1;
+    t.client = client;
+    t.control = control;
+    t.width = width;
+    t.height = 486;
+    t.bytes_per_pixel = 4;
+    t.limit = args[6];
+    /* video(4) owns the ongoing DMA. Hand completion to the VL event
+     * loop, which publishes the frames and services the stop request. */
+    return begin(t, 0, args[2], args[1], attach);
+}
+
+static int
+begin(struct transfer t, unsigned channel, word pool, word fifo, peer_request attach)
+{
+    word params[14] = { 0 }, queue[10] = { 0 }, board[2] = { 0 };
+    int control = t.control;
+    params[6] = pool;
+    queue[0] = fifo;
     t.pool = private_open("/dev/dms", 2);
     t.fifo = private_open("/dev/dms", 2);
     if (t.pool < 0 || t.fifo < 0 ||
-        attach(t.pool, ATTACH_POOL, (word)params) < 0 ||
-        attach(t.fifo, ATTACH_FIFO, (word)queue) < 0)
+        attach(t.client, t.pool, ATTACH_POOL, (word)params) < 0 ||
+        attach(t.client, t.fifo, ATTACH_FIFO, (word)queue) < 0)
         goto error;
-    if (params[1] < args[10] || queue[2] < 128 || queue[2] > 264) {
+    if (params[1] < t.width * t.height * t.bytes_per_pixel || queue[2] < 128 || queue[2] > 264) {
         setoserror(22);
         goto error;
     }
-    if (pipe(t.completion) < 0 ||
-        fcntl(t.completion[0], 2, 1) < 0 || fcntl(t.completion[1], 2, 1) < 0)
+    if (!t.evo && (pipe(t.completion) < 0 ||
+        fcntl(t.completion[0], 2, 1) < 0 || fcntl(t.completion[1], 2, 1) < 0))
         goto error;
     if (source.camera < 0) {
-        if (_ioctl(control, EVENTS, board) < 0)
+        if (!t.evo && _ioctl(control, EVENTS, board) < 0)
             goto error;
-        source.pixels = malloc(NATIVE_BYTES);
-        if (!source.pixels) {
-            setoserror(12);
+        source.width = t.evo ? t.width : WIDTH;
+        source.height = t.evo ? t.height : HEIGHT;
+        source.camera = private_open("/dev/video0", t.evo ? 0x82 : 0x80);
+        if (source.camera < 0)
             goto error;
-        }
-        source.camera = private_open("/dev/video0", 0x80);
-        if (source.camera < 0) {
-            free(source.pixels);
-            source.pixels = 0;
-            goto error;
-        }
         source.control = control;
         source.mask = board[0];
         t.running = 1;
         word mask = source.mask | FRAME_READY;
         int drain = channel;
-        if (_ioctl(control, SET_MASK, &mask) < 0 || _ioctl(control, WATCH_CAPTURE, &drain) < 0)
+        if (t.evo) {
+            word enable = 1;
+            if (_ioctl(source.camera, EVO_FORMAT, &t.width) < 0 ||
+                _ioctl(control, EVO_WATCH, &enable) < 0)
+                goto error;
+        } else if (_ioctl(control, SET_MASK, &mask) < 0 ||
+            _ioctl(control, WATCH_CAPTURE, &drain) < 0) {
             goto error;
+        }
         struct poll_record p = { source.camera, 1, 0 };
         if (_poll(&p, 1, 0) < 0)
             goto error;
@@ -205,12 +246,12 @@ publish(struct transfer *t, unsigned long long ust, struct timeval32 tv)
     if (_ioctl(t->pool, MAP_BLOCK, select_block) == 0) {
         void *map = _mmap(0, length, 3, 1, t->pool, 0);
         if (map != (void *)-1) {
-            unsigned step = WIDTH / t->width;
-            unsigned first = HEIGHT - t->height * step;
+            unsigned step = source.width / t->width;
+            unsigned first = source.height - t->height * step;
             for (unsigned y = 0; y < t->height; y++) {
-                const unsigned char *row = source.pixels + (first + y * step) * WIDTH * 2;
+                const unsigned char *row = pixels + (first + y * step) * source.width * 2;
                 if (t->bytes_per_pixel == 4) {
-                    convert(row, (word *)map + y * t->width, WIDTH, step);
+                    convert(row, (word *)map + y * t->width, source.width, step);
                 } else {
                     unsigned char *dst = (unsigned char *)map + y * t->width * 2;
                     /* UYVY pairs retain the first pixel's chroma. */
@@ -263,6 +304,8 @@ capture_mask(int fd, word *mask)
     return 0;
 }
 
+static int publish_ready(word *, word);
+
 int
 capture_events(int fd, word *events)
 {
@@ -275,10 +318,35 @@ capture_events(int fd, word *events)
     events[1] &= source.mask & ~FRAME_READY;
     if (!ready)
         return 0;
-    int count = _read(source.camera, source.pixels, NATIVE_BYTES);
+    return publish_ready(&events[1], events[0]);
+}
+
+int
+evo_frame(int fd, word *events)
+{
+    word ready, published = 0;
+    *events = 0;
+    if (_ioctl(fd, EVO_READY, &ready) < 0)
+        return -1;
+    if (ready && fd == source.control) {
+        if (publish_ready(&published, FRAME_READY) < 0)
+            return -1;
+        if (published) {
+            *events = 0x2000;
+            events[5] = paths[0].delivered;
+        }
+    }
+    return 0;
+}
+
+static int
+publish_ready(word *published, word mask)
+{
+    int bytes = (int)(source.width * source.height * 2);
+    int count = _read(source.camera, pixels, bytes);
     if (count < 0 && oserror() == 11)
         return 0;
-    if (count != NATIVE_BYTES)
+    if (count != bytes)
         return count < 0 ? -1 : fail(5);
     unsigned long long ust;
     struct timeval32 tv;
@@ -308,7 +376,7 @@ capture_events(int fd, word *events)
             return fail(error);
         }
         if (done)
-            events[1] |= events[0] & (FRAME_READY << channel);
+            *published |= mask & (FRAME_READY << channel);
     }
     return 0;
 }
@@ -319,7 +387,7 @@ int
 capture_wait(int control, const word *args)
 {
     char byte;
-    if (args[0] >= 2 || paths[args[0]].control != control)
+    if (args[0] >= 2 || paths[args[0]].control != control || paths[args[0]].evo)
         return fail(22);
     /* The original server calls this synchronously for a continuous path.
      * Returning permits its own event loop to deliver the first frame. */

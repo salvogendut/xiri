@@ -1,7 +1,7 @@
 # Native services and desktop sessions
 
 This is the maintained NetBSD userspace integration for the imported IRIX
-6.5.22 desktop. Historical `lab/` launchers remain for reproducing their
+6.5.22 and 6.5.30 desktops. Historical `lab/` launchers remain for reproducing their
 original images. Installing this runtime does not import applications or
 change the kernel or selected CHD. Native xdm configuration is opt-in.
 The [native package](../docs/NATIVE-PACKAGE.md) cross-builds this runtime with
@@ -25,7 +25,7 @@ selectors are handled when returning to native NetBSD.
 | `xiri_devices` rc.d service | Refreshes IRIX account tables and prepares PTYs, audio and optical aliases, and the IRIX semaphore device before LOGIN |
 | `xiri_famd` rc.d service | Owns one native FAM v1 daemon and its PID file; survives logout |
 | `xiri_cdrom` rc.d service | Mounts ISO 9660 data CDs read-only at `/CDROM` and publishes the tray state for each desktop |
-| `xiri_videod` rc.d service | Runs the 6.5.22f donor's SGI Video Library server for local desktop users on an Indy with a digital camera attached |
+| `xiri_videod` rc.d service | Runs SGI's local Video Library server for IndyCam (6.5.22f) or Octane Personal Video (6.5.30f IP30) |
 | Native `xdm` rc.d service (opt-in) | Starts Xorg, authenticates the native account, supplies X authority and resets the display after logout |
 | `xiri-session` | Runs clients as the current native user on an existing authenticated X display; leaves X and system services running |
 | `xiri-desktop` | Root convenience wrapper: ensures services are available, starts an authenticated X server, uses `su -l` for the configured user, and stops its own X server after logout |
@@ -132,6 +132,15 @@ the qualified 6.5.22f donor with the matching module it runs as
 socket to register buffers for that user. Desktop users need no extra
 group membership for this service. Older modules and unrecognized builds
 of the donor server retain the local control-panel path under `nobody`.
+
+On an Octane, `xiri_devices` checks that `video0` belongs to `evo0` before
+creating `/emul/irix/dev/evo`. This control descriptor stays idle until a
+client starts capture. The Octane service requires the matching SGI
+server, Video Library, EVO plug-in and private media buffers. An ordinary
+desktop login can use the camera from the original SGI Video In or
+`vidtomem`. The desktop link depends on a live `evo 0` service and the
+generic SGI camera rule. The input is the fixed NTSC test source in our
+[Octane configuration](../docs/XIRIPREP.md#octane-personal-video).
 
 Desktop clients connect through `/tmp/.vs-unix/vs0`. The service loads
 `videod-local.so` for this process to limit it to Unix sockets. Check

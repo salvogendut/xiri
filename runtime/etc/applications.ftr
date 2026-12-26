@@ -36,6 +36,16 @@ TYPE XiriIndyCamera
         include("/emul/irix/usr/lib/filetype/devices/iconlib/vidcam.fti");
     }
 
+# The Personal Video camera is input 1 in SGI Video In.
+TYPE XiriEVOCamera
+    MATCH glob("camera") && string(0,13) == "XiriEVOCamera";
+    LEGEND :758:camera
+    CMD OPEN /usr/local/bin/videoin
+    CMD ALTOPEN /usr/local/bin/videoin
+    ICON {
+        include("/emul/irix/usr/lib/filetype/devices/iconlib/vidcam.fti");
+    }
+
 # The native optical service publishes one of these markers for cd0.
 TYPE XiriCDROMEmpty
     MATCH glob("CDROM") && string(0,12) == "XiriCD-empty";

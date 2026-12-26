@@ -189,6 +189,18 @@ No further emulator integration was needed.
 
 ## IRIS upstream updates
 
+The December 26 check of [IRIS upstream](https://github.com/techomancer/iris/commit/97c9fff77400ac2f199633223c5d87e0385bf9d8)
+found 73 new commits after the snapshot work in PR 22.
+[IRIS PR 23](https://github.com/salvogendut/iris/pull/23) includes that
+work and the new upstream commits, with the tested merge at `00ddee63`.
+The [Octane results](results/2026-12-26-iris-octane.md) cover the workspace
+and Radeon tests, matching High IMPACT frames on both releases and the
+original IRIX Personal Video reference. The
+[XiriBSD comparison](results/2026-12-26-octane-personal-video.md) uses
+the IP30 kernel and module from
+[NetBSD PR 37](https://github.com/salvogendut/NetBSD-xiri/pull/37).
+Use the existing pinned emulators for earlier published measurements.
+
 The December 20 desktop lighting cycle rechecked
 [`techomancer/iris` at `26b9be8f`](https://github.com/techomancer/iris/commit/26b9be8fc3797bcfb4a5f68aa37de4f48677cbb9).
 [IRIS PR 21](https://github.com/salvogendut/iris/pull/21) merged into

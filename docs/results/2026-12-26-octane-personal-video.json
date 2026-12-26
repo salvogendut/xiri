@@ -1,0 +1,518 @@
+{
+  "date": "2026-12-26",
+  "system": "IRIS IP30 R10000, 512 MiB, Personal Video in slot B, NTSC test_pattern",
+  "commits": {
+    "xiri_runtime": "af7dd7665c896168cf5b878a4c23584d88617d4a",
+    "xiri_glx": "a724d4b7c21dd81f44dc30e6d96849f6a460ee1d",
+    "NetBSD-xiri": "353a0201b0d33731c6980bab4d1e1ce604cb3891",
+    "iris_build": "00ddee63a52c34c8111ffed60ffe0355abd38ee6"
+  },
+  "sha256": {
+    "iris": "f5943e318e4eca5d1c4f1597eb3393fd70628e0425044782e51d72b2548189a5",
+    "iris-ci": "478c791e34bdbe263a1b37f6f80a48b48939fa3dbd992f2735a895d389fc810e",
+    "kernel": "859616fc89fa5f9699498f6ce94f335353966559af73b9ae0721f07712b712ea",
+    "compat_irix_o32": "1534f14a8107928527ec52bc73c9954a2c81ecab918d6f9b7f3fc4cd4f28d4ab",
+    "videod_peer": "969474166e9443528062eb08546de2088c5ee086b8cbe161e273bb213e3162c5"
+  },
+  "runs": "Clean halts, stopped emulators and unchanged inputs verified for the native and desktop runs below.",
+  "native": {
+    "6.5.22f": {
+      "graphics": "solidimpact",
+      "devices": [
+        "evo0 at mainbus0 addr 0x10000000: OCTANE Personal Video rev 2, XIO widget 11",
+        "video0 at evo0: evo"
+      ],
+      "empty_slot_devices": [],
+      "frames": {
+        "720x486": {
+          "bytes_per_frame": 699840,
+          "colour_bar_rows": 324,
+          "field_phases": [
+            1,
+            3,
+            5,
+            7,
+            9,
+            11,
+            13,
+            15,
+            17,
+            19,
+            21,
+            23,
+            25,
+            27,
+            29,
+            31
+          ]
+        },
+        "640x480": {
+          "bytes_per_frame": 614400,
+          "colour_bar_rows": 324,
+          "field_phases": [
+            41,
+            43,
+            45,
+            47,
+            49,
+            51,
+            53,
+            55,
+            57,
+            59,
+            61,
+            63,
+            65,
+            67,
+            69,
+            71
+          ]
+        },
+        "640x486": {
+          "bytes_per_frame": 622080,
+          "colour_bar_rows": 324,
+          "field_phases": [
+            81,
+            83,
+            85,
+            87,
+            89,
+            91,
+            93,
+            95,
+            97,
+            99,
+            101,
+            103,
+            105,
+            107,
+            109,
+            111
+          ]
+        }
+      }
+    },
+    "6.5.30f": {
+      "graphics": "highimpact",
+      "devices": [
+        "evo0 at mainbus0 addr 0x10000000: OCTANE Personal Video rev 2, XIO widget 11",
+        "video0 at evo0: evo"
+      ],
+      "empty_slot_devices": [],
+      "frames": {
+        "720x486": {
+          "bytes_per_frame": 699840,
+          "colour_bar_rows": 324,
+          "field_phases": [
+            1,
+            3,
+            5,
+            7,
+            9,
+            11,
+            13,
+            15,
+            17,
+            19,
+            21,
+            23,
+            25,
+            27,
+            29,
+            31
+          ]
+        },
+        "640x480": {
+          "bytes_per_frame": 614400,
+          "colour_bar_rows": 324,
+          "field_phases": [
+            41,
+            43,
+            45,
+            47,
+            49,
+            51,
+            53,
+            55,
+            57,
+            59,
+            61,
+            63,
+            65,
+            67,
+            69,
+            71
+          ]
+        },
+        "640x486": {
+          "bytes_per_frame": 622080,
+          "colour_bar_rows": 324,
+          "field_phases": [
+            81,
+            83,
+            85,
+            89,
+            91,
+            95,
+            97,
+            101,
+            103,
+            105,
+            107,
+            109,
+            111,
+            113,
+            115,
+            117
+          ]
+        }
+      }
+    }
+  },
+  "desktop": {
+    "6.5.22f": {
+      "graphics": "solidimpact",
+      "disk_sha256": "54d5b379950a9b27e525cf923ad9f18d9f6111461086fa5238189ca1154187ef",
+      "chd_verified": true,
+      "native_720x486_frames": 5,
+      "video_software": false
+    },
+    "6.5.30f": {
+      "graphics": "highimpact",
+      "disk_sha256": "a75981b676a69801922b2cc37261494b0c6c54a47748c4195796a9b366c2ee5e",
+      "chd_verified": true,
+      "import_check": {
+        "profile": "6.5.30f-ip30.plan",
+        "source": "Private original-media Octane reference with the EVO update from 6.5.30 overlay disc 2 staged in the guest.",
+        "sha256": {
+          "base_donor": "9e0c6346c43eb65d077309d9878f2528c50e5a907ae507f52cc2bfacfafbbef0",
+          "evo_donor": "fdf17f91de5ea89739aef594835dc08fcec17b5ef61f0da69e286971993da202",
+          "plan": "108da12f14bf458cb738b0b6c91a3cfff9da5deea42efafaf80ebee2ddf2aa93",
+          "supplement": "16694b81fe396021532fbd768fd9f1e3f87692523f04974f7779a0d1384bb1b6",
+          "runtime": "c31506508c0893e50aef5edaa3033014ded3dcd00dde06fa4bcf8f0bb3725581"
+        },
+        "checks": [
+          "--check",
+          "--source",
+          "repeat --source",
+          "five supplement files verified"
+        ]
+      },
+      "service": {
+        "name": "evo 0",
+        "nodes": 11,
+        "start_idempotent": true,
+        "restart": true,
+        "empty_slot_no_service_or_icon": true
+      },
+      "camera_640x486": [
+        {
+          "guest": "IRIX 6.5.30f",
+          "bounds": [
+            32,
+            32
+          ],
+          "colours": [
+            [
+              255,
+              255,
+              255
+            ],
+            [
+              255,
+              255,
+              0
+            ],
+            [
+              0,
+              255,
+              255
+            ],
+            [
+              0,
+              255,
+              9
+            ],
+            [
+              255,
+              0,
+              255
+            ],
+            [
+              255,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              255
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "changed": 103645
+        },
+        {
+          "guest": "XiriBSD 6.5.30f",
+          "bounds": [
+            32,
+            32
+          ],
+          "colours": [
+            [
+              255,
+              255,
+              255
+            ],
+            [
+              255,
+              255,
+              0
+            ],
+            [
+              0,
+              255,
+              255
+            ],
+            [
+              0,
+              255,
+              1
+            ],
+            [
+              255,
+              0,
+              254
+            ],
+            [
+              255,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              255
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "changed": 103680
+        },
+        {
+          "guest": "XiriBSD 6.5.30f",
+          "bounds": [
+            64,
+            64
+          ],
+          "colours": [
+            [
+              255,
+              255,
+              255
+            ],
+            [
+              255,
+              255,
+              0
+            ],
+            [
+              0,
+              255,
+              255
+            ],
+            [
+              0,
+              255,
+              1
+            ],
+            [
+              255,
+              0,
+              254
+            ],
+            [
+              255,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              255
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "changed": 103680
+        }
+      ],
+      "video_panel_720x486": {
+        "irix": {
+          "origin": [
+            32,
+            32
+          ],
+          "bar_samples": [
+            [
+              255,
+              255,
+              255
+            ],
+            [
+              255,
+              255,
+              0
+            ],
+            [
+              0,
+              255,
+              255
+            ],
+            [
+              0,
+              255,
+              9
+            ],
+            [
+              255,
+              0,
+              255
+            ],
+            [
+              255,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              255
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "changed_ramp_pixels": 116605
+        },
+        "xiribsd": {
+          "origin": [
+            64,
+            64
+          ],
+          "bar_samples": [
+            [
+              255,
+              255,
+              255
+            ],
+            [
+              255,
+              255,
+              0
+            ],
+            [
+              0,
+              255,
+              255
+            ],
+            [
+              0,
+              255,
+              1
+            ],
+            [
+              255,
+              0,
+              254
+            ],
+            [
+              255,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              255
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "changed_ramp_pixels": 116640
+        }
+      },
+      "vidtomem": {
+        "camera_1_twice": {
+          "irix": {
+            "width": 640,
+            "height": 486,
+            "changed_ramp_pixels": 103680,
+            "colour_bar_pixels": 207360
+          },
+          "xiribsd": {
+            "width": 640,
+            "height": 486,
+            "changed_ramp_pixels": 95985,
+            "colour_bar_pixels": 207360
+          }
+        },
+        "digital_0_then_analog_2": {
+          "irix": {
+            "width": 720,
+            "height": 486,
+            "changed_ramp_pixels": 116640,
+            "colour_bar_pixels": 233280
+          },
+          "xiribsd": {
+            "width": 720,
+            "height": 486,
+            "changed_ramp_pixels": 105867,
+            "colour_bar_pixels": 233280
+          }
+        },
+        "fixed_pixels_compared": 881280,
+        "fixed_mismatches": 0,
+        "xiribsd_rgb_sha256": [
+          "36329e02d8ed63e9b92a1f2965f61267441e04599b4519da0a8fbe4d037fed68",
+          "82adba5e10b422292dac7b39956c11688dc23efdee1764d14126c8b065f7c999",
+          "e60f5ca19b00fedbf26e3ab513e30f324b3669de88baeed5e965b865ab78ef37",
+          "fcca48b163d40274ed1385dd669f1a61e691b4cc7637653b4c7974c79de0c0a5"
+        ]
+      }
+    }
+  },
+  "controls": {
+    "usync_count": [
+      "IRIX 6.5.30f",
+      "XiriBSD Octane 6.5.30f",
+      "XiriBSD Indy 6.5.22f",
+      "XiriBSD Indy 6.5.30f"
+    ],
+    "indy_evo_absent": [
+      "6.5.22f",
+      "6.5.30f"
+    ],
+    "indy_vino_6.5.22f_stills_sha256": [
+      "32fb24ae7cc985bff51cf030a0da8700b95bf1edc8b056cbdf081502ca4e914f",
+      "c2eb48ab348f87eb64e21cb1bbca293f0f48ca417fb54338498540abc36db6db",
+      "986447a3e30f7a96f34c8c21f55a065c89c64d8935b6414b5e46dcaeccbd01a5",
+      "41f58e44807f92ac1d4a558883a05229fe3e7f038d5554c5f9b1ed0fe45ade1d"
+    ]
+  }
+}

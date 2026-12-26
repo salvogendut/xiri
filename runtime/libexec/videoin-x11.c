@@ -1,5 +1,5 @@
-/* SGI Indy video and movie applications present ABGR frames to a front
- * buffer. Present that raster with Xlib on the Newport screen's TrueColor
+/* SGI Indy and Octane video and movie applications present ABGR frames to a front
+ * buffer. Present that raster with Xlib on the desktop's TrueColor
  * visual. An indirect Mesa context costs much of a 256 MB Indy's memory.
  * The local launchers select this adapter for known vendor binaries. */
 #include <X11/Xlib.h>
@@ -305,7 +305,7 @@ glDrawPixels(int width, int height, unsigned format, unsigned type,
     const unsigned *pixels)
 {
     if (!gc || !pixels || format != ABGR_EXT || type != UNSIGNED_BYTE ||
-        width <= 0 || width > 640 || height <= 0 || height > 480 ||
+        width <= 0 || width > 720 || height <= 0 || height > 486 ||
         !(zoom_x > 0 && zoom_x <= 2 && zoom_y >= -2 && zoom_y <= 2 && zoom_y != 0))
         return;
     int stride = row_length ? row_length : width;

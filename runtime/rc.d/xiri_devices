@@ -77,13 +77,17 @@ xiri_video_device()
     [ -x /emul/irix/usr/etc/videod ] && [ -c /dev/video0 ] || return 0
     [ -d "$dev" ] && [ ! -L "$dev" ] || return 1
     drivers=$(sysctl -n kern.drivers) || return 1
-    for driver in vinoctl xiridms; do
+    for driver in vinoctl evoctl xiridms; do
         case "$drivers" in
             *" $driver]"*) ;;
             *) continue ;;
         esac
         case "$driver" in
             vinoctl) node=$dev/vino ;;
+            evoctl)
+                [ "$(drvctl -pn video0 device-parent 2>/dev/null)" = evo0 ] || continue
+                node=$dev/evo
+                ;;
             xiridms) node=$dev/dms ;;
         esac
         [ ! -L "$node" ] && { [ ! -e "$node" ] || [ -c "$node" ]; } || return 1

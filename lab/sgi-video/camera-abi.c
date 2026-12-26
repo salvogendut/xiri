@@ -307,9 +307,45 @@ indy_playback_devices(unsigned expected)
     return trap3(1056, 13, 21, 0) == 0 ? 0 : 103;
 }
 
+/* SGI ustestsema() adds the state of this n32 gate to its local count.
+ * Verify that observing preposted wakes does not consume any of them. */
+static int
+usync_count(void)
+{
+    enum { USYNC = 1223, BLOCK = 2, WAKE = 4, COUNT = 11 };
+    u32 gates[2] = { 0, 0 };
+    struct {
+        u32 version, pad, high, low;
+        unsigned short policy, flags;
+        u32 spare[5];
+    } q = { .version = 1002, .low = (u32)&gates[0], .policy = 1 };
+    long request = (long)&q;
+    if (trap3(USYNC, COUNT, request, 0) != 0)
+        return 61;
+    for (int i = 1; i <= 2; i++) {
+        if (trap3(USYNC, WAKE, request, 0) < 0)
+            return 62;
+        if (trap3(USYNC, COUNT, request, 0) != i)
+            return 63;
+    }
+    q.low = (u32)&gates[1];
+    if (trap3(USYNC, COUNT, request, 0) != 0)
+        return 64;
+    q.low = (u32)&gates[0];
+    for (int i = 2; i > 0; i--) {
+        if (trap3(USYNC, COUNT, request, 0) != i)
+            return 65;
+        if (trap3(USYNC, BLOCK, request, 0) < 0)
+            return 66;
+    }
+    return trap3(USYNC, COUNT, request, 0) == 0 ? 0 : 67;
+}
+
 int
 run(int argc, char **argv)
 {
+    if (N32 && argc == 2 && equal(argv[1], "usync-count"))
+        return usync_count();
     int error = vectors();
     if (error)
         return error;
