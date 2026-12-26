@@ -1,0 +1,3260 @@
+{
+  "date": "2026-12-21",
+  "revisions": {
+    "xiri_base": "3bc440c21892026129adff0ecf773ebd4672f8c9",
+    "xiri_mesa": "f2cdb6535964168cdde99b805d418671c7dc694c",
+    "netbsd_kernel": "780ebd6c2c7d02ef16e05a5682b01b8cf8637100",
+    "desktop_glx": "9a63d471c0d711ca300f08e102eb6ad1443a0ed7",
+    "combined_xiri_tree": "500172d8ba8544f87324a68baa65b5135a3f2a93",
+    "netbsd_compat_module": "4fb6643ced2ee8f245735ba24f316ff304228869",
+    "iris_desktop": "6377124f275b3e419c10e844a25d565f4508fcbf",
+    "iris_raster": "54a7fb22318714956207f456b6ba818d36803004",
+    "iris_upstream": "6fdbccc3275e6532fbc7ee1d7e70e79a2e77b249",
+    "netbsd_integration": "4279edb6dbe3712a5bded7d6d4f7fc1b0387cc0e",
+    "netbsd_previous_kernel": "51eaa1a6044b1717f337bd71c69a804bdea22432",
+    "netbsd_base": "4279edb6dbe3712a5bded7d6d4f7fc1b0387cc0e",
+    "desktop_harness": "757cf03db8db70ff8eb344de749fd36e938daa8c",
+    "checks": "2b4b6d64ba0ed4f17b4c031c59917347bcb108a7",
+    "checks_with_44_and_49_tree": "6055c9e94a454a5796b2d697bb3d2c407a1be756",
+    "netbsd_with_31_tree": "b32e1ab22b184582e5b25b51f4a55b6d58f50243"
+  },
+  "hardware": {
+    "cpu": "AMD Ryzen 9 PRO 8945HS",
+    "gpu": "Radeon 780M Graphics",
+    "driver": "RADV PHOENIX Mesa 26.1.5",
+    "backend": "Vulkan",
+    "guest": "IP30, one R10000, 512 MiB, High IMPACT, 1280x1024",
+    "host_display": "Xwayland on a private 1600x1200 60 Hz Mutter display",
+    "cpu_raster_threads": 2
+  },
+  "measurement": {
+    "rate": "visible RGB changes per second, confirmed by two consecutive polls of a 300 by 300 interior",
+    "clock": "180 by 180 at (820,32) unless explicitly moved",
+    "shuttle": "24 events per second in a 15 pixel radius circle",
+    "warmup_seconds": 4,
+    "tail_seconds": 1,
+    "counters": "driver counters include the guest commands around the observation, board and thread timings cover warmup, sample and tail",
+    "guest_process_seconds": "differences of ps counters outside the timed observation, coarse whole seconds on original IRIX",
+    "audit": "temporary kernel compared both CPU buffers in each clean band before skipping it",
+    "fault_bins": "inside is the 3D window, clock is x from 810 through 1009 and y from 0 through 224, outside is the rest of the screen and other is unattributed",
+    "instrumented": "scan_us includes uploads. ioctl_us includes copy, setup, draw and drain, times are nested. rt_ns measures fault resolution in hq4fb_mmap."
+  },
+  "artifacts": {
+    "release_kernel_sha256": "45ea2149d3e078229719fe25133ae241de4909dcae91eae7c6684fccf6fffd72",
+    "native_glx_sha256": "3ff90ac756521efd5f3a3c2fa91ef0c149731e87cbbe9dd8523db6d5b5862bf2",
+    "desktop_glx_sha256": "0eb8456671215b7f0c8e5b886f82ae8f1e1dc51921323b71bbad1a2d6691aec4",
+    "iris_raster_sha256": {
+      "iris": "13362c82c25887b76199b3dfa0404638b679bec7db8ad54cf29d3cccb7fdfc8a",
+      "iris-ci": "00109e22f01448dbe0a0c95cfc9552cc3e0c08d149f2110ff559eeb47a1a3548"
+    },
+    "iris_desktop_sha256": {
+      "iris": "e768a45c86468e23abbb8c6296b20d0b7646c5ba4e86ffbbba92669dc7b67da5",
+      "iris-ci": "6045cd75b3bd4d64c1c027ff1a1e408aea70a961f664ab1b447587e865532e3d"
+    }
+  },
+  "clock_experiment": {
+    "kernel": "691c30920c838feb7b871ac0b1ede6e073dad50bdf966506d6c8ca6a3c61c77a",
+    "chd": "3f1ff01ad4b36a8975959ae78a9ff7de70721c55714737e8069eae84291ec4bd",
+    "runs": [
+      {
+        "observed": {
+          "name": "Clock-A0",
+          "clock": [
+            820,
+            32
+          ],
+          "observer": [
+            107,
+            74
+          ],
+          "events": 864,
+          "changes": 225,
+          "seconds": 32,
+          "samples": 7141,
+          "visible_fps": 7.03125,
+          "gaps": {
+            "count": 224,
+            "median_ms": 136.945,
+            "p95_ms": 175.424,
+            "longest_ms": 199.235,
+            "over_250ms_end_us": []
+          },
+          "channel_span": 6626,
+          "ge": {
+            "frames": 241,
+            "triangles": 2745957,
+            "blended": 2892,
+            "textured": 417586,
+            "lit": 2066458,
+            "retained": 240,
+            "loads": 26,
+            "reused": 6240,
+            "deferred": 241,
+            "superseded": 5454,
+            "downloads": 68,
+            "faults": 68
+          },
+          "trace_sha256": "f79f416b0728f79f1e627ca77016c858c69e7ab9cf15a850a16ee53cbec408a2"
+        },
+        "clock_pixel_changes": 359,
+        "hardware": {
+          "words": 70108849,
+          "swaps": 0,
+          "dma_writes": 188,
+          "dma_reads": 68,
+          "dma_bytes": 12659456,
+          "hq_lists": 0,
+          "hq_segments": 0,
+          "records": 2630317,
+          "batches": 15981,
+          "dropped": 202991,
+          "upload_mib": 13,
+          "read_mib": 4,
+          "syncs": 68,
+          "scanout_gpu": 2221,
+          "scanout_copies": 0,
+          "scanout_copy_mib": 0,
+          "dma_readback_bytes": 5013504,
+          "other_readback_bytes": 0
+        },
+        "host": {
+          "seconds": 37.09,
+          "amdgpu_gfx_pct": 25.8,
+          "threads_pct": {
+            "iris": 0.4,
+            "jitv2-compile-0": 99.5,
+            "Display-Refresh": 4.7,
+            "MGRAS-HQ3": 10.9,
+            "MGRAS-RSS": 10.0,
+            "MIPS-CPU": 99.4
+          }
+        },
+        "faults": {
+          "inside": 0,
+          "clock": 68,
+          "other": 0,
+          "outside": 0,
+          "reads": 0,
+          "writes": 68,
+          "rt_ns": 264932151
+        }
+      },
+      {
+        "observed": {
+          "name": "Clock-B1",
+          "clock": [
+            103,
+            720
+          ],
+          "observer": [
+            107,
+            74
+          ],
+          "events": 864,
+          "changes": 224,
+          "seconds": 32,
+          "samples": 7236,
+          "visible_fps": 7.0,
+          "gaps": {
+            "count": 223,
+            "median_ms": 138.186,
+            "p95_ms": 179.234,
+            "longest_ms": 196.533,
+            "over_250ms_end_us": []
+          },
+          "channel_span": 10091,
+          "ge": {
+            "frames": 256,
+            "triangles": 2887048,
+            "blended": 3072,
+            "textured": 445904,
+            "lit": 2163365,
+            "retained": 256,
+            "loads": 0,
+            "reused": 6656,
+            "deferred": 256,
+            "superseded": 5865,
+            "downloads": 0,
+            "faults": 0
+          },
+          "trace_sha256": "71a57bb120f8ab8d9bc10bb4d0ffe2a5c33778e1d3278acfca6d1ca06813684a"
+        },
+        "clock_pixel_changes": 403,
+        "hardware": {
+          "words": 70960368,
+          "swaps": 0,
+          "dma_writes": 183,
+          "dma_reads": 0,
+          "dma_bytes": 10429568,
+          "hq_lists": 0,
+          "hq_segments": 0,
+          "records": 2709563,
+          "batches": 16092,
+          "dropped": 203783,
+          "upload_mib": 10,
+          "read_mib": 0,
+          "syncs": 0,
+          "scanout_gpu": 2221,
+          "scanout_copies": 0,
+          "scanout_copy_mib": 0,
+          "dma_readback_bytes": 0,
+          "other_readback_bytes": 0
+        },
+        "host": {
+          "seconds": 37.09,
+          "amdgpu_gfx_pct": 26.2,
+          "threads_pct": {
+            "iris": 0.4,
+            "jitv2-compile-0": 84.6,
+            "Display-Refresh": 4.7,
+            "MGRAS-HQ3": 10.4,
+            "MGRAS-RSS": 10.3,
+            "MIPS-CPU": 99.2
+          }
+        },
+        "faults": {
+          "inside": 0,
+          "clock": 0,
+          "other": 0,
+          "outside": 0,
+          "reads": 0,
+          "writes": 0,
+          "rt_ns": 0
+        }
+      },
+      {
+        "observed": {
+          "name": "Clock-B2",
+          "clock": [
+            103,
+            720
+          ],
+          "observer": [
+            107,
+            74
+          ],
+          "events": 864,
+          "changes": 205,
+          "seconds": 32,
+          "samples": 7164,
+          "visible_fps": 6.40625,
+          "gaps": {
+            "count": 204,
+            "median_ms": 141.234,
+            "p95_ms": 201.073,
+            "longest_ms": 229.889,
+            "over_250ms_end_us": []
+          },
+          "channel_span": 1159,
+          "ge": {
+            "frames": 234,
+            "triangles": 2555745,
+            "blended": 2808,
+            "textured": 405702,
+            "lit": 1895661,
+            "retained": 190,
+            "loads": 418,
+            "reused": 5714,
+            "deferred": 234,
+            "superseded": 5359,
+            "downloads": 0,
+            "faults": 0
+          },
+          "trace_sha256": "99bb7c91bfca4ab0edc99c6664cbe226ddf45a43a93384d5042a16ef6badee27"
+        },
+        "clock_pixel_changes": 115,
+        "hardware": {
+          "words": 90165338,
+          "swaps": 0,
+          "dma_writes": 148,
+          "dma_reads": 0,
+          "dma_bytes": 7722368,
+          "hq_lists": 0,
+          "hq_segments": 0,
+          "records": 2459008,
+          "batches": 14936,
+          "dropped": 195034,
+          "upload_mib": 56,
+          "read_mib": 0,
+          "syncs": 0,
+          "scanout_gpu": 2221,
+          "scanout_copies": 0,
+          "scanout_copy_mib": 0,
+          "dma_readback_bytes": 0,
+          "other_readback_bytes": 0
+        },
+        "host": {
+          "seconds": 37.09,
+          "amdgpu_gfx_pct": 24.9,
+          "threads_pct": {
+            "iris": 0.4,
+            "jitv2-compile-0": 79.5,
+            "Display-Refresh": 4.7,
+            "MGRAS-HQ3": 14.5,
+            "MGRAS-RSS": 10.2,
+            "MIPS-CPU": 99.2
+          }
+        },
+        "faults": {
+          "inside": 0,
+          "clock": 0,
+          "other": 0,
+          "outside": 0,
+          "reads": 0,
+          "writes": 0,
+          "rt_ns": 0
+        }
+      },
+      {
+        "observed": {
+          "name": "Clock-A3",
+          "clock": [
+            820,
+            32
+          ],
+          "observer": [
+            107,
+            74
+          ],
+          "events": 864,
+          "changes": 215,
+          "seconds": 32,
+          "samples": 7136,
+          "visible_fps": 6.71875,
+          "gaps": {
+            "count": 214,
+            "median_ms": 141.3335,
+            "p95_ms": 197.101,
+            "longest_ms": 250.703,
+            "over_250ms_end_us": [
+              2707546
+            ]
+          },
+          "channel_span": 4742,
+          "ge": {
+            "frames": 240,
+            "triangles": 2622619,
+            "blended": 2880,
+            "textured": 417826,
+            "lit": 1943124,
+            "retained": 220,
+            "loads": 190,
+            "reused": 6068,
+            "deferred": 240,
+            "superseded": 5429,
+            "downloads": 70,
+            "faults": 70
+          },
+          "trace_sha256": "e6d590c7a0862d82b0bda6c391f339ab19326bbf0879e73ccce9b58d70abea03"
+        },
+        "clock_pixel_changes": 374,
+        "hardware": {
+          "words": 78112170,
+          "swaps": 0,
+          "dma_writes": 180,
+          "dma_reads": 70,
+          "dma_bytes": 12063744,
+          "hq_lists": 0,
+          "hq_segments": 0,
+          "records": 2506532,
+          "batches": 15172,
+          "dropped": 220507,
+          "upload_mib": 31,
+          "read_mib": 5,
+          "syncs": 70,
+          "scanout_gpu": 2221,
+          "scanout_copies": 0,
+          "scanout_copy_mib": 0,
+          "dma_readback_bytes": 5160960,
+          "other_readback_bytes": 0
+        },
+        "host": {
+          "seconds": 37.09,
+          "amdgpu_gfx_pct": 25.5,
+          "threads_pct": {
+            "iris": 0.4,
+            "jitv2-compile-0": 75.9,
+            "Display-Refresh": 4.7,
+            "MGRAS-HQ3": 12.2,
+            "MGRAS-RSS": 10.1,
+            "MIPS-CPU": 99.2
+          }
+        },
+        "faults": {
+          "inside": 0,
+          "clock": 70,
+          "other": 0,
+          "outside": 0,
+          "reads": 0,
+          "writes": 70,
+          "rt_ns": 386854592
+        }
+      }
+    ]
+  },
+  "worker_diagnostics": {
+    "full_comparison": {
+      "irix": "6.5.30",
+      "board": "highimpact",
+      "chd_sha256": "3f1ff01ad4b36a8975959ae78a9ff7de70721c55714737e8069eae84291ec4bd",
+      "scenes": {
+        "Shuttle": {
+          "visual": {
+            "origin": [
+              32,
+              32
+            ],
+            "region": [
+              107,
+              74
+            ],
+            "changes": 239,
+            "seconds": 36,
+            "samples": 7968,
+            "visible_fps": 6.638888888888889,
+            "gaps": {
+              "count": 238,
+              "median_ms": 145.341,
+              "p95_ms": 182.303,
+              "longest_ms": 203.654,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 7039,
+            "path": "orbit",
+            "events": 960,
+            "warmup_seconds": 4,
+            "changed_pixels": 23532,
+            "display": "unix",
+            "trace_sha256": "4f5be31a86f27add47e56f1920917e4a8443ccf7bbdb6c24fadb9317272b0567"
+          },
+          "kernel": {
+            "frames": 255,
+            "triangles": 2902033,
+            "blended": 3060,
+            "textured": 441954,
+            "lit": 2182985,
+            "retained": 254,
+            "loads": 26,
+            "reused": 6604,
+            "deferred": 255,
+            "superseded": 5776,
+            "downloads": 68,
+            "faults": 68
+          },
+          "vc3_moves": 502,
+          "board": {
+            "words": 73922497,
+            "swaps": 0,
+            "dma_writes": 184,
+            "dma_reads": 68,
+            "dma_bytes": 12656512,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 2773580,
+            "batches": 17709,
+            "dropped": 215357,
+            "upload_mib": 12,
+            "read_mib": 4,
+            "syncs": 68,
+            "scanout_gpu": 2461,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 5013504,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 41.09,
+            "amdgpu_gfx_pct": 25.0,
+            "threads_pct": {
+              "iris": 0.4,
+              "jitv2-compile-0": 99.3,
+              "Display-Refresh": 4.6,
+              "MGRAS-HQ3": 11.8,
+              "MGRAS-RSS": 10.0,
+              "MIPS-CPU": 99.3
+            }
+          },
+          "work": {
+            "scans": 401,
+            "scan_us": 1556259,
+            "dirty": 72,
+            "read_us": 299964,
+            "copy_us": 241575,
+            "mtl_us": 181763,
+            "validate_us": 336152,
+            "rest_us": 11226,
+            "draw_us": 4984972,
+            "drain_us": 596514,
+            "swap_us": 8822,
+            "setup_us": 631,
+            "ioctl_us": 6908112
+          }
+        },
+        "OctaneIntro": {
+          "visual": {
+            "origin": [
+              100,
+              100
+            ],
+            "region": [
+              452,
+              326
+            ],
+            "changes": 1259,
+            "seconds": 36,
+            "samples": 7644,
+            "visible_fps": 34.97222222222222,
+            "gaps": {
+              "count": 1258,
+              "median_ms": 27.834,
+              "p95_ms": 38.012,
+              "longest_ms": 98.586,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 3872,
+            "events": 0,
+            "warmup_seconds": 4,
+            "changed_pixels": 13191,
+            "display": "unix",
+            "trace_sha256": "c76056d0c10e88cf90ed2ec9fee5c1e04f29f33dcfbdb999705d0cefd23e9add"
+          },
+          "kernel": {
+            "frames": 1443,
+            "triangles": 3301404,
+            "blended": 1500630,
+            "textured": 3001260,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 1443,
+            "deferred": 1443,
+            "superseded": 67821,
+            "downloads": 0,
+            "faults": 0
+          },
+          "vc3_moves": 0,
+          "board": {
+            "words": 67480444,
+            "swaps": 0,
+            "dma_writes": 35,
+            "dma_reads": 0,
+            "dma_bytes": 1661184,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 3610241,
+            "batches": 16268,
+            "dropped": 24574,
+            "upload_mib": 2,
+            "read_mib": 0,
+            "syncs": 0,
+            "scanout_gpu": 2458,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 0,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 41.01,
+            "amdgpu_gfx_pct": 60.0,
+            "threads_pct": {
+              "jitv2-compile-0": 99.0,
+              "Display-Refresh": 4.8,
+              "MGRAS-HQ3": 12.6,
+              "MGRAS-RSS": 14.1,
+              "MIPS-CPU": 99.2
+            }
+          },
+          "work": {
+            "scans": 412,
+            "scan_us": 1579533,
+            "dirty": 20,
+            "read_us": 0,
+            "copy_us": 362143,
+            "mtl_us": 405755,
+            "validate_us": 186510,
+            "rest_us": 120829,
+            "draw_us": 5394411,
+            "drain_us": 485227,
+            "swap_us": 33821,
+            "setup_us": 851601,
+            "ioctl_us": 8194139
+          }
+        }
+      },
+      "kernel": "70c0e3859d66d9ce0c03b992ab37eb702d602742e3681403043d0807ec2fae6d"
+    },
+    "modified_pages": {
+      "irix": "6.5.30",
+      "board": "highimpact",
+      "chd_sha256": "3f1ff01ad4b36a8975959ae78a9ff7de70721c55714737e8069eae84291ec4bd",
+      "scenes": {
+        "Shuttle": {
+          "visual": {
+            "origin": [
+              32,
+              32
+            ],
+            "region": [
+              107,
+              74
+            ],
+            "changes": 256,
+            "seconds": 36,
+            "samples": 8043,
+            "visible_fps": 7.111111111111111,
+            "gaps": {
+              "count": 255,
+              "median_ms": 134.122,
+              "p95_ms": 176.459,
+              "longest_ms": 202.33,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 7122,
+            "path": "orbit",
+            "events": 960,
+            "warmup_seconds": 4,
+            "changed_pixels": 24253,
+            "display": "unix",
+            "trace_sha256": "fe695fd18fc590de93bca2c8a7426421d53f354b2abdd016ae51dcc0d662a625"
+          },
+          "kernel": {
+            "frames": 273,
+            "triangles": 3109607,
+            "blended": 3276,
+            "textured": 473180,
+            "lit": 2339786,
+            "retained": 272,
+            "loads": 26,
+            "reused": 7072,
+            "deferred": 273,
+            "superseded": 6189,
+            "downloads": 69,
+            "faults": 69
+          },
+          "vc3_moves": 496,
+          "board": {
+            "words": 79104327,
+            "swaps": 0,
+            "dma_writes": 185,
+            "dma_reads": 69,
+            "dma_bytes": 12766592,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 2970809,
+            "batches": 16483,
+            "dropped": 230572,
+            "upload_mib": 12,
+            "read_mib": 4,
+            "syncs": 69,
+            "scanout_gpu": 2460,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 5087232,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 41.09,
+            "amdgpu_gfx_pct": 25.6,
+            "threads_pct": {
+              "iris": 0.4,
+              "jitv2-compile-0": 99.3,
+              "Display-Refresh": 4.7,
+              "MGRAS-HQ3": 10.4,
+              "MGRAS-RSS": 10.3,
+              "MIPS-CPU": 99.3
+            }
+          },
+          "work": {
+            "scans": 405,
+            "scan_us": 301305,
+            "dirty": 72,
+            "read_us": 435957,
+            "copy_us": 253900,
+            "mtl_us": 193886,
+            "validate_us": 364774,
+            "rest_us": 12725,
+            "draw_us": 4345572,
+            "drain_us": 386868,
+            "swap_us": 8584,
+            "setup_us": 663,
+            "ioctl_us": 6067940
+          }
+        },
+        "OctaneIntro": {
+          "visual": {
+            "origin": [
+              100,
+              100
+            ],
+            "region": [
+              452,
+              326
+            ],
+            "changes": 1343,
+            "seconds": 36,
+            "samples": 8282,
+            "visible_fps": 37.30555555555556,
+            "gaps": {
+              "count": 1342,
+              "median_ms": 24.641,
+              "p95_ms": 32.571,
+              "longest_ms": 82.433,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 3872,
+            "events": 0,
+            "warmup_seconds": 4,
+            "changed_pixels": 70317,
+            "display": "unix",
+            "trace_sha256": "64939c6bcedbc975b21bea6b958811f95cae4bf964871cb0e11a1af2619b8b90"
+          },
+          "kernel": {
+            "frames": 1536,
+            "triangles": 3514234,
+            "blended": 1597373,
+            "textured": 3194746,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 1536,
+            "deferred": 1536,
+            "superseded": 72192,
+            "downloads": 0,
+            "faults": 0
+          },
+          "vc3_moves": 0,
+          "board": {
+            "words": 71917524,
+            "swaps": 0,
+            "dma_writes": 20,
+            "dma_reads": 0,
+            "dma_bytes": 914048,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 3846269,
+            "batches": 11212,
+            "dropped": 25830,
+            "upload_mib": 1,
+            "read_mib": 0,
+            "syncs": 0,
+            "scanout_gpu": 2458,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 0,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 41.01,
+            "amdgpu_gfx_pct": 60.4,
+            "threads_pct": {
+              "jitv2-compile-0": 99.0,
+              "Display-Refresh": 4.5,
+              "MGRAS-HQ3": 11.3,
+              "MGRAS-RSS": 14.2,
+              "MIPS-CPU": 99.2
+            }
+          },
+          "work": {
+            "scans": 413,
+            "scan_us": 174838,
+            "dirty": 11,
+            "read_us": 0,
+            "copy_us": 398125,
+            "mtl_us": 423665,
+            "validate_us": 198345,
+            "rest_us": 130240,
+            "draw_us": 4697341,
+            "drain_us": 1216118,
+            "swap_us": 38442,
+            "setup_us": 458209,
+            "ioctl_us": 7938935
+          }
+        }
+      },
+      "kernel": "7b9774afd489969107687cc763495bc4139d4e99c044c68e9856713add999f13"
+    },
+    "audit": {
+      "irix": "6.5.30",
+      "board": "highimpact",
+      "chd_sha256": "3f1ff01ad4b36a8975959ae78a9ff7de70721c55714737e8069eae84291ec4bd",
+      "scenes": {
+        "Shuttle": {
+          "visual": {
+            "origin": [
+              32,
+              32
+            ],
+            "region": [
+              107,
+              74
+            ],
+            "changes": 163,
+            "seconds": 24,
+            "samples": 5347,
+            "visible_fps": 6.791666666666667,
+            "gaps": {
+              "count": 162,
+              "median_ms": 142.1605,
+              "p95_ms": 179.932,
+              "longest_ms": 188.797,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 2348,
+            "path": "orbit",
+            "events": 672,
+            "warmup_seconds": 4,
+            "changed_pixels": 20162,
+            "display": "unix",
+            "trace_sha256": "a7461efc01c42f7bc49b7bcf650219124cd17de55f979343a6fc87d756513854"
+          },
+          "kernel": {
+            "frames": 178,
+            "triangles": 2020548,
+            "blended": 2136,
+            "textured": 308134,
+            "lit": 1518895,
+            "retained": 177,
+            "loads": 26,
+            "reused": 4602,
+            "deferred": 178,
+            "superseded": 4026,
+            "downloads": 47,
+            "faults": 47
+          },
+          "vc3_moves": 341,
+          "board": {
+            "words": 52103543,
+            "swaps": 0,
+            "dma_writes": 147,
+            "dma_reads": 46,
+            "dma_bytes": 10291584,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 1945307,
+            "batches": 10860,
+            "dropped": 147867,
+            "upload_mib": 11,
+            "read_mib": 3,
+            "syncs": 46,
+            "scanout_gpu": 1741,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 3391488,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 29.09,
+            "amdgpu_gfx_pct": 24.0,
+            "threads_pct": {
+              "iris": 0.4,
+              "hptimer": 0.4,
+              "jitv2-compile-0": 99.4,
+              "Display-Refresh": 4.7,
+              "MGRAS-HQ3": 9.7,
+              "MGRAS-RSS": 9.5,
+              "MIPS-CPU": 99.1
+            }
+          },
+          "work": {
+            "scans": 285,
+            "scan_us": 1253642,
+            "dirty": 48,
+            "read_us": 282860,
+            "copy_us": 164347,
+            "mtl_us": 130562,
+            "validate_us": 242262,
+            "rest_us": 10388,
+            "draw_us": 2870995,
+            "drain_us": 208988,
+            "swap_us": 6110,
+            "setup_us": 509,
+            "ioctl_us": 4107380,
+            "skips": 17104,
+            "missed": 0
+          }
+        },
+        "OctaneIntro": {
+          "visual": {
+            "origin": [
+              100,
+              100
+            ],
+            "region": [
+              452,
+              326
+            ],
+            "changes": 852,
+            "seconds": 24,
+            "samples": 5386,
+            "visible_fps": 35.5,
+            "gaps": {
+              "count": 851,
+              "median_ms": 27.16,
+              "p95_ms": 37.059,
+              "longest_ms": 83.662,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 3872,
+            "events": 0,
+            "warmup_seconds": 4,
+            "changed_pixels": 74212,
+            "display": "unix",
+            "trace_sha256": "0a5c17bb388b97fbd5ccbe63097d828b01e10d89b1e111112a53956710fc6de5"
+          },
+          "kernel": {
+            "frames": 1037,
+            "triangles": 2372420,
+            "blended": 1078362,
+            "textured": 2156724,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 1037,
+            "deferred": 1037,
+            "superseded": 48739,
+            "downloads": 0,
+            "faults": 0
+          },
+          "vc3_moves": 0,
+          "board": {
+            "words": 48438236,
+            "swaps": 0,
+            "dma_writes": 42,
+            "dma_reads": 0,
+            "dma_bytes": 1990784,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 2591078,
+            "batches": 7773,
+            "dropped": 17326,
+            "upload_mib": 2,
+            "read_mib": 0,
+            "syncs": 0,
+            "scanout_gpu": 1739,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 0,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 29.01,
+            "amdgpu_gfx_pct": 59.9,
+            "threads_pct": {
+              "hptimer": 0.4,
+              "jitv2-compile-0": 99.2,
+              "Display-Refresh": 4.6,
+              "MGRAS-HQ3": 11.0,
+              "MGRAS-RSS": 13.6,
+              "MIPS-CPU": 99.4
+            }
+          },
+          "work": {
+            "scans": 293,
+            "scan_us": 1238316,
+            "dirty": 24,
+            "read_us": 0,
+            "copy_us": 261520,
+            "mtl_us": 286267,
+            "validate_us": 141829,
+            "rest_us": 87968,
+            "draw_us": 3225635,
+            "drain_us": 777306,
+            "swap_us": 27357,
+            "setup_us": 311123,
+            "ioctl_us": 5383166,
+            "skips": 18728,
+            "missed": 0
+          }
+        }
+      },
+      "kernel": "cef072086cc2b92bb50ba2f754c3237ff16a267613f0f7caf48cfeae97e00738"
+    }
+  },
+  "tests": {
+    "xiri_host": 207,
+    "with_pr44_and_pr49": 212,
+    "rendering_disabled_compile": true,
+    "boards": {
+      "6.5.22": {
+        "board": "solidimpact",
+        "clean_shutdown": true,
+        "originals_unchanged": true,
+        "console_restored": true,
+        "console_scroll_verified": true,
+        "dma_upload_cases": [
+          "odd",
+          "first",
+          "tiny",
+          "last",
+          "edge",
+          "solid",
+          "mixed",
+          "sparse"
+        ],
+        "present": {
+          "mapped_xrgb_sha256": [
+            "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+            "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+            "d068efc07f5c6e181ee2799ed5dbb46483babf3fdf34994ba78017ce700e7f75",
+            "979893a958444f53abbcea0b41d5a63bdf9ef475cab10df2487607d8b2605ae1",
+            "d818e384d776d30dd276d2d882ede089d1c67f3b52ddd5c0f0b8029a720e3d9c",
+            "06199ed48768dd8b75bac4a0e7d69728d525b9d2a0db51729ae69c95c207afd5",
+            "4f3cb1622744cfa83de32fa36e6b9f2b751ce96dedbc39b1e491dd3cc3597e73",
+            "e1a717c66ed6ea4907f9687c1e28801e5b265ee66ea6e47ed4fe3fe27cb180d9",
+            "e4006d2358c1b8fb1c06f35f9d65f1f3a298801002883530b0f60ea8538e5404",
+            "e4006d2358c1b8fb1c06f35f9d65f1f3a298801002883530b0f60ea8538e5404",
+            "e4006d2358c1b8fb1c06f35f9d65f1f3a298801002883530b0f60ea8538e5404",
+            "35f695f7ac794376b5c1ee797168d932cdf8d66450dd5048df493872d9d2edb3",
+            "6d725880e8eaf47d484c39335f76bdaf12d4bc62014ec36fdefd7720263505f9"
+          ],
+          "repeated_frames": 30,
+          "milliseconds": 162,
+          "deferred": 37,
+          "superseded": 1320,
+          "downloads": 291,
+          "faults": 106,
+          "skipped": 793,
+          "alias_stores": 3,
+          "lit_triangles": 1,
+          "source_alpha": true,
+          "tram": false,
+          "loaded_images": 0,
+          "reused_images": 0
+        },
+        "alias_scanout_rgb": [
+          [
+            24,
+            64,
+            98
+          ],
+          [
+            72,
+            96,
+            114
+          ],
+          [
+            120,
+            128,
+            130
+          ]
+        ],
+        "matched_previous_present_and_glx": true,
+        "glx": {
+          "readbacks": {
+            "back.rgba": "9ef4fd8ced226346ce0b5382c25c28ee5856c0a926a7df516e178aa10a03c4c6",
+            "back.z": "ae24072a28027208abfdfb5c23698faffb7090391c642a3967d3dbfed1d37c92",
+            "screen.rgb": "299730784010124ad59881716d944588c60c18b1664a8fd74bcdf81b482780ca",
+            "z32-scenes.bin": "097a8b2b04af915c366bbcb6e25f427cbefa84dc183c40428f20fcd997445234",
+            "color-scenes.bin": "38a200e83bd745dbd52bfbd2150b51d87a89932f7418078926bfb0226991c88e",
+            "rows.bin": "f084bd95c04b9f48b6c6c833c8b8728620dcb131bfee3579bd5a9cc6a722e744",
+            "materials.bin": "b50543bb59f6b6ada527247778adfc8406af24f228229f2bd91c26ab6b106038",
+            "packed.bin": "c0579e0cbfe099b940ec15de28ef5b7360c0673dcef89d33538b22d9b14796e3",
+            "motion.bin": "e8e454f6dc49ef21a1e0957a3c4d173f7a40a6ef0a0d33ba92961949c125335a",
+            "objects.bin": "ef8862dded5e970ca69a0407e755f66d3db886fc761c4ccc29c30e884a3ab189"
+          },
+          "gamma_entries": 256,
+          "window_swaps": 9,
+          "gears_swaps": 333,
+          "lighting_programs": 6,
+          "software_swaps": 2,
+          "cursor_moves": 9,
+          "transfers": {
+            "frames": 352,
+            "deferred": 352,
+            "superseded": 6411,
+            "downloads": 203,
+            "faults": 202
+          }
+        },
+        "highimpact_pose_comparison": {
+          "compared_pixels": 2852070,
+          "different_pixels": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "larger_than_one": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "maximum_channel_differences": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "disk": {
+          "board": "solidimpact",
+          "chd_sha256": "d650f50993ada139fccb48c170a96ea87d6f7aac85d459b36ba86fb5d63bd6c3",
+          "parent_chd_sha256": "876cad63d12a1f7f0cbce2e607afeddaaad2ff3b35015e346641e39abfd5cb97",
+          "previous_kernel_sha256": "6d05a280d9ab90b51eb01bd409781e3c795dec8994cf862e5d6c3c8ed5ded2c0",
+          "components_verified": 153,
+          "changed_components": [
+            "kernel"
+          ],
+          "originals_unchanged": true,
+          "boots": {
+            "seed": {
+              "clean_halt": true,
+              "components_verified": true,
+              "dma_uploads": 1458,
+              "greeter_logo": true,
+              "transfer_bytes_each_direction": 33554432
+            },
+            "online": {
+              "clean_halt": true,
+              "components_verified": true,
+              "dma_uploads": 1298,
+              "greeter_logo": true,
+              "transfer_bytes_each_direction": 33554432,
+              "sessions": [
+                "4Dwm",
+                "ctwm"
+              ]
+            },
+            "offline": {
+              "clean_halt": true,
+              "components_verified": true,
+              "dma_uploads": 1344,
+              "greeter_logo": true,
+              "transfer_bytes_each_direction": 0,
+              "sessions": [
+                "4Dwm",
+                "ctwm"
+              ]
+            }
+          },
+          "icon_catalog_demos": [
+            "noodle",
+            "SceneViewer",
+            "texture",
+            "perfly",
+            "Sphere",
+            "Shuttle",
+            "VKI",
+            "OctaneIntro"
+          ],
+          "maze": {
+            "click": [
+              1068,
+              532
+            ],
+            "origin": [
+              64,
+              64
+            ],
+            "initial_triangles": 0,
+            "drag_triangles": 40950,
+            "visible": true
+          },
+          "logout_to_xdm": true,
+          "session": {
+            "key_wake": "Space (Demo and idle)",
+            "logout_to_xdm": true,
+            "idle_changed_pixels": [
+              18790,
+              16197
+            ],
+            "confirmed": "desktop",
+            "cancelled": "toolchest"
+          }
+        }
+      },
+      "6.5.30": {
+        "board": "highimpact",
+        "clean_shutdown": true,
+        "originals_unchanged": true,
+        "console_restored": true,
+        "console_scroll_verified": true,
+        "dma_upload_cases": [
+          "odd",
+          "first",
+          "tiny",
+          "last",
+          "edge",
+          "solid",
+          "mixed",
+          "sparse"
+        ],
+        "present": {
+          "mapped_xrgb_sha256": [
+            "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+            "094842dd0884f0995e737f582c6eca91d3def1b6c4494a03fd8153b3490b1054",
+            "d068efc07f5c6e181ee2799ed5dbb46483babf3fdf34994ba78017ce700e7f75",
+            "979893a958444f53abbcea0b41d5a63bdf9ef475cab10df2487607d8b2605ae1",
+            "d818e384d776d30dd276d2d882ede089d1c67f3b52ddd5c0f0b8029a720e3d9c",
+            "06199ed48768dd8b75bac4a0e7d69728d525b9d2a0db51729ae69c95c207afd5",
+            "6fa1bb7dd97822888f1f71595b4aced62b2ba7a2433b914a7f9f8b45bcfd2aaf",
+            "4f3cb1622744cfa83de32fa36e6b9f2b751ce96dedbc39b1e491dd3cc3597e73",
+            "e1a717c66ed6ea4907f9687c1e28801e5b265ee66ea6e47ed4fe3fe27cb180d9",
+            "e4006d2358c1b8fb1c06f35f9d65f1f3a298801002883530b0f60ea8538e5404",
+            "e4006d2358c1b8fb1c06f35f9d65f1f3a298801002883530b0f60ea8538e5404",
+            "e4006d2358c1b8fb1c06f35f9d65f1f3a298801002883530b0f60ea8538e5404",
+            "ad61aa88c3f7727383ca7df47f65744ab2c3b48f65347faf55f9701ecb4275b6",
+            "1a53fcb24e5816f44506509e83c4afa55b19e28351706634d0aa9c98ca559b4d",
+            "1c8b7c428f3677cac30c24bbe83d0de0f62d6793f719c7e702dc561ffbb6104a",
+            "1c8b7c428f3677cac30c24bbe83d0de0f62d6793f719c7e702dc561ffbb6104a",
+            "1c8b7c428f3677cac30c24bbe83d0de0f62d6793f719c7e702dc561ffbb6104a",
+            "c27e67953682d47ac86232b47ae14a798efa1dd6aaafbaf09c54a7fe1427c040",
+            "6d725880e8eaf47d484c39335f76bdaf12d4bc62014ec36fdefd7720263505f9"
+          ],
+          "repeated_frames": 30,
+          "milliseconds": 160,
+          "deferred": 37,
+          "superseded": 1320,
+          "downloads": 398,
+          "faults": 106,
+          "skipped": 545,
+          "alias_stores": 3,
+          "lit_triangles": 1,
+          "source_alpha": true,
+          "tram": true,
+          "loaded_images": 99,
+          "reused_images": 65
+        },
+        "alias_scanout_rgb": [
+          [
+            24,
+            64,
+            98
+          ],
+          [
+            72,
+            96,
+            114
+          ],
+          [
+            120,
+            128,
+            130
+          ]
+        ],
+        "matched_previous_present_and_glx": true,
+        "glx": {
+          "readbacks": {
+            "back.rgba": "9ef4fd8ced226346ce0b5382c25c28ee5856c0a926a7df516e178aa10a03c4c6",
+            "back.z": "ae24072a28027208abfdfb5c23698faffb7090391c642a3967d3dbfed1d37c92",
+            "screen.rgb": "299730784010124ad59881716d944588c60c18b1664a8fd74bcdf81b482780ca",
+            "z32-scenes.bin": "097a8b2b04af915c366bbcb6e25f427cbefa84dc183c40428f20fcd997445234",
+            "color-scenes.bin": "38a200e83bd745dbd52bfbd2150b51d87a89932f7418078926bfb0226991c88e",
+            "rows.bin": "f084bd95c04b9f48b6c6c833c8b8728620dcb131bfee3579bd5a9cc6a722e744",
+            "materials.bin": "b50543bb59f6b6ada527247778adfc8406af24f228229f2bd91c26ab6b106038",
+            "packed.bin": "c0579e0cbfe099b940ec15de28ef5b7360c0673dcef89d33538b22d9b14796e3",
+            "motion.bin": "e8e454f6dc49ef21a1e0957a3c4d173f7a40a6ef0a0d33ba92961949c125335a",
+            "objects.bin": "ef8862dded5e970ca69a0407e755f66d3db886fc761c4ccc29c30e884a3ab189"
+          },
+          "gamma_entries": 256,
+          "window_swaps": 9,
+          "gears_swaps": 344,
+          "lighting_programs": 6,
+          "software_swaps": 2,
+          "cursor_moves": 9,
+          "transfers": {
+            "frames": 373,
+            "deferred": 373,
+            "superseded": 6620,
+            "downloads": 333,
+            "faults": 299
+          }
+        },
+        "highimpact_pose_comparison": {
+          "compared_pixels": 2852070,
+          "different_pixels": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "larger_than_one": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "maximum_channel_differences": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "disk": {
+          "board": "highimpact",
+          "chd_sha256": "b37a53b06cea01e2c4c4a11fa49d961dfbcda685599e248c522a5305a66bccfd",
+          "parent_chd_sha256": "3f1ff01ad4b36a8975959ae78a9ff7de70721c55714737e8069eae84291ec4bd",
+          "previous_kernel_sha256": "6d05a280d9ab90b51eb01bd409781e3c795dec8994cf862e5d6c3c8ed5ded2c0",
+          "components_verified": 153,
+          "changed_components": [
+            "kernel"
+          ],
+          "originals_unchanged": true,
+          "boots": {
+            "seed": {
+              "clean_halt": true,
+              "components_verified": true,
+              "dma_uploads": 1375,
+              "greeter_logo": true,
+              "transfer_bytes_each_direction": 33554432
+            },
+            "online": {
+              "clean_halt": true,
+              "components_verified": true,
+              "dma_uploads": 1261,
+              "greeter_logo": true,
+              "transfer_bytes_each_direction": 33554432,
+              "sessions": [
+                "4Dwm",
+                "ctwm"
+              ]
+            },
+            "offline": {
+              "clean_halt": true,
+              "components_verified": true,
+              "dma_uploads": 1308,
+              "greeter_logo": true,
+              "transfer_bytes_each_direction": 0,
+              "sessions": [
+                "4Dwm",
+                "ctwm"
+              ]
+            }
+          },
+          "icon_catalog_demos": [
+            "noodle",
+            "SceneViewer",
+            "texture",
+            "perfly",
+            "Sphere",
+            "Shuttle",
+            "VKI",
+            "OctaneIntro"
+          ],
+          "maze": {
+            "click": [
+              1068,
+              532
+            ],
+            "origin": [
+              64,
+              64
+            ],
+            "initial_triangles": 0,
+            "drag_triangles": 42120,
+            "visible": true
+          },
+          "logout_to_xdm": true,
+          "session": {
+            "key_wake": "Space (Demo and idle)",
+            "logout_to_xdm": true,
+            "idle_changed_pixels": [
+              55395,
+              57539
+            ],
+            "confirmed": "toolchest",
+            "cancelled": "desktop"
+          }
+        }
+      }
+    },
+    "older_highimpact_kernel_aliases": true
+  },
+  "original_irix": [
+    {
+      "irix": "6.5.30f",
+      "xsgi": true,
+      "board": "highimpact",
+      "raster": "wgpu",
+      "source_sha256": "9e0c6346c43eb65d077309d9878f2528c50e5a907ae507f52cc2bfacfafbbef0",
+      "scenes": {
+        "Shuttle": {
+          "changes": 1046,
+          "seconds": 60,
+          "samples": 14569,
+          "visible_fps": 17.433333333333334,
+          "gaps": {
+            "count": 1045,
+            "median_ms": 52.679,
+            "p95_ms": 70.6,
+            "longest_ms": 265.941,
+            "over_250ms_end_us": [
+              27389769
+            ]
+          },
+          "channel_span": 3401,
+          "events": 1536,
+          "warmup_seconds": 4,
+          "changed_pixels": 36039,
+          "origin": [
+            32,
+            32
+          ],
+          "trace_sha256": "31cf42fdda2186e4f5235c220fcfed5a74a0de9be121d1611a23fa031fe68e60",
+          "path": "orbit",
+          "clock_pixel_changes": 484,
+          "hardware": {
+            "words": 870020214,
+            "swaps": 1092,
+            "dma_writes": 0,
+            "dma_reads": 0,
+            "dma_bytes": 0,
+            "hq_lists": 1091,
+            "hq_segments": 1091,
+            "records": 14967725,
+            "batches": 490695,
+            "dropped": 11363569,
+            "upload_mib": 0,
+            "read_mib": 0,
+            "syncs": 0,
+            "scanout_gpu": 3899,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 0,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 65.09,
+            "amdgpu_gfx_pct": 64.6,
+            "threads_pct": {
+              "iris": 0.4,
+              "jitv2-compile-0": 85.0,
+              "Display-Refresh": 4.2,
+              "MGRAS-HQ3": 71.2,
+              "MGRAS-RSS": 70.8,
+              "MIPS-CPU": 99.4
+            }
+          }
+        },
+        "OctaneIntro": {
+          "changes": 3595,
+          "seconds": 60,
+          "samples": 13495,
+          "visible_fps": 59.916666666666664,
+          "gaps": {
+            "count": 3594,
+            "median_ms": 16.417,
+            "p95_ms": 23.622,
+            "longest_ms": 27.135,
+            "over_250ms_end_us": []
+          },
+          "channel_span": 3604,
+          "events": 0,
+          "warmup_seconds": 4,
+          "changed_pixels": 73295,
+          "origin": [
+            100,
+            100
+          ],
+          "trace_sha256": "ccb885ea8ce2b62f3ed402e60e12b9fef7a9a2eebcb4b12f2c3db48c7920b9c8",
+          "clock_pixel_changes": 0,
+          "hardware": {
+            "words": 205140271,
+            "swaps": 3897,
+            "dma_writes": 0,
+            "dma_reads": 0,
+            "dma_bytes": 0,
+            "hq_lists": 19485,
+            "hq_segments": 19485,
+            "records": 8377296,
+            "batches": 143063,
+            "dropped": 13244,
+            "upload_mib": 0,
+            "read_mib": 0,
+            "syncs": 0,
+            "scanout_gpu": 3897,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 0,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 65.01,
+            "amdgpu_gfx_pct": 70.2,
+            "threads_pct": {
+              "jitv2-compile-0": 20.0,
+              "Display-Refresh": 3.8,
+              "MGRAS-HQ3": 29.2,
+              "MGRAS-RSS": 30.4,
+              "MIPS-CPU": 99.4
+            }
+          }
+        }
+      },
+      "clock": [
+        820,
+        32
+      ],
+      "process_seconds": {
+        "Shuttle": {
+          "Xsgi": 1,
+          "4Dwm": 0,
+          "xclock": 0,
+          "shuttle": 53
+        },
+        "OctaneIntro": {
+          "Xsgi": 0,
+          "4Dwm": 0,
+          "xclock": 0
+        }
+      }
+    },
+    {
+      "irix": "6.5.30f",
+      "xsgi": true,
+      "board": "highimpact",
+      "raster": "wgpu",
+      "source_sha256": "9e0c6346c43eb65d077309d9878f2528c50e5a907ae507f52cc2bfacfafbbef0",
+      "scenes": {
+        "Shuttle": {
+          "changes": 1062,
+          "seconds": 60,
+          "samples": 14591,
+          "visible_fps": 17.7,
+          "gaps": {
+            "count": 1061,
+            "median_ms": 52.499,
+            "p95_ms": 70.001,
+            "longest_ms": 171.856,
+            "over_250ms_end_us": []
+          },
+          "channel_span": 3507,
+          "events": 1536,
+          "warmup_seconds": 4,
+          "changed_pixels": 35903,
+          "origin": [
+            32,
+            32
+          ],
+          "trace_sha256": "48570bec6154d7ee6f89d970672c18ca65f44c3c4a5dba20591d8812b37583e9",
+          "path": "orbit",
+          "clock_pixel_changes": 359,
+          "hardware": {
+            "words": 877986804,
+            "swaps": 1102,
+            "dma_writes": 0,
+            "dma_reads": 0,
+            "dma_bytes": 0,
+            "hq_lists": 1101,
+            "hq_segments": 1101,
+            "records": 15128343,
+            "batches": 528405,
+            "dropped": 11453571,
+            "upload_mib": 0,
+            "read_mib": 0,
+            "syncs": 0,
+            "scanout_gpu": 3899,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 0,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 65.09,
+            "amdgpu_gfx_pct": 66.6,
+            "threads_pct": {
+              "iris": 0.3,
+              "jitv2-compile-0": 80.7,
+              "Display-Refresh": 4.1,
+              "MGRAS-HQ3": 71.8,
+              "MGRAS-RSS": 70.4,
+              "MIPS-CPU": 99.5
+            }
+          }
+        },
+        "OctaneIntro": {
+          "changes": 3595,
+          "seconds": 60,
+          "samples": 13656,
+          "visible_fps": 59.916666666666664,
+          "gaps": {
+            "count": 3594,
+            "median_ms": 16.6865,
+            "p95_ms": 22.782,
+            "longest_ms": 25.005,
+            "over_250ms_end_us": []
+          },
+          "channel_span": 3604,
+          "events": 0,
+          "warmup_seconds": 4,
+          "changed_pixels": 71499,
+          "origin": [
+            100,
+            100
+          ],
+          "trace_sha256": "243d1b4ad16f779c78532763bdf3927b27ee78e19d2ea3b39e7dfce88a91401b",
+          "clock_pixel_changes": 0,
+          "hardware": {
+            "words": 205141473,
+            "swaps": 3897,
+            "dma_writes": 0,
+            "dma_reads": 0,
+            "dma_bytes": 0,
+            "hq_lists": 19485,
+            "hq_segments": 19485,
+            "records": 8377458,
+            "batches": 152811,
+            "dropped": 13224,
+            "upload_mib": 0,
+            "read_mib": 0,
+            "syncs": 0,
+            "scanout_gpu": 3897,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 0,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 65.01,
+            "amdgpu_gfx_pct": 67.9,
+            "threads_pct": {
+              "jitv2-compile-0": 18.4,
+              "Display-Refresh": 3.7,
+              "MGRAS-HQ3": 28.9,
+              "MGRAS-RSS": 29.7,
+              "MIPS-CPU": 99.6
+            }
+          }
+        }
+      },
+      "clock": [
+        820,
+        32
+      ],
+      "process_seconds": {
+        "Shuttle": {
+          "Xsgi": 0,
+          "4Dwm": 0,
+          "xclock": 0,
+          "shuttle": 53
+        },
+        "OctaneIntro": {
+          "Xsgi": 1,
+          "4Dwm": 0,
+          "xclock": 0,
+          "octane_in": 19
+        }
+      }
+    }
+  ],
+  "irix_client_graphics": {
+    "irix": "6.5.30f",
+    "source_sha256": "9e0c6346c43eb65d077309d9878f2528c50e5a907ae507f52cc2bfacfafbbef0",
+    "timed": false,
+    "probe": "/usr/sbin/par -s -i -SS -t 12",
+    "scope": "initial successful operations only, same process and descriptor, original IRIX under Xsgi, separate boot",
+    "scenes": {
+      "Shuttle": {
+        "client": "shuttle",
+        "window": "500x390",
+        "device": "/dev/opengl",
+        "successful_requests": [
+          "GFX_GETNUM_BOARDS",
+          "GFX_GETBOARDINFO",
+          "GFX_ATTACH_BOARD",
+          "RRM_OPENRN",
+          "RRM_BINDPROCTORN",
+          "RRM_BINDRNTOCLIP",
+          "RRM_SWAPBUF"
+        ]
+      },
+      "OctaneIntro": {
+        "client": "octane_intro",
+        "window": "1004x748",
+        "device": "/dev/opengl",
+        "successful_requests": [
+          "GFX_GETNUM_BOARDS",
+          "GFX_GETBOARDINFO",
+          "GFX_ATTACH_BOARD",
+          "RRM_OPENRN",
+          "RRM_BINDPROCTORN",
+          "RRM_BINDRNTOCLIP",
+          "RRM_SWAPBUF"
+        ]
+      }
+    }
+  },
+  "runs": {
+    "qcontrolA": {
+      "irix": "6.5.30",
+      "board": "highimpact",
+      "chd_sha256": "3f1ff01ad4b36a8975959ae78a9ff7de70721c55714737e8069eae84291ec4bd",
+      "scenes": {
+        "Shuttle": {
+          "visual": {
+            "origin": [
+              32,
+              32
+            ],
+            "region": [
+              107,
+              74
+            ],
+            "changes": 435,
+            "seconds": 60,
+            "samples": 13490,
+            "visible_fps": 7.25,
+            "gaps": {
+              "count": 434,
+              "median_ms": 132.785,
+              "p95_ms": 170.105,
+              "longest_ms": 190.018,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 7429,
+            "path": "orbit",
+            "events": 1536,
+            "warmup_seconds": 4,
+            "changed_pixels": 39050,
+            "display": "unix",
+            "trace_sha256": "5a928da3359efb17f710f4239d7d5dc21ee6bec06471cef10fd6490afa63163a"
+          },
+          "kernel": {
+            "frames": 452,
+            "triangles": 5119304,
+            "blended": 5424,
+            "textured": 785024,
+            "lit": 3843467,
+            "retained": 451,
+            "loads": 26,
+            "reused": 11726,
+            "deferred": 452,
+            "superseded": 10256,
+            "downloads": 119,
+            "faults": 117
+          },
+          "vc3_moves": 820,
+          "board": {
+            "words": 128461789,
+            "swaps": 0,
+            "dma_writes": 271,
+            "dma_reads": 119,
+            "dma_bytes": 18094592,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 4848414,
+            "batches": 27013,
+            "dropped": 377338,
+            "upload_mib": 16,
+            "read_mib": 8,
+            "syncs": 119,
+            "scanout_gpu": 3899,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 8773632,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 65.09,
+            "amdgpu_gfx_pct": 25.5,
+            "threads_pct": {
+              "iris": 0.4,
+              "jitv2-compile-0": 90.7,
+              "Display-Refresh": 4.7,
+              "MGRAS-HQ3": 10.3,
+              "MGRAS-RSS": 10.2,
+              "MIPS-CPU": 99.4
+            }
+          },
+          "clock_pixel_changes": 528
+        },
+        "OctaneIntro": {
+          "visual": {
+            "origin": [
+              100,
+              100
+            ],
+            "region": [
+              452,
+              326
+            ],
+            "changes": 2183,
+            "seconds": 60,
+            "samples": 13673,
+            "visible_fps": 36.38333333333333,
+            "gaps": {
+              "count": 2182,
+              "median_ms": 25.2335,
+              "p95_ms": 35.373,
+              "longest_ms": 90.229,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 3872,
+            "events": 0,
+            "warmup_seconds": 4,
+            "changed_pixels": 65212,
+            "display": "unix",
+            "trace_sha256": "2fbdfec74285aa838711678f04969a1545ca68513683d57ebaaf793acc214702"
+          },
+          "kernel": {
+            "frames": 2379,
+            "triangles": 5443414,
+            "blended": 2474291,
+            "textured": 4948582,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 2379,
+            "deferred": 2379,
+            "superseded": 111813,
+            "downloads": 0,
+            "faults": 0
+          },
+          "vc3_moves": 0,
+          "board": {
+            "words": 111084962,
+            "swaps": 0,
+            "dma_writes": 40,
+            "dma_reads": 0,
+            "dma_bytes": 1908352,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 5939998,
+            "batches": 17331,
+            "dropped": 40456,
+            "upload_mib": 2,
+            "read_mib": 0,
+            "syncs": 0,
+            "scanout_gpu": 3896,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 0,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 65.01,
+            "amdgpu_gfx_pct": 64.4,
+            "threads_pct": {
+              "jitv2-compile-0": 96.7,
+              "Display-Refresh": 4.6,
+              "MGRAS-HQ3": 11.1,
+              "MGRAS-RSS": 13.6,
+              "MIPS-CPU": 99.4
+            }
+          },
+          "clock_pixel_changes": 0
+        }
+      },
+      "raster": "wgpu",
+      "process_seconds": {
+        "Shuttle": {
+          "shuttle": {
+            "user": 2.17116,
+            "system": 0.33096,
+            "cpu": 2.5
+          },
+          "4Dwm": {
+            "user": 0.0,
+            "system": 0.0,
+            "cpu": 0.0
+          },
+          "Xorg": {
+            "user": 45.58667,
+            "system": 10.75406,
+            "cpu": 56.35
+          },
+          "xclock": {
+            "user": 0.04764,
+            "system": 0.0,
+            "cpu": 0.05
+          }
+        },
+        "OctaneIntro": {
+          "4Dwm": {
+            "user": 0.00843,
+            "system": 0.00062,
+            "cpu": 0.01
+          },
+          "Xorg": {
+            "user": 32.54522,
+            "system": 16.20521,
+            "cpu": 48.78
+          },
+          "xclock": {
+            "user": 0.04796,
+            "system": 0.0,
+            "cpu": 0.05
+          },
+          "octane_intro": {
+            "user": 7.9583,
+            "system": 2.67097,
+            "cpu": 10.63
+          }
+        }
+      },
+      "kernel": "previous"
+    },
+    "qradeon30": {
+      "irix": "6.5.30",
+      "board": "highimpact",
+      "chd_sha256": "b37a53b06cea01e2c4c4a11fa49d961dfbcda685599e248c522a5305a66bccfd",
+      "scenes": {
+        "Shuttle": {
+          "visual": {
+            "origin": [
+              32,
+              32
+            ],
+            "region": [
+              107,
+              74
+            ],
+            "changes": 454,
+            "seconds": 60,
+            "samples": 13448,
+            "visible_fps": 7.566666666666666,
+            "gaps": {
+              "count": 453,
+              "median_ms": 126.518,
+              "p95_ms": 163.012,
+              "longest_ms": 191.819,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 7210,
+            "path": "orbit",
+            "events": 1536,
+            "warmup_seconds": 4,
+            "changed_pixels": 31096,
+            "display": "unix",
+            "trace_sha256": "d81b48c05c5676bb8f841765d05c0ead3fa2ebec7d01d463bcbdfadf6cc784e1"
+          },
+          "kernel": {
+            "frames": 471,
+            "triangles": 5342962,
+            "blended": 5652,
+            "textured": 817898,
+            "lit": 4013623,
+            "retained": 470,
+            "loads": 26,
+            "reused": 12220,
+            "deferred": 471,
+            "superseded": 10697,
+            "skipped": 40391,
+            "downloads": 116,
+            "faults": 116
+          },
+          "vc3_moves": 841,
+          "board": {
+            "words": 133981331,
+            "swaps": 0,
+            "dma_writes": 271,
+            "dma_reads": 115,
+            "dma_bytes": 17896448,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 5061234,
+            "batches": 27557,
+            "dropped": 391921,
+            "upload_mib": 17,
+            "read_mib": 8,
+            "syncs": 115,
+            "scanout_gpu": 3900,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 8478720,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 65.09,
+            "amdgpu_gfx_pct": 26.3,
+            "threads_pct": {
+              "iris": 0.4,
+              "jitv2-compile-0": 93.6,
+              "Display-Refresh": 4.7,
+              "MGRAS-HQ3": 10.5,
+              "MGRAS-RSS": 10.6,
+              "MIPS-CPU": 99.4
+            }
+          },
+          "clock_pixel_changes": 402
+        },
+        "OctaneIntro": {
+          "visual": {
+            "origin": [
+              100,
+              100
+            ],
+            "region": [
+              452,
+              326
+            ],
+            "changes": 2293,
+            "seconds": 60,
+            "samples": 13547,
+            "visible_fps": 38.21666666666667,
+            "gaps": {
+              "count": 2292,
+              "median_ms": 24.6085,
+              "p95_ms": 31.173,
+              "longest_ms": 76.935,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 3872,
+            "events": 0,
+            "warmup_seconds": 4,
+            "changed_pixels": 65068,
+            "display": "unix",
+            "trace_sha256": "369551d0a4fcfb72c75fbc0ce46de0a4d1e263e7585135c3e56ceca60492d628"
+          },
+          "kernel": {
+            "frames": 2502,
+            "triangles": 5724210,
+            "blended": 2601897,
+            "textured": 5203794,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 2502,
+            "deferred": 2502,
+            "superseded": 117594,
+            "skipped": 42208,
+            "downloads": 0,
+            "faults": 0
+          },
+          "vc3_moves": 0,
+          "board": {
+            "words": 116666272,
+            "swaps": 0,
+            "dma_writes": 52,
+            "dma_reads": 0,
+            "dma_bytes": 2490624,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 6242184,
+            "batches": 18328,
+            "dropped": 42454,
+            "upload_mib": 2,
+            "read_mib": 0,
+            "syncs": 0,
+            "scanout_gpu": 3897,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 0,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 65.01,
+            "amdgpu_gfx_pct": 64.7,
+            "threads_pct": {
+              "jitv2-compile-0": 96.5,
+              "Display-Refresh": 4.6,
+              "MGRAS-HQ3": 11.6,
+              "MGRAS-RSS": 14.2,
+              "MIPS-CPU": 99.4
+            }
+          },
+          "clock_pixel_changes": 118
+        }
+      },
+      "raster": "wgpu",
+      "process_seconds": {
+        "Shuttle": {
+          "4Dwm": {
+            "user": 0.0,
+            "system": 0.0,
+            "cpu": 0.0
+          },
+          "xclock": {
+            "user": 0.03806,
+            "system": 0.00952,
+            "cpu": 0.05
+          },
+          "shuttle": {
+            "user": 2.27626,
+            "system": 0.26324,
+            "cpu": 2.54
+          },
+          "Xorg": {
+            "user": 46.93886,
+            "system": 11.35526,
+            "cpu": 58.3
+          }
+        },
+        "OctaneIntro": {
+          "4Dwm": {
+            "user": 0.00174,
+            "system": 0.00615,
+            "cpu": 0.0
+          },
+          "xclock": {
+            "user": 0.03879,
+            "system": 0.0097,
+            "cpu": 0.05
+          },
+          "Xorg": {
+            "user": 33.72086,
+            "system": 16.98477,
+            "cpu": 50.74
+          },
+          "octane_intro": {
+            "user": 8.04289,
+            "system": 3.0067,
+            "cpu": 11.06
+          }
+        }
+      },
+      "kernel": "tracked"
+    },
+    "qnextB": {
+      "irix": "6.5.30",
+      "board": "highimpact",
+      "chd_sha256": "b37a53b06cea01e2c4c4a11fa49d961dfbcda685599e248c522a5305a66bccfd",
+      "scenes": {
+        "Shuttle": {
+          "visual": {
+            "origin": [
+              32,
+              32
+            ],
+            "region": [
+              107,
+              74
+            ],
+            "changes": 450,
+            "seconds": 60,
+            "samples": 13451,
+            "visible_fps": 7.5,
+            "gaps": {
+              "count": 449,
+              "median_ms": 128.345,
+              "p95_ms": 164.528,
+              "longest_ms": 185.93,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 8704,
+            "path": "orbit",
+            "events": 1536,
+            "warmup_seconds": 4,
+            "changed_pixels": 33553,
+            "display": "unix",
+            "trace_sha256": "548ddee18fd7ed5caefc71a5121d72d5991b5e703d66ffe5372130e08919324e"
+          },
+          "kernel": {
+            "frames": 468,
+            "triangles": 5285461,
+            "blended": 5616,
+            "textured": 812658,
+            "lit": 3964499,
+            "retained": 467,
+            "loads": 26,
+            "reused": 12142,
+            "deferred": 468,
+            "superseded": 10623,
+            "skipped": 40449,
+            "downloads": 120,
+            "faults": 119
+          },
+          "vc3_moves": 818,
+          "board": {
+            "words": 132537641,
+            "swaps": 0,
+            "dma_writes": 281,
+            "dma_reads": 120,
+            "dma_bytes": 18374272,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 5006756,
+            "batches": 27555,
+            "dropped": 386914,
+            "upload_mib": 17,
+            "read_mib": 8,
+            "syncs": 120,
+            "scanout_gpu": 3899,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 8847360,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 65.09,
+            "amdgpu_gfx_pct": 26.0,
+            "threads_pct": {
+              "iris": 0.4,
+              "jitv2-compile-0": 93.1,
+              "Display-Refresh": 4.7,
+              "MGRAS-HQ3": 10.4,
+              "MGRAS-RSS": 10.5,
+              "MIPS-CPU": 99.4
+            }
+          },
+          "clock_pixel_changes": 355
+        },
+        "OctaneIntro": {
+          "visual": {
+            "origin": [
+              100,
+              100
+            ],
+            "region": [
+              452,
+              326
+            ],
+            "changes": 2283,
+            "seconds": 60,
+            "samples": 13547,
+            "visible_fps": 38.05,
+            "gaps": {
+              "count": 2282,
+              "median_ms": 24.6035,
+              "p95_ms": 31.452,
+              "longest_ms": 74.071,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 3872,
+            "events": 0,
+            "warmup_seconds": 4,
+            "changed_pixels": 70764,
+            "display": "unix",
+            "trace_sha256": "59974306a910bfba312fee5ca5467931c91bd4448e2af55b1f74d928a15f546b"
+          },
+          "kernel": {
+            "frames": 2492,
+            "triangles": 5701138,
+            "blended": 2591401,
+            "textured": 5182802,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 2492,
+            "deferred": 2492,
+            "superseded": 117124,
+            "skipped": 42216,
+            "downloads": 0,
+            "faults": 0
+          },
+          "vc3_moves": 0,
+          "board": {
+            "words": 116146490,
+            "swaps": 0,
+            "dma_writes": 42,
+            "dma_reads": 0,
+            "dma_bytes": 1990784,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 6214494,
+            "batches": 17837,
+            "dropped": 42210,
+            "upload_mib": 2,
+            "read_mib": 0,
+            "syncs": 0,
+            "scanout_gpu": 3897,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 0,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 65.01,
+            "amdgpu_gfx_pct": 64.7,
+            "threads_pct": {
+              "jitv2-compile-0": 97.1,
+              "Display-Refresh": 4.6,
+              "MGRAS-HQ3": 11.4,
+              "MGRAS-RSS": 14.3,
+              "MIPS-CPU": 99.4
+            }
+          },
+          "clock_pixel_changes": 0
+        }
+      },
+      "raster": "wgpu",
+      "process_seconds": {
+        "Shuttle": {
+          "4Dwm": {
+            "user": 0.0,
+            "system": 0.0,
+            "cpu": 0.0
+          },
+          "shuttle": {
+            "user": 2.1118,
+            "system": 0.40893,
+            "cpu": 2.52
+          },
+          "xclock": {
+            "user": 0.02431,
+            "system": 0.0,
+            "cpu": 0.05
+          },
+          "Xorg": {
+            "user": 46.98219,
+            "system": 11.34439,
+            "cpu": 58.36
+          }
+        },
+        "OctaneIntro": {
+          "4Dwm": {
+            "user": 0.0,
+            "system": 0.00852,
+            "cpu": 0.01
+          },
+          "octane_intro": {
+            "user": 7.92194,
+            "system": 3.13463,
+            "cpu": 11.06
+          },
+          "xclock": {
+            "user": 0.02318,
+            "system": 0.0,
+            "cpu": 0.05
+          },
+          "Xorg": {
+            "user": 33.64798,
+            "system": 17.03176,
+            "cpu": 50.73
+          }
+        }
+      },
+      "kernel": "tracked"
+    },
+    "qcontrolB": {
+      "irix": "6.5.30",
+      "board": "highimpact",
+      "chd_sha256": "3f1ff01ad4b36a8975959ae78a9ff7de70721c55714737e8069eae84291ec4bd",
+      "scenes": {
+        "Shuttle": {
+          "visual": {
+            "origin": [
+              32,
+              32
+            ],
+            "region": [
+              107,
+              74
+            ],
+            "changes": 437,
+            "seconds": 60,
+            "samples": 13577,
+            "visible_fps": 7.283333333333333,
+            "gaps": {
+              "count": 436,
+              "median_ms": 132.307,
+              "p95_ms": 170.267,
+              "longest_ms": 260.145,
+              "over_250ms_end_us": [
+                54185037
+              ]
+            },
+            "channel_span": 7604,
+            "path": "orbit",
+            "events": 1536,
+            "warmup_seconds": 4,
+            "changed_pixels": 31641,
+            "display": "unix",
+            "trace_sha256": "af0e0dcbd457d512449dc2dde954c7885df8a8b46e1d082148523babf3c62b7e"
+          },
+          "kernel": {
+            "frames": 453,
+            "triangles": 5131862,
+            "blended": 5436,
+            "textured": 786797,
+            "lit": 3853143,
+            "retained": 452,
+            "loads": 26,
+            "reused": 11752,
+            "deferred": 453,
+            "superseded": 10279,
+            "downloads": 119,
+            "faults": 117
+          },
+          "vc3_moves": 833,
+          "board": {
+            "words": 128746131,
+            "swaps": 0,
+            "dma_writes": 274,
+            "dma_reads": 118,
+            "dma_bytes": 18064000,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 4860570,
+            "batches": 26398,
+            "dropped": 377509,
+            "upload_mib": 17,
+            "read_mib": 8,
+            "syncs": 118,
+            "scanout_gpu": 3899,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 8699904,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 65.09,
+            "amdgpu_gfx_pct": 25.4,
+            "threads_pct": {
+              "iris": 0.4,
+              "jitv2-compile-0": 93.2,
+              "Display-Refresh": 4.6,
+              "MGRAS-HQ3": 10.1,
+              "MGRAS-RSS": 10.2,
+              "MIPS-CPU": 99.4
+            }
+          },
+          "clock_pixel_changes": 365
+        },
+        "OctaneIntro": {
+          "visual": {
+            "origin": [
+              100,
+              100
+            ],
+            "region": [
+              452,
+              326
+            ],
+            "changes": 2202,
+            "seconds": 60,
+            "samples": 13421,
+            "visible_fps": 36.7,
+            "gaps": {
+              "count": 2201,
+              "median_ms": 25.02,
+              "p95_ms": 34.972,
+              "longest_ms": 101.836,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 3872,
+            "events": 0,
+            "warmup_seconds": 4,
+            "changed_pixels": 71903,
+            "display": "unix",
+            "trace_sha256": "7955d62e437cb1954b5c5ee2698b4e7fd7087dd4d622a13ae0914476cdbcc2dd"
+          },
+          "kernel": {
+            "frames": 2405,
+            "triangles": 5502622,
+            "blended": 2501191,
+            "textured": 5002382,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 2405,
+            "deferred": 2405,
+            "superseded": 113035,
+            "downloads": 0,
+            "faults": 0
+          },
+          "vc3_moves": 0,
+          "board": {
+            "words": 112247070,
+            "swaps": 0,
+            "dma_writes": 43,
+            "dma_reads": 0,
+            "dma_bytes": 2072704,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 6001257,
+            "batches": 17443,
+            "dropped": 40900,
+            "upload_mib": 2,
+            "read_mib": 0,
+            "syncs": 0,
+            "scanout_gpu": 3896,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 0,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 65.01,
+            "amdgpu_gfx_pct": 64.3,
+            "threads_pct": {
+              "jitv2-compile-0": 96.0,
+              "Display-Refresh": 4.6,
+              "MGRAS-HQ3": 11.1,
+              "MGRAS-RSS": 13.7,
+              "MIPS-CPU": 99.5
+            }
+          },
+          "clock_pixel_changes": 6
+        }
+      },
+      "raster": "wgpu",
+      "process_seconds": {
+        "Shuttle": {
+          "4Dwm": {
+            "user": 0.0,
+            "system": 0.0,
+            "cpu": 0.0
+          },
+          "xclock": {
+            "user": 0.01125,
+            "system": 0.03897,
+            "cpu": 0.05
+          },
+          "shuttle": {
+            "user": 2.04435,
+            "system": 0.38948,
+            "cpu": 2.43
+          },
+          "Xorg": {
+            "user": 45.40488,
+            "system": 10.90788,
+            "cpu": 56.32
+          }
+        },
+        "OctaneIntro": {
+          "4Dwm": {
+            "user": 0.0,
+            "system": 0.00813,
+            "cpu": 0.0
+          },
+          "xclock": {
+            "user": 0.00081,
+            "system": 0.04549,
+            "cpu": 0.05
+          },
+          "octane_intro": {
+            "user": 7.75544,
+            "system": 2.83359,
+            "cpu": 10.59
+          },
+          "Xorg": {
+            "user": 32.22278,
+            "system": 16.65545,
+            "cpu": 48.9
+          }
+        }
+      },
+      "kernel": "previous"
+    },
+    "qradeon22": {
+      "irix": "6.5.22",
+      "board": "highimpact",
+      "chd_sha256": "d650f50993ada139fccb48c170a96ea87d6f7aac85d459b36ba86fb5d63bd6c3",
+      "scenes": {
+        "Shuttle": {
+          "visual": {
+            "origin": [
+              32,
+              32
+            ],
+            "region": [
+              107,
+              74
+            ],
+            "changes": 146,
+            "seconds": 20,
+            "samples": 4476,
+            "visible_fps": 7.3,
+            "gaps": {
+              "count": 145,
+              "median_ms": 130.764,
+              "p95_ms": 167.284,
+              "longest_ms": 179.573,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 1960,
+            "path": "orbit",
+            "events": 576,
+            "warmup_seconds": 4,
+            "changed_pixels": 17391,
+            "display": "unix",
+            "trace_sha256": "26cf3a42a1d99b152308941ae1dbcc63098656c8d7b535acfb736633927274b7"
+          },
+          "kernel": {
+            "frames": 163,
+            "triangles": 1839922,
+            "blended": 1956,
+            "textured": 282085,
+            "lit": 1380584,
+            "retained": 162,
+            "loads": 26,
+            "reused": 4212,
+            "deferred": 163,
+            "superseded": 3688,
+            "skipped": 14932,
+            "downloads": 40,
+            "faults": 40
+          },
+          "vc3_moves": 312,
+          "board": {
+            "words": 47667875,
+            "swaps": 0,
+            "dma_writes": 135,
+            "dma_reads": 40,
+            "dma_bytes": 9542016,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 1773811,
+            "batches": 10243,
+            "dropped": 135454,
+            "upload_mib": 10,
+            "read_mib": 2,
+            "syncs": 40,
+            "scanout_gpu": 1502,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 2949120,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 25.09,
+            "amdgpu_gfx_pct": 24.9,
+            "threads_pct": {
+              "iris": 0.4,
+              "jitv2-compile-0": 99.5,
+              "Display-Refresh": 4.7,
+              "MGRAS-HQ3": 10.2,
+              "MGRAS-RSS": 9.9,
+              "MIPS-CPU": 99.4
+            }
+          },
+          "clock_pixel_changes": 129
+        },
+        "OctaneIntro": {
+          "visual": {
+            "origin": [
+              100,
+              100
+            ],
+            "region": [
+              452,
+              326
+            ],
+            "changes": 750,
+            "seconds": 20,
+            "samples": 4520,
+            "visible_fps": 37.5,
+            "gaps": {
+              "count": 749,
+              "median_ms": 24.694,
+              "p95_ms": 32.154,
+              "longest_ms": 78.049,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 3872,
+            "events": 0,
+            "warmup_seconds": 4,
+            "changed_pixels": 72759,
+            "display": "unix",
+            "trace_sha256": "77328bce76e1ec31d17671ab46f46815b5865d51a5cfb112ca408c556bcd8f43"
+          },
+          "kernel": {
+            "frames": 957,
+            "triangles": 2189876,
+            "blended": 995410,
+            "textured": 1990820,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 957,
+            "deferred": 957,
+            "superseded": 44979,
+            "skipped": 16685,
+            "downloads": 0,
+            "faults": 0
+          },
+          "vc3_moves": 0,
+          "board": {
+            "words": 44171294,
+            "swaps": 0,
+            "dma_writes": 34,
+            "dma_reads": 0,
+            "dma_bytes": 1579264,
+            "hq_lists": 0,
+            "hq_segments": 0,
+            "records": 2360117,
+            "batches": 7128,
+            "dropped": 16012,
+            "upload_mib": 1,
+            "read_mib": 0,
+            "syncs": 0,
+            "scanout_gpu": 1498,
+            "scanout_copies": 0,
+            "scanout_copy_mib": 0,
+            "dma_readback_bytes": 0,
+            "other_readback_bytes": 0
+          },
+          "host": {
+            "seconds": 25.01,
+            "amdgpu_gfx_pct": 64.5,
+            "threads_pct": {
+              "jitv2-compile-0": 99.5,
+              "Display-Refresh": 4.6,
+              "MGRAS-HQ3": 11.4,
+              "MGRAS-RSS": 14.2,
+              "MIPS-CPU": 99.5
+            }
+          },
+          "clock_pixel_changes": 44
+        }
+      },
+      "raster": "wgpu",
+      "process_seconds": {
+        "Shuttle": {
+          "4Dwm": {
+            "user": 0.0,
+            "system": 0.0,
+            "cpu": 0.0
+          },
+          "xclock": {
+            "user": 0.01013,
+            "system": 0.00253,
+            "cpu": 0.01
+          },
+          "Xorg": {
+            "user": 17.39083,
+            "system": 4.55978,
+            "cpu": 21.98
+          },
+          "shuttle": {
+            "user": 0.86738,
+            "system": 0.11488,
+            "cpu": 0.98
+          }
+        },
+        "OctaneIntro": {
+          "4Dwm": {
+            "user": 0.0,
+            "system": 0.0,
+            "cpu": 0.0
+          },
+          "xclock": {
+            "user": 0.00925,
+            "system": 0.00231,
+            "cpu": 0.01
+          },
+          "octane_intro": {
+            "user": 3.17107,
+            "system": 1.07953,
+            "cpu": 4.25
+          },
+          "Xorg": {
+            "user": 13.30485,
+            "system": 6.47756,
+            "cpu": 19.83
+          }
+        }
+      },
+      "kernel": "tracked"
+    },
+    "qcpu22": {
+      "irix": "6.5.22",
+      "board": "highimpact",
+      "chd_sha256": "d650f50993ada139fccb48c170a96ea87d6f7aac85d459b36ba86fb5d63bd6c3",
+      "scenes": {
+        "Shuttle": {
+          "visual": {
+            "origin": [
+              32,
+              32
+            ],
+            "region": [
+              107,
+              74
+            ],
+            "changes": 148,
+            "seconds": 20,
+            "samples": 4912,
+            "visible_fps": 7.4,
+            "gaps": {
+              "count": 147,
+              "median_ms": 134.18,
+              "p95_ms": 167.152,
+              "longest_ms": 187.098,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 1982,
+            "path": "orbit",
+            "events": 576,
+            "warmup_seconds": 4,
+            "changed_pixels": 18127,
+            "display": "unix",
+            "trace_sha256": "792a5f04bf7b1d6c826d2c143b893ccf4c95247c1a5fffa6264d9737d5e7fafe"
+          },
+          "kernel": {
+            "frames": 166,
+            "triangles": 1878649,
+            "blended": 1992,
+            "textured": 287178,
+            "lit": 1410949,
+            "retained": 165,
+            "loads": 26,
+            "reused": 4290,
+            "deferred": 166,
+            "superseded": 3749,
+            "skipped": 15054,
+            "downloads": 48,
+            "faults": 48
+          },
+          "vc3_moves": 320,
+          "board": {
+            "words": 48601495,
+            "swaps": 0,
+            "dma_writes": 147,
+            "dma_reads": 47,
+            "dma_bytes": 10237056,
+            "hq_lists": 0,
+            "hq_segments": 0
+          },
+          "host": {
+            "seconds": 25.09,
+            "amdgpu_gfx_pct": 1.4,
+            "threads_pct": {
+              "jitv2-compile-0": 99.4,
+              "Display-Refresh": 9.4,
+              "MGRAS-HQ3": 10.7,
+              "MGRAS-RSS0": 12.6,
+              "MGRAS-RSS1": 12.6,
+              "MIPS-CPU": 99.4
+            }
+          },
+          "clock_pixel_changes": 380
+        },
+        "OctaneIntro": {
+          "visual": {
+            "origin": [
+              100,
+              100
+            ],
+            "region": [
+              452,
+              326
+            ],
+            "changes": 592,
+            "seconds": 20,
+            "samples": 4924,
+            "visible_fps": 29.6,
+            "gaps": {
+              "count": 591,
+              "median_ms": 32.512,
+              "p95_ms": 36.743,
+              "longest_ms": 69.136,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 3872,
+            "events": 0,
+            "warmup_seconds": 4,
+            "changed_pixels": 71201,
+            "display": "unix",
+            "trace_sha256": "0e391ca05733013f6dc3a50a8369e28baf5d5311aabf87544a7c7e64b24ec031"
+          },
+          "kernel": {
+            "frames": 757,
+            "triangles": 1732028,
+            "blended": 787286,
+            "textured": 1574572,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 757,
+            "deferred": 757,
+            "superseded": 35579,
+            "skipped": 16576,
+            "downloads": 0,
+            "faults": 0
+          },
+          "vc3_moves": 0,
+          "board": {
+            "words": 34773564,
+            "swaps": 0,
+            "dma_writes": 0,
+            "dma_reads": 0,
+            "dma_bytes": 0,
+            "hq_lists": 0,
+            "hq_segments": 0
+          },
+          "host": {
+            "seconds": 25.01,
+            "amdgpu_gfx_pct": 2.1,
+            "threads_pct": {
+              "jitv2-compile-0": 99.5,
+              "Display-Refresh": 24.1,
+              "MGRAS-HQ3": 8.9,
+              "MGRAS-RSS0": 32.6,
+              "MGRAS-RSS1": 32.6,
+              "MIPS-CPU": 99.4
+            }
+          },
+          "clock_pixel_changes": 0
+        }
+      },
+      "raster": "cpu",
+      "process_seconds": {
+        "Shuttle": {
+          "4Dwm": {
+            "user": 0.0,
+            "system": 0.0,
+            "cpu": 0.0
+          },
+          "shuttle": {
+            "user": 0.86021,
+            "system": 0.19317,
+            "cpu": 1.06
+          },
+          "Xorg": {
+            "user": 17.2117,
+            "system": 4.82225,
+            "cpu": 22.07
+          },
+          "xclock": {
+            "user": 0.00187,
+            "system": -0.01059,
+            "cpu": 0.01
+          }
+        },
+        "OctaneIntro": {
+          "4Dwm": {
+            "user": 0.0,
+            "system": 0.0,
+            "cpu": 0.0
+          },
+          "octane_intro": {
+            "user": 2.31581,
+            "system": 1.01224,
+            "cpu": 3.34
+          },
+          "Xorg": {
+            "user": 10.30116,
+            "system": 10.61031,
+            "cpu": 20.94
+          },
+          "xclock": {
+            "user": 0.00148,
+            "system": 0.00885,
+            "cpu": 0.01
+          }
+        }
+      },
+      "kernel": "tracked"
+    },
+    "qcpu30": {
+      "irix": "6.5.30",
+      "board": "highimpact",
+      "chd_sha256": "b37a53b06cea01e2c4c4a11fa49d961dfbcda685599e248c522a5305a66bccfd",
+      "scenes": {
+        "Shuttle": {
+          "visual": {
+            "origin": [
+              32,
+              32
+            ],
+            "region": [
+              107,
+              74
+            ],
+            "changes": 148,
+            "seconds": 20,
+            "samples": 4912,
+            "visible_fps": 7.4,
+            "gaps": {
+              "count": 147,
+              "median_ms": 134.177,
+              "p95_ms": 166.895,
+              "longest_ms": 187.316,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 2058,
+            "path": "orbit",
+            "events": 576,
+            "warmup_seconds": 4,
+            "changed_pixels": 18161,
+            "display": "unix",
+            "trace_sha256": "ebba7baef3bb08c913f299aa0b01b0ca8345d1d835dbdd62426d324967f235ff"
+          },
+          "kernel": {
+            "frames": 165,
+            "triangles": 1865421,
+            "blended": 1980,
+            "textured": 285537,
+            "lit": 1400476,
+            "retained": 164,
+            "loads": 26,
+            "reused": 4264,
+            "deferred": 165,
+            "superseded": 3728,
+            "skipped": 14993,
+            "downloads": 46,
+            "faults": 46
+          },
+          "vc3_moves": 320,
+          "board": {
+            "words": 48291753,
+            "swaps": 0,
+            "dma_writes": 147,
+            "dma_reads": 45,
+            "dma_bytes": 10098816,
+            "hq_lists": 0,
+            "hq_segments": 0
+          },
+          "host": {
+            "seconds": 25.09,
+            "amdgpu_gfx_pct": 1.4,
+            "threads_pct": {
+              "jitv2-compile-0": 99.4,
+              "Display-Refresh": 9.7,
+              "MGRAS-HQ3": 11.7,
+              "MGRAS-RSS0": 12.7,
+              "MGRAS-RSS1": 12.7,
+              "MIPS-CPU": 99.3
+            }
+          },
+          "clock_pixel_changes": 407
+        },
+        "OctaneIntro": {
+          "visual": {
+            "origin": [
+              100,
+              100
+            ],
+            "region": [
+              452,
+              326
+            ],
+            "changes": 587,
+            "seconds": 20,
+            "samples": 4917,
+            "visible_fps": 29.35,
+            "gaps": {
+              "count": 586,
+              "median_ms": 32.5615,
+              "p95_ms": 36.778,
+              "longest_ms": 69.347,
+              "over_250ms_end_us": []
+            },
+            "channel_span": 3872,
+            "events": 0,
+            "warmup_seconds": 4,
+            "changed_pixels": 70261,
+            "display": "unix",
+            "trace_sha256": "40e408cd70a6f815c3e8a15330e421fe8a2634c91f1f8b8c1e9cf79a871ba3eb"
+          },
+          "kernel": {
+            "frames": 749,
+            "triangles": 1713908,
+            "blended": 779058,
+            "textured": 1558116,
+            "lit": 0,
+            "retained": 0,
+            "loads": 0,
+            "reused": 749,
+            "deferred": 749,
+            "superseded": 35203,
+            "skipped": 16564,
+            "downloads": 0,
+            "faults": 0
+          },
+          "vc3_moves": 0,
+          "board": {
+            "words": 34486340,
+            "swaps": 0,
+            "dma_writes": 19,
+            "dma_reads": 0,
+            "dma_bytes": 911744,
+            "hq_lists": 0,
+            "hq_segments": 0
+          },
+          "host": {
+            "seconds": 25.01,
+            "amdgpu_gfx_pct": 2.1,
+            "threads_pct": {
+              "jitv2-compile-0": 99.5,
+              "Display-Refresh": 24.3,
+              "MGRAS-HQ3": 9.8,
+              "MGRAS-RSS0": 32.4,
+              "MGRAS-RSS1": 32.4,
+              "MIPS-CPU": 99.4
+            }
+          },
+          "clock_pixel_changes": 60
+        }
+      },
+      "raster": "cpu",
+      "process_seconds": {
+        "Shuttle": {
+          "4Dwm": {
+            "user": 0.0,
+            "system": 0.0,
+            "cpu": 0.0
+          },
+          "shuttle": {
+            "user": 0.83777,
+            "system": 0.18072,
+            "cpu": 1.02
+          },
+          "xclock": {
+            "user": 0.01508,
+            "system": 0.00377,
+            "cpu": 0.02
+          },
+          "Xorg": {
+            "user": 17.04671,
+            "system": 4.84828,
+            "cpu": 21.94
+          }
+        },
+        "OctaneIntro": {
+          "4Dwm": {
+            "user": 0.0,
+            "system": 0.0,
+            "cpu": 0.0
+          },
+          "xclock": {
+            "user": 0.01566,
+            "system": 0.00391,
+            "cpu": 0.02
+          },
+          "Xorg": {
+            "user": 10.28358,
+            "system": 10.52824,
+            "cpu": 20.86
+          },
+          "octane_intro": {
+            "user": 2.31228,
+            "system": 0.99774,
+            "cpu": 3.31
+          }
+        }
+      },
+      "kernel": "tracked"
+    }
+  },
+  "minute_order": [
+    "qcontrolA",
+    "qradeon30",
+    "qnextB",
+    "qcontrolB"
+  ],
+  "pooled": {
+    "previous": {
+      "Shuttle": {
+        "changes": 872,
+        "seconds": 120,
+        "rate": 7.266666666666667,
+        "count": 870,
+        "median_ms": 132.587,
+        "p95_ms": 170.211,
+        "longest_ms": 260.145,
+        "other_poll_counts": {
+          "1": 872,
+          "3": 872
+        }
+      },
+      "OctaneIntro": {
+        "changes": 4385,
+        "seconds": 120,
+        "rate": 36.541666666666664,
+        "count": 4383,
+        "median_ms": 25.121,
+        "p95_ms": 35.073,
+        "longest_ms": 101.836,
+        "other_poll_counts": {
+          "1": 4388,
+          "3": 4372
+        }
+      }
+    },
+    "tracked": {
+      "Shuttle": {
+        "changes": 904,
+        "seconds": 120,
+        "rate": 7.533333333333333,
+        "count": 902,
+        "median_ms": 127.246,
+        "p95_ms": 163.876,
+        "longest_ms": 191.819,
+        "other_poll_counts": {
+          "1": 904,
+          "3": 904
+        }
+      },
+      "OctaneIntro": {
+        "changes": 4576,
+        "seconds": 120,
+        "rate": 38.13333333333333,
+        "count": 4574,
+        "median_ms": 24.6065,
+        "p95_ms": 31.284,
+        "longest_ms": 76.935,
+        "other_poll_counts": {
+          "1": 4576,
+          "3": 4574
+        }
+      }
+    },
+    "original_irix": {
+      "Shuttle": {
+        "changes": 2108,
+        "seconds": 120,
+        "rate": 17.566666666666666,
+        "count": 2106,
+        "median_ms": 52.6365,
+        "p95_ms": 70.294,
+        "longest_ms": 265.941,
+        "other_poll_counts": {
+          "1": 2108,
+          "3": 2108
+        }
+      },
+      "OctaneIntro": {
+        "changes": 7190,
+        "seconds": 120,
+        "rate": 59.916666666666664,
+        "count": 7188,
+        "median_ms": 16.5125,
+        "p95_ms": 22.986,
+        "longest_ms": 27.135,
+        "other_poll_counts": {
+          "1": 7192,
+          "3": 7037
+        }
+      }
+    }
+  }
+}

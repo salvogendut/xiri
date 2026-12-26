@@ -495,11 +495,13 @@ class GraphicsDisplayTests(unittest.TestCase):
             scene['ge']['textured'] = 0
         check(result, False)
 
-    def test_lighting_counters_preserve_earlier_scene_profiles(self):
+    def test_optional_ge_counters_preserve_earlier_scene_profiles(self):
         counters = self.timing()['counters']
         guest = Mock()
         values = dict(frames=2, triangles=24000, blended=12, textured=1722)
-        for extra in ({}, dict(lit=21000, retained=1)):
+        lighting = dict(lit=21000, retained=1)
+        resident = dict(lighting, deferred=2, superseded=22, downloads=3, faults=3)
+        for extra in ({}, lighting, resident, dict(resident, skipped=0), dict(resident, skipped=854)):
             expected = {**values, **extra}
             guest.read_text.return_value = ''.join(
                 f'hq4fb0 GE {k}    {v}   0 misc\n' for k, v in expected.items())
