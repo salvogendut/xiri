@@ -73,15 +73,28 @@ if audiocfg list >"$job/audio-inventory" 2>"$job/device-icons.err"; then
         ln -s "$marker" "$mic"
     fi
 fi
-# Use the Indy's specific camera rule. The donor also has a catch-all
-# for video boards that would add a camera to an Indy with an empty jack.
+# IRIX uses the generic camera rule for Personal Video. Limit it to a
+# live EVO service. Indy requires the more specific populated-jack rule.
 genicons=/emul/irix/usr/sbin/genDeviceIcons
-if test -x "$genicons" && test -f /emul/irix/usr/lib32/dmedia/video/vino.so; then
-    rules=/emul/irix/var/X11/xdm/DefaultDeviceList
+rules=/emul/irix/var/X11/xdm/DefaultDeviceList
+camera="$hosticons/Icons/camera"
+evo_marker=/usr/local/share/xiri/evo/camera
+if test -x "$genicons" && test -f /emul/irix/usr/lib32/dmedia/video/evo.so; then
+    if /usr/local/bin/videoin --xiri-evo-camera && test -r "$evo_marker" &&
+        awk '$1 == 12 && $2 == -1 && $3 == -1 && $4 == "camera" {print; found=1}
+            END {exit !found}' "$rules" >"$job/camera-rule" &&
+        "$genicons" "$job/camera-rule" >"$job/camera-icons" 2>"$job/camera-icons.err" &&
+        test -s "$job/camera-icons"; then
+        if test ! -e "$camera" && test ! -L "$camera"; then
+            ln -s "$evo_marker" "$camera"
+        fi
+    elif test -L "$camera" && test "$(readlink "$camera")" = "$evo_marker"; then
+        rm "$camera"
+    fi
+elif test -x "$genicons" && test -f /emul/irix/usr/lib32/dmedia/video/vino.so; then
     if awk '$1 == 12 && $2 == 3 && $3 == "0x10" && $4 == "camera" {print; found=1}
             END {exit !found}' "$rules" >"$job/camera-rule" &&
         "$genicons" "$job/camera-rule" >"$job/camera-icons" 2>"$job/camera-icons.err"; then
-        camera="$hosticons/Icons/camera"
         marker=/usr/local/share/xiri/camera
         camera_action=no
         if test -s "$job/camera-icons" && test -r "$marker" &&

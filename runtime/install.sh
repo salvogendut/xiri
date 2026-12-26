@@ -15,6 +15,8 @@ install -m 444 etc/desktop-Xresources "$stage/usr/local/share/xiri/desktop-Xreso
 install -m 444 etc/netbsd.ftr "$stage/usr/local/share/xiri/netbsd.ftr"
 install -m 444 etc/applications.ftr "$stage/usr/local/share/xiri/applications.ftr"
 install -m 444 etc/camera "$stage/usr/local/share/xiri/camera"
+install -d -m 755 "$stage/usr/local/share/xiri/evo"
+install -m 444 etc/evo-camera "$stage/usr/local/share/xiri/evo/camera"
 install -m 444 etc/microphone "$stage/usr/local/share/xiri/microphone"
 menu="$stage/usr/local/share/xiri/toolchest.chestrc"
 # The original v6 template has POSIX cksum 1301449515 and is 517 bytes.

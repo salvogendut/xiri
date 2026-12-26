@@ -169,6 +169,17 @@ if [ "$desktop_ready" = no ]; then
 fi
 check_desktop
 case $profile in
+    6.5.30f-ip30.plan)
+        # Only the Octane profile has videodvl. Leave a directvl (O2)
+        # desktop and donors without the optional Personal Video set alone.
+        if [ "$installed_plan" = "$(sha256 -q "/usr/local/share/xiri/plans/$profile")" ] &&
+            [ "$(sha256 -q /emul/irix/usr/lib32/libvl.so)" = \
+                b48ab8265ba8167246fbaecd49da27cd7c9ab62058550bff7efe457cff211554 ] &&
+            "$reader" --sha256 "$source_image" /usr/lib32/dmedia/video/evo.so >/dev/null 2>&1; then
+            /bin/sh /usr/local/libexec/xiri/install-supplement.sh "$source_image" \
+                /usr/local/share/xiri/plans/6.5.30f-ip30.video ||
+                printf '%s\n' 'xiriprep: optional Octane video files incomplete, continuing desktop setup' >&2
+        fi ;;
     6.5.22f.plan|6.5.30f.plan)
         # A previously prepared desktop can be presented with a different
         # donor of the same release. Match its installed profile first.

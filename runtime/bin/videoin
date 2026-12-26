@@ -1,14 +1,28 @@
 #!/rescue/sh
-# Launch the original program for the active donor. The Indy has one digital input.
+# Launch the original program for the active donor. Explicit input options supplied by Video Panel win.
 set -eu
 app=/emul/irix/usr/sbin/videoin
+lib=/usr/local/libexec/xiri/videoin-x11.so
+evo_camera()
+{
+    case ${DISPLAY:-} in :*|127.0.0.1:*|localhost:*) ;; *) return 1 ;; esac
+    test -c /emul/irix/dev/evo && test -x "$app" && test -x "$lib" &&
+        test "$(/usr/bin/sha256 -q "$app")" = 57c5e047826a21d1e246f8e935306383a144cea79ac089c3f4f51bc504b684f7
+}
+if test "$#" -eq 1 && test "$1" = --xiri-evo-camera; then
+    evo_camera && /usr/bin/timeout -k 1 4 /emul/irix/usr/sbin/vlinfo 2>/dev/null |
+        /usr/bin/grep -qx 'device: evo 0'
+    exit $?
+fi
 case ${DISPLAY:-} in
     :*|127.0.0.1:*|localhost:*)
         if test -c /emul/irix/dev/vino &&
             test "$(/usr/bin/sha256 -q "$app")" = 50387844d1d0b998891e479584243c8a82ae9aba386e8134a449cf1b5f2dd7b0; then
-            export _RLDN32_LIST="/usr/local/libexec/xiri/videoin-x11.so:${_RLDN32_LIST:-DEFAULT}"
-            # Explicit source or device options supplied by Video Panel win.
+            export _RLDN32_LIST="$lib:${_RLDN32_LIST:-DEFAULT}"
             set -- -n 0 -v 0 "$@"
+        elif evo_camera; then
+            export _RLDN32_LIST="$lib:${_RLDN32_LIST:-DEFAULT}"
+            set -- -n 0 -v 1 "$@"
         fi
         ;;
 esac

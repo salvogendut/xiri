@@ -91,7 +91,7 @@ foreach(source irix-installer-helpers/setup-native-paths.sh
 endforeach()
 # Only include the known import metadata in the corresponding source.
 set(plan_sources plans/6.5.22f.plan plans/6.5.30f.plan plans/6.5.22f.audio plans/6.5.30f.audio
-  plans/6.5.22f.video plans/6.5.22f.recorder plans/iris.fonts plans/6.5.22f.cds plans/6.5.30f.cds
+  plans/6.5.22f.video plans/6.5.30f-ip30.video plans/6.5.22f.recorder plans/iris.fonts plans/6.5.22f.cds plans/6.5.30f.cds
   plans/6.5.22f-ip28.patch plans/6.5.30f-ip30.patch plans/6.5.22m.patch)
 file(COPY ${plan_sources} DESTINATION "${bundle}/xiri/packaging/xiriprep/plans")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS

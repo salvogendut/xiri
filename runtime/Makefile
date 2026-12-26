@@ -36,11 +36,11 @@ $(BUILDDIR)/cdromd: libexec/cdromd.c
 $(BUILDDIR)/videoin-x11.so: libexec/videoin-x11.c
 $(BUILDDIR)/recorder-audio.so: libexec/recorder-audio.c
 $(BUILDDIR)/videod-local.so: libexec/videod-local.c
-$(BUILDDIR)/videod-peer.so: libexec/videod-peer.c libexec/videod-capture.c libexec/videod-capture.h
+$(BUILDDIR)/videod-peer.so: libexec/videod-peer.c libexec/videod-capture.c libexec/videod-evo.c libexec/videod-capture.h
 $(BUILDDIR)/recorder-audio.so $(BUILDDIR)/videod-local.so $(BUILDDIR)/videod-peer.so $(BUILDDIR)/videoin-x11.so: libexec/irix-n32.ld
 	mkdir -p $(BUILDDIR)
 	name=$$(basename "$@" .so); extra=; flags=; \
-	    if [ "$$name" = videod-peer ]; then extra=libexec/videod-capture.c; fi; \
+	    if [ "$$name" = videod-peer ]; then extra="libexec/videod-capture.c libexec/videod-evo.c"; fi; \
 	    if [ "$$name" = videoin-x11 ]; then flags="$(X11_CPPFLAGS) -mhard-float"; fi; \
 	    $(CC) $(CFLAGS) $(WARN) $$flags -EB -mabi=n32 -march=mips3 -mabicalls -G0 -fPIC \
 	    -ffreestanding -fno-stack-protector -shared -nostdlib -Wl,-m,elf32btsmip,--oformat,elf32-ntradbigmips \
