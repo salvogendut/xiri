@@ -868,6 +868,8 @@ is complete in IRIS. The [December 18 baseline](results/2026-12-18-octane-serial
 exposed lost serial input during graphical login. The [follow-up checks](results/2026-12-18-octane-io.md)
 cover the fixes on both desktop images.
 
+- [x] [Compare CPU and Radeon rasterization](results/2026-12-21-octane-gpu.md) on both High IMPACT desktops and original IRIX. Time NetBSD submission and pixel readback separately.
+- [ ] Revisit the [default Octane rasterizer](results/2026-12-21-octane-gpu.md#what-to-change) after testing on-demand readback. Compare CPU and GPU performance across scenes and check hosts without GPU support.
 - [x] [Octane CD-ROM and SGI Clock](results/2026-12-18-octane-desktop.md). Check the empty drive, insert and open a data disc, eject it and launch the original animated Clock from DesktopTools on both releases.
 - [x] [Octane screen savers and shutdown](results/2026-12-18-octane-session.md). Verify Demo, idle activation and saved settings across logins. Cancel and confirm shutdown from 4Dwm as `xiritest` on both releases.
 - [x] Keep `ttyC0` input with the serial driver while getty owns the port. Verify paced input with xdm running and retain single-user console access.

@@ -1,0 +1,123 @@
+--- a/sys/arch/sgimips/dev/hq4fb.c
++++ b/sys/arch/sgimips/dev/hq4fb.c
+@@ -32,6 +32,7 @@
+ #include <sys/lwp.h>
+ #include <sys/mutex.h>
+ #include <sys/systm.h>
++#include <sys/time.h>
+ #include <uvm/uvm_extern.h>
+ #include <dev/wsfb/genfbvar.h>
+ 
+@@ -61,6 +62,16 @@
+ CTASSERT(HQ4_HEIGHT % BAND == 0 && HQ4_HEIGHT / BAND == 64);
+ 
+ #ifdef IP30_HQ4_RENDER
++/* Diagnostic kernel only. Accumulate elapsed guest time on success. */
++static inline uint64_t
++hq4fb_profile_us(void)
++{
++	struct timeval tv;
++
++	microuptime(&tv);
++	return (uint64_t)tv.tv_sec * 1000000 + tv.tv_usec;
++}
++
+ CTASSERT(HQ4_GE_BAND == BAND);
+ struct hq4_tram {
+ 	struct hq4_image images[HQ4_SCENE_TEXTURES];
+@@ -82,6 +93,8 @@
+ #ifdef IP30_HQ4_RENDER
+ 	struct evcnt frames, triangles, blended, textured;
+ 	struct evcnt lit, retained, loads, reused;
++	struct evcnt us_prep, us_restore, us_issue;
++	struct evcnt us_drain, us_download, us_flip;
+ 	bool tram;
+ 	struct hq4_tram *resident;
+ 	uint64_t generation;
+@@ -488,6 +501,7 @@
+     const struct hq4_image *images, unsigned count,
+     const struct hq4_lighting *lights)
+ {
++	const uint64_t t0 = hq4fb_profile_us();
+ 	const uint32_t page = sc->front_b ? HQ4_GE_FRONT : HQ4_GE_BACK;
+ 	bus_space_tag_t st = sc->st;
+ 	bus_space_handle_t h = sc->h;
+@@ -530,20 +544,24 @@
+ 			last[i].right = MAX(last[i].right, bands[i].right);
+ 		}
+ 	}
++	const uint64_t t1 = hq4fb_profile_us();
+ 	if (!hq4_ge_draw(st, h, page, f, v, m, images, count, lights,
+ 	    partial ? last : NULL))
+ 		goto timeout;
+ 
++	const uint64_t t2 = hq4fb_profile_us();
+ 	if (black)
+ 		hq4fb_background(sc, f, bands);
+ 	if (!hq4_ge_idle(st, h))
+ 		goto timeout;
+ 
++	const uint64_t t3 = hq4fb_profile_us();
+ 	/* Re-establish the desktop's top-down pixel and register state. */
+ 	hq4_setup(st, h);
+ 	hq4_cmd(st, h, IMPACTSR_CMD_DRBPOINTERS, page, false);
+ 	if (!hq4fb_readback(sc, f, bands) || !hq4_ge_idle(st, h))
+ 		goto timeout;
++	const uint64_t t4 = hq4fb_profile_us();
+ 	/* Switch the display pointer only after the last DMA has finished. */
+ 	bus_space_write_1(st, h, IMPACTSR_XMAP_BASE + IMPACTSR_XMAP_INDEX, 0);
+ 	bus_space_write_4(st, h, IMPACTSR_XMAP_BASE + IMPACTSR_XMAP_DIB,
+@@ -552,6 +570,13 @@
+ 	if (black)
+ 		memcpy(last, bands, n * sizeof(*bands));
+ 	sc->front_b = !sc->front_b;
++	const uint64_t t5 = hq4fb_profile_us();
++
++	sc->us_restore.ev_count += t1 - t0;
++	sc->us_issue.ev_count += t2 - t1;
++	sc->us_drain.ev_count += t3 - t2;
++	sc->us_download.ev_count += t4 - t3;
++	sc->us_flip.ev_count += t5 - t4;
+ 	sc->frames.ev_count++;
+ 	sc->triangles.ev_count += f->triangles;
+ 	return 0;
+@@ -613,6 +638,7 @@
+ 	unsigned total = 0;
+ 	unsigned blended = 0, textured = 0, lit = 0;
+ 	struct hq4_lighting *lights = NULL;
++	const uint64_t started = hq4fb_profile_us();
+ 	const unsigned nlights = extra ? extra->count : 0;
+ 	size_t lsize = 0;
+ 	bool retained = false;
+@@ -696,11 +722,16 @@
+ 		if (!retained)
+ 			mutex_enter(&sc->lock);
+ 		if (next && !hq4_ge_layout(images, count,
+-		    sc->resident ? sc->resident->images : NULL))
++		    sc->resident ? sc->resident->images : NULL)) {
+ 			error = E2BIG;
+-		else
++		} else {
++			const uint64_t prep = hq4fb_profile_us() - started;
++
+ 			error = hq4fb_present(sc, f, v, m, images,
+ 			    images ? count : 0, lights);
++			if (!error)
++				sc->us_prep.ev_count += prep;
++		}
+ 		if (!error) {
+ 			if (retained) {
+ 				sc->retained.ev_count++;
+@@ -816,6 +847,12 @@
+ 	COUNT(retained, "GE retained");
+ 	COUNT(loads, "GE loads");
+ 	COUNT(reused, "GE reused");
++	COUNT(us_prep, "GE us_prep");
++	COUNT(us_restore, "GE us_restore");
++	COUNT(us_issue, "GE us_issue");
++	COUNT(us_drain, "GE us_drain");
++	COUNT(us_download, "GE us_download");
++	COUNT(us_flip, "GE us_flip");
+ #endif
+ #undef COUNT
+ #ifdef IMPACT_DMA
