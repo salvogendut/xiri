@@ -67,11 +67,13 @@
        sp->quad.first->run( sp->quad.first, &quad, 1 );
     }
  }
-@@ -287,6 +290,17 @@
- }
+@@ -288,9 +291,20 @@
  #endif
  
-+
+ 
+-/**
+- * Sort the vertices from top to bottom order, setting up the triangle
+- * edge fields (ebot, emaj, etop).
 +static inline void
 +setup_tri_deltas(struct setup_context *setup)
 +{
@@ -82,10 +84,14 @@
 +   setup->etop.dx = setup->vmax[0][0] - setup->vmid[0][0];
 +   setup->etop.dy = setup->vmax[0][1] - setup->vmid[0][1];
 +}
- 
- /**
-  * Sort the vertices from top to bottom order, setting up the triangle
-@@ -352,12 +366,7 @@
++
++/**
++ * Sort the vertices from top to bottom. Only the CPU rasterizer
++ * and a software replay of a pending batch need the edge fields.
+  * \return FALSE if coords are inf/nan (cull the tri), TRUE otherwise
+  */
+ static boolean
+@@ -352,13 +366,6 @@
        }
     }
  
@@ -95,11 +101,23 @@
 -   setup->emaj.dy = setup->vmax[0][1] - setup->vmin[0][1];
 -   setup->etop.dx = setup->vmax[0][0] - setup->vmid[0][0];
 -   setup->etop.dy = setup->vmax[0][1] - setup->vmid[0][1];
-+   setup_tri_deltas(setup);
- 
+-
     /*
      * Compute triangle's area.  Use 1/area to compute partial
-@@ -724,6 +733,8 @@
+     * derivatives of attributes later.
+@@ -370,8 +377,9 @@
+     * use the prim->det value because its sign is correct.
+     */
+    {
+-      const float area = (setup->emaj.dx * setup->ebot.dy -
+-			    setup->ebot.dx * setup->emaj.dy);
++      const float *lo = *setup->vmin, *mid = *setup->vmid, *hi = *setup->vmax;
++      const float area = (hi[0] - lo[0]) * (mid[1] - lo[1]) -
++                         (mid[0] - lo[0]) * (hi[1] - lo[1]);
+ 
+       setup->oneoverarea = 1.0f / area;
+ 
+@@ -724,6 +732,8 @@
  }
  
  
@@ -108,12 +126,13 @@
  /**
   * Render the upper or lower half of a triangle.
   * Scissoring/cliprect is applied here too.
-@@ -865,6 +876,8 @@
+@@ -865,6 +875,9 @@
     if (!setup_sort_vertices( setup, det, v0, v1, v2 ))
        return;
  
 +   if (impact_tri(setup, v0, v1, v2))
 +      return;
++   setup_tri_deltas(setup);
     setup_tri_coefficients( setup );
     setup_tri_edges( setup );
     if (setup->rows) {
@@ -428,8 +447,50 @@
     void *expected;
     unsigned expected_count, expected_stride, checked_batches;
  };
-@@ -85,12 +90,24 @@
+@@ -64,18 +69,11 @@
+ }
+ 
+ 
+-/* Not required for run_linear.
+- */
+-static void
+-vs_exec_prepare(struct draw_vertex_shader *shader,
+-                struct draw_context *draw)
+-{
+-   struct exec_vertex_shader *evs = exec_vertex_shader(shader);
+-
+-   debug_assert(!draw->llvm);
+-   /* Specify the vertex program to interpret/execute.
+-    * Avoid rebinding when possible.
+-    */
++static inline void
++vs_exec_bind(struct exec_vertex_shader *evs)
++{
++   struct draw_vertex_shader *shader = &evs->base;
++   struct draw_context *draw = shader->draw;
+    if (evs->machine->Tokens != shader->state.tokens) {
+       tgsi_exec_machine_bind_shader(evs->machine,
+                                     shader->state.tokens,
+@@ -83,13 +81,41 @@
+                                     draw->vs.tgsi.image,
+                                     draw->vs.tgsi.buffer);
     }
++}
++
++
++static void
++vs_exec_prepare(struct draw_vertex_shader *shader,
++                struct draw_context *draw)
++{
++   struct exec_vertex_shader *evs = exec_vertex_shader(shader);
++
++   debug_assert(!draw->llvm);
++   /* Each shader owns immutable tokens. After an exact match the
++    * specialized code only needs the descriptor and current inputs.
++    * Leave the shared interpreter alone until it is actually used. */
++   if (evs->point || evs->kind)
++      return;
++   vs_exec_bind(evs);
     if (evs->specialize && !evs->checked && evs->machine->Tokens == shader->state.tokens) {
        evs->kind = transform_match(evs->machine, &shader->info);
 +      if (!evs->kind)
@@ -440,7 +501,7 @@
  }
  
  
- 
++
 +static void
 +point_trace(struct exec_vertex_shader *evs)
 +{
@@ -449,11 +510,10 @@
 +      evs->trace_point = false;
 +   }
 +}
-+
+ 
  /**
   * Simplified vertex shader interface for the pt paths.  Given the
-  * complexity of code-generating all the above operations together,
-@@ -114,9 +131,19 @@
+@@ -114,9 +140,19 @@
     boolean clamp_vertex_color = shader->draw->rasterizer->clamp_vertex_color;
  
     boolean audit = FALSE;
@@ -461,7 +521,7 @@
  
     debug_assert(!shader->draw->llvm);
 -   if (evs->kind && machine->Tokens == shader->state.tokens && constants[0] &&
-+   if (evs->point && machine->Tokens == shader->state.tokens && constants[0] &&
++   if (evs->point && constants[0] &&
 +       const_size[0] >= evs->point->constants * 4 * sizeof(float)) {
 +      point_run(evs->point->kind, constants[0], clamp_vertex_color, input,
 +                output, count, input_stride, output_stride);
@@ -470,11 +530,20 @@
 +      if (!evs->audit)
 +         return;
 +      audit = TRUE;
-+   } else if (evs->kind && machine->Tokens == shader->state.tokens && constants[0] &&
++   } else if (evs->kind && constants[0] &&
         const_size[0] >= transform_constants(evs->kind) * 4 * sizeof(float)) {
        transform_run(evs->kind, constants[0], clamp_vertex_color, input, output,
                      count, input_stride, output_stride);
-@@ -211,14 +238,14 @@
+@@ -125,6 +161,8 @@
+       audit = TRUE;
+    }
+ 
++   /* Includes audit and short constant buffers after a fast prepare. */
++   vs_exec_bind(evs);
+    tgsi_exec_set_constant_buffers(machine, PIPE_MAX_CONSTANT_BUFFERS,
+                                   constants, const_size);
+ 
+@@ -211,14 +249,14 @@
              }
              if (audit && memcmp(expected, output[slot], sizeof(expected))) {
                 if (evs->errors++ == 0)
@@ -491,15 +560,19 @@
  
  #if 0
           debug_printf("%d) Post xform vert:\n", i + j);
-@@ -243,6 +270,7 @@
+@@ -243,6 +281,11 @@
  static void
  vs_exec_delete(struct draw_vertex_shader *dvs)
  {
++   /* A later token allocation may reuse this address. */
++   struct tgsi_exec_machine *machine = exec_vertex_shader(dvs)->machine;
++   if (machine && machine->Tokens == dvs->state.tokens)
++      tgsi_exec_machine_bind_shader(machine, NULL, NULL, NULL, NULL);
 +   FREE(exec_vertex_shader(dvs)->faces);
     FREE(exec_vertex_shader(dvs)->expected);
     FREE((void*) dvs->state.tokens);
     FREE(dvs);
-@@ -277,6 +305,7 @@
+@@ -277,6 +320,7 @@
     vs->specialize = debug_get_bool_option("SOFTPIPE_TRANSFORM", FALSE);
     vs->audit = debug_get_bool_option("SOFTPIPE_TRANSFORM_AUDIT", FALSE);
  
@@ -680,6 +753,7 @@
     vs_exec_prepare(vs, draw);
     const float (*constants)[4] = draw->pt.user.vs_constants[0];
 -   if (evs->kind == TRANSFORM_NONE ||
+-       evs->machine->Tokens != vs->state.tokens || !constants ||
 +   const enum point_kind variant = evs->point ? evs->point->kind : POINT_NONE;
 +   const bool point = variant != POINT_NONE && (both == (variant == POINT_BOTH));
 +   const bool texture = point && !both && variant != POINT_FRONT;
@@ -688,7 +762,7 @@
 +   if (both && !point)
 +      return false;
 +   if ((!point && evs->kind == TRANSFORM_NONE) ||
-        evs->machine->Tokens != vs->state.tokens || !constants ||
++       !evs->checked || !constants ||
         draw->pt.user.vs_constants_size[0] <
 -          transform_constants(evs->kind) * 4 * sizeof(float))
 +          (point ? evs->point->constants : transform_constants(evs->kind)) * 4 * sizeof(float))
@@ -1016,3 +1090,37 @@
           struct softpipe_tex_tile_cache *tc = softpipe->tex_cache[sh][i];
           if (tc && tc->texture) {
              struct softpipe_resource *spt = softpipe_resource(tc->texture);
+--- a/gallium/drivers/softpipe/sp_state_shader.c
++++ b/gallium/drivers/softpipe/sp_state_shader.c
+@@ -347,15 +347,12 @@
+ 
+    assert(shader < PIPE_SHADER_TYPES);
+ 
+-   if (cb && cb->user_buffer) {
+-      constants = softpipe_user_buffer_create(pipe->screen,
+-                                              (void *) cb->user_buffer,
+-                                              cb->buffer_size,
+-                                              PIPE_BIND_CONSTANT_BUFFER);
+-   }
+-
++   /* A user buffer is already borrowed until the next binding. A
++    * temporary softpipe resource only wraps the pointer. Keep the
++    * flush, reference transition and dirty bit even for reused memory. */
+    size = cb ? cb->buffer_size : 0;
+-   data = constants ? softpipe_resource_data(constants) : NULL;
++   data = constants ? softpipe_resource_data(constants) :
++          cb ? cb->user_buffer : NULL;
+    if (data)
+       data = (const char *) data + cb->buffer_offset;
+ 
+@@ -372,10 +369,6 @@
+    softpipe->const_buffer_size[shader][index] = size;
+ 
+    softpipe->dirty |= SP_NEW_CONSTANTS;
+-
+-   if (cb && cb->user_buffer) {
+-      pipe_resource_reference(&constants, NULL);
+-   }
+ }
+ 
+ static void *

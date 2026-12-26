@@ -412,7 +412,7 @@ testing.
 
 The emulated Octane/R10000 boots its IP30 kernel and brings up full-screen
 xdm and 4Dwm on Solid IMPACT and High IMPACT. Its disk layout requires the
-ELF64 `ip30boot` loader. The [private Octane disks](results/2026-12-20-octane-raster.md#try-it)
+ELF64 `ip30boot` loader. The [private Octane disks](results/2026-12-21-octane-submit.md#try-it)
 use IMPACT for eligible indirect GLX windows and [HQ4 DMA](results/2026-12-18-octane-uploads.md)
 for larger mixed-colour updates. To try 3D, boot either disk with its
 matching IRIS launcher and open **Icon Catalog → Demos → maze**.
@@ -422,7 +422,10 @@ software. To try the original IRIX display brightness on either board,
 run `/usr/X11R7/bin/xgamma -gamma 1.7` in winterm. This affects the whole
 display. Use `-gamma 1.0` to restore the default.
 The [lab instructions](../lab/impact-glx/README.md)
-cover staging the additional SGI demos from the owner's discs.
+cover staging the additional SGI demos from the owner's discs. The
+Octane launcher selects a local X connection for these demos when the
+desktop user can open it. For the previous loopback behaviour, run
+`XIRI_GLX_KEEP_DISPLAY=1 /emul/irix/usr/demos/xiri/OctaneIntro` in winterm.
 Both images retain
 [SGI Clock, Screen Saver and shutdown](results/2026-12-18-octane-session.md)
 and an empty CD-ROM drive at external SCSI ID 6.

@@ -1,6 +1,7 @@
 /* Indirect GLX. Check the visible window and the deferred Mesa image separately. */
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include <GL/glx.h>
 #include <X11/Xutil.h>
 
@@ -580,8 +581,9 @@ object_draw(GLuint id, GLboolean both, unsigned angle)
     glDisable(GL_LIGHTING);
 }
 
-/* The first two rows miss all centres along Y or X. The other rows
+/* The first two rows miss all centres along Y or X. The next two rows
  * cover one centre per triangle, including a strip just 1/32 pixel wide.
+ * The last row misses diagonally even though both axes straddle a centre.
  * A missing or extra submission changes the kernel's lit count. Verify
  * the visible pixels as well as deferred colour and depth. */
 static void
@@ -593,15 +595,19 @@ centres(Display *d, Window win, FILE *out)
         exit(1);
     glNewList(id, GL_COMPILE);
     glBegin(GL_TRIANGLES);
-    for (unsigned i = 0; i < 4; ++i) {
+    for (unsigned i = 0; i < 5; ++i) {
         for (unsigned j = 0; j < 32; ++j) {
             ++submitted;
             const GLfloat x = 4.5f + 8*j, y = 40.5f + 32*i;
             const GLfloat centre = i == 1 ? x - .25f : x;
             const GLfloat half = i == 1 ? .125f : i == 3 ? 1.f/64 : .375f;
             for (unsigned k = 0; k < 3; ++k) {
-                const GLfloat u = centre + (k == 0 ? -half : k == 1 ? half : 0);
-                const GLfloat v = y + (k == 2 ? (i ? .375f : -.125f) : -.375f);
+                GLfloat u = centre + (k == 0 ? -half : k == 1 ? half : 0);
+                GLfloat v = y + (k == 2 ? (i ? .375f : -.125f) : -.375f);
+                if (i == 4) {
+                    u = x - .625f + (k == 1);
+                    v = y - .625f + (k == 2);
+                }
                 glNormal3f(0, 0, 1);
                 glVertex3f(u * (2.f/W) - 1, v * (2.f/H) - 1, 0);
             }
@@ -860,6 +866,14 @@ objects(Display *d, XVisualInfo *v, GLXContext ctx, Window win, Colormap map)
     /* Force deferred Mesa replay with the list deleted and a different
      * model-view matrix and light. Check both colour and depth. */
     const GLuint single = object_list(GL_FALSE), both = object_list(GL_TRUE);
+    /* Switch between two specialized programs and the interpreter.
+     * The same program gets a different matrix on each return. */
+    for (unsigned i = 0; i < 9; ++i) {
+        glLightModeli(GL_LIGHT_MODEL_LOCAL_VIEWER, i % 3 == 1);
+        object_draw(i % 3 == 2 ? both : single, i % 3 == 2, i * 7);
+        readback(f);
+    }
+    glLightModeli(GL_LIGHT_MODEL_LOCAL_VIEWER, GL_FALSE);
     for (unsigned i = 0; i < 2; ++i) {
         object_draw(i ? both : single, i, 19);
         glDeleteLists(i ? both : single, 1);
@@ -943,6 +957,29 @@ objects(Display *d, XVisualInfo *v, GLXContext ctx, Window win, Colormap map)
     return fclose(f) != 0;
 }
 
+static int
+disconnect_client(Display *d, GLXContext ctx, Window win)
+{
+    /* The tag remains usable until MakeCurrent changes it, even when
+     * an explicit destroy has already made the XID invalid. */
+    if (getenv("XIRI_DELETE_CURRENT"))
+        glXDestroyContext(d, ctx);
+    glDrawBuffer(GL_BACK);
+    glClearColor(0, 1, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    GLubyte pixel[4] = {0};
+    glReadBuffer(GL_BACK);
+    glReadPixels(1, 1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    if (glGetError() || pixel[0] || pixel[1] != 255 || pixel[2])
+        return 1;
+    glXSwapBuffers(d, win);
+    glFinish();
+    XSync(d, False);
+
+    /* Model a client going away without detaching the current context. */
+    _exit(0);
+}
+
 int
 main(void)
 {
@@ -957,6 +994,8 @@ main(void)
     Colormap map = XCreateColormap(d, root, v->visual, AllocNone);
     GLXContext ctx = new_context(d, v, NULL);
     Window win = drawable(d, v, ctx, map, None);
+    if (getenv("XIRI_DISCONNECT_PROBE"))
+        return disconnect_client(d, ctx, win);
     if (getenv("XIRI_OBJECT_PROBE")) {
         glViewport(0, 0, W, H);
         return objects(d, v, ctx, win, map);

@@ -172,11 +172,12 @@ def check(lab, ci, out, observer=None, board=None):
                            sample_triangles=centres, mapped_triangles=int(mapped[1]),
                            strip_triangles=int(strips[1]))
     lit, retained = map(int, wait(r'IMPACT_OBJECTS (\d+) (\d+)').groups())
-    # Two untextured meshes and 64 of the 128 subpixel triangles run
+    # Two untextured meshes and 64 of the 160 subpixel triangles run
     # everywhere. High adds six textured meshes with one complete reuse.
     expected_objects = (8 * 216 + 64, 1) if board == 'highimpact' else (2 * 216 + 64, 0)
     if (lit, retained) != expected_objects:
         raise ValueError(f'{board} drew {lit} lit triangles, retained {retained} sets')
+    wait('IMPACT_DISCONNECT_PASS')
     wait('IMPACT_READBACK_PASS')
     digests = dict(re.findall(r'SHA256 \(([^)]+)\) = ([a-f0-9]{64})',
                               lab.serial_text()[start:lab.offset]))
@@ -213,7 +214,7 @@ def check(lab, ci, out, observer=None, board=None):
         motion['transfers'] = dict(frames=frames, deferred=deferred,
                                    superseded=superseded, downloads=downloads, faults=faults)
     return dict(readbacks=digests, stages=STAGES, blended=blended, textured=textured,
-                lit_triangles=lit, retained_sets=retained,
+                lit_triangles=lit, retained_sets=retained, disconnected_clients=10,
                 gamma_entries=256, lighting_programs=6,
                 packed_swaps=int(packed[1]), packed_software=int(packed[2]),
                 gears_swaps=int(counts[1]),

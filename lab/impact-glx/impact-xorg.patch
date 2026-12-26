@@ -229,3 +229,34 @@
  	pc += cmdlen;
  	left -= cmdlen;
  	commandsDone++;
+--- a/glx/glxext.c
++++ b/glx/glxext.c
+@@ -96,17 +96,20 @@
+ }
+ 
+ /*
+-** This procedure is called when the client who created the context goes
+-** away OR when glXDestroyContext is called.  In either case, all we do is
+-** flag that the ID is no longer valid, and (maybe) free the context.
+-** use.
+-*/
++ * DestroyContext already defers removing a current context's XID until
++ * StopUsingContext. Once the resource itself goes away there is no tag
++ * left to release it. On disconnect this can happen before DrawableGone,
++ * so drop the binding here while both the context and drawable are live.
++ */
+ static int ContextGone(__GLXcontext* cx, XID id)
+ {
+     cx->idExists = GL_FALSE;
+-    if (!cx->isCurrent) {
+-	__glXFreeContext(cx);
+-    }
++    if (cx->isCurrent) {
++        if (!cx->isDirect && cx->loseCurrent)
++            (*cx->loseCurrent)(cx);
++        cx->isCurrent = GL_FALSE;
++    }
++    __glXFreeContext(cx);
+ 
+     return True;
+ }

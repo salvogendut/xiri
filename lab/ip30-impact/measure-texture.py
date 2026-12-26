@@ -204,7 +204,46 @@ def shuttle_poses(guest, snapshot, ox, oy):
     return dict(pose_rgb_sha256=images, steps=steps)
 
 
-def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False):
+def demo_display(guest, name):
+    """Check the launched demo after timing. Return only the display type."""
+    program = {'OctaneIntro': 'octane_intro', 'Shuttle': 'shuttle'}[name]
+    value = guest.read_text(
+        "ps axeww -o pid,ucomm,command | awk "
+        f"""'$2 == "{program}" {{ for (i=3; i<=NF; i++) {{
+            if ($i == "DISPLAY=unix:0") print "unix"
+            if ($i == "DISPLAY=127.0.0.1:0" || $i == "DISPLAY=127.0.0.1:0.0") print "loopback"
+        }} }}'""").strip()
+    return value if value in ('unix', 'loopback') else 'unknown'
+
+
+def xorg_memory(guest):
+    line = guest.read_text(
+        """ps -axww -o pid,ucomm,vsz,rss | awk '$2 == "Xorg" {print $1, $3, $4}'""")
+    pid, size, rss = map(int, line.split())
+    return dict(pid=pid, virtual_kib=size, resident_kib=rss)
+
+
+def reopen_intro(guest, out, x, y, position, stock, count):
+    """Model loss of a GLX client while its context is still current."""
+    initial = xorg_memory(guest)
+    runs = {}
+    for trial in range(1, count + 1):
+        key = f'OctaneIntro-{trial:02d}'
+        folder = out/key
+        folder.mkdir()
+        run = measure_scene(guest, folder, None, 'OctaneIntro', x, y, position,
+                            stock, disconnect=True)
+        guest.wait_for("! pgrep -u xiritest '^octane_intro$'", 30)
+        run['closed'] = xorg_memory(guest)
+        if any(run[state]['pid'] != initial['pid'] for state in ('open', 'closed')):
+            raise ValueError(f'Xorg restarted during {key}')
+        runs[key] = run
+        print(key, run['display'], run['closed'], flush=True)
+    return dict(initial=initial, scenes=runs)
+
+
+def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False, *,
+                  disconnect=False):
     click(guest, x+742, y-13)
     dx, dy = position
     click(guest, x+dx, y+dy, 2)
@@ -233,7 +272,11 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
             raise TimeoutError(f'{name} never displayed its model')
         time.sleep(.5)
     before = counters(guest)
-    if poses:
+    if disconnect:
+        motion = {'open': xorg_memory(guest)}
+        time.sleep(2)
+        motion['changed_pixels'] = check_motion(name, initial, snapshot('after'), left, top)
+    elif poses:
         motion = shuttle_poses(guest, snapshot, ox, oy)
     else:
         trace = out / f'{name}.trace'
@@ -252,17 +295,18 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
             guest.lab.outside = outside_drag(guest, out, observer, left, top)
     if stock and any(delta.values()):
         raise ValueError(f'unexpected GE usage with stock Mesa: {delta}')
-    if not poses:
+    if not poses and not disconnect:
         motion = visible_rgb(trace, seconds=SAMPLE, minimum=0, warmup=WARMUP, report_span=True)
         changed = check_motion(name, initial, final, left, top, motion['channel_span'])
         motion.update(events=events, warmup_seconds=WARMUP, changed_pixels=changed)
+    motion['display'] = demo_display(guest, name)
     guest.command(f'xkill -id {client} && xdpyinfo >/dev/null')
     guest.wait_for(f'! xwininfo -id {client} >/dev/null 2>&1', 35)
     time.sleep(2)
     return dict(origin=[left, top], region=[ox, oy], ge=delta, **motion)
 
 
-def exercise(lab, out, record, observer, stock, scenes=(), poses=False):
+def exercise(lab, out, record, observer, stock, scenes=(), poses=False, reopens=None):
     lab.start(boot=False)
     lab.wait('Starting xdm.', 360)
     if stock:
@@ -283,7 +327,10 @@ def exercise(lab, out, record, observer, stock, scenes=(), poses=False):
     click(guest, x+420, y+461)
     guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: Demos"', 60)
     time.sleep(3)
-    if scenes:
+    if reopens:
+        position = catalog(record['components'])['OctaneIntro']
+        result = reopen_intro(guest, out, x, y, position, stock, reopens)
+    elif scenes:
         positions = catalog(record['components'])
         result = {'scenes': {name: measure_scene(guest, out, observer, name, x, y,
                                                   positions[name], stock, poses)
@@ -320,9 +367,11 @@ def measure_texture(guest, out, record, observer, stock, x, y):
     return dict(origin=[left, top], **delta, **result)
 
 
-def check_scene_counters(result, require_ge):
+def check_scene_counters(result, require_ge, require_local=False):
     """Keep earlier software-only demo disks usable as comparison runs."""
     for name, scene in result['scenes'].items():
+        if require_local and scene.get('display') != 'unix':
+            raise ValueError(f'{name} did not select the local display')
         delta = scene['ge']
         if result['board'] == 'solidimpact' and delta['textured']:
             raise ValueError(f'{name} submitted textures without TRAM: {delta}')
@@ -378,11 +427,15 @@ def main():
     parser.add_argument('--stock', action='store_true', help='restart xdm with stock Mesa')
     parser.add_argument('--require-ge', action='store_true',
                         help='require textured and blended hardware draws in each selected Octane demo')
+    parser.add_argument('--require-local', action='store_true',
+                        help='require each selected Octane demo to use DISPLAY=unix:0')
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--octane-scenes', action='store_true',
                            help='time Shuttle and OctaneIntro in place of Inventor texture')
     selection.add_argument('--scene', choices=OCTANE_SCENES,
                            help='time one Octane demo on a fresh desktop')
+    selection.add_argument('--reopen-intro', type=int, metavar='COUNT',
+                           help='check repeated Icon Catalog launches in one Xorg session')
     selection.add_argument('--shuttle-poses', action='store_true',
                            help='record exact interior pixels at fixed Shuttle positions')
     parser.add_argument('--board', choices=BOARDS,
@@ -421,6 +474,12 @@ def main():
         scenes = (args.scene,)
     if args.shuttle_poses:
         scenes = ('Shuttle',)
+    if args.reopen_intro is not None:
+        if args.reopen_intro < 2:
+            parser.error('--reopen-intro needs at least two launches')
+        scenes = ('OctaneIntro',)
+    if args.require_local and not scenes:
+        parser.error('--require-local needs an Octane scene')
     if args.require_ge and (not scenes or args.stock or
                             (args.board or record['board']) != 'highimpact'):
         parser.error('--require-ge needs an Octane scene and accelerated High IMPACT')
@@ -448,7 +507,8 @@ def main():
         lab.drag_outside = args.drag_outside
     try:
         active = dict(record, board=args.board or record['board'])
-        result = exercise(lab, out, active, args.observer, args.stock, scenes, args.shuttle_poses)
+        result = exercise(lab, out, active, args.observer, args.stock, scenes,
+                          args.shuttle_poses, args.reopen_intro)
         result['default_board'] = record['board']
         if args.cursor_motion:
             result['cursor'] = lab.cursor_results
@@ -469,7 +529,7 @@ def main():
     if args.require_resident:
         check_resident(result['scenes'])
     if scenes:
-        check_scene_counters(result, args.require_ge)
+        check_scene_counters(result, args.require_ge, args.require_local)
     (out/'result.json').write_text(json.dumps(result, indent=2) + '\n')
     print(result)
 

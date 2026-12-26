@@ -84,6 +84,19 @@ desktop tests use the pinned accelerated Newport build at `0bc52567`.
 
 ## Octane integration
 
+The [December 21 Octane disks](results/2026-12-21-octane-submit.md#try-it)
+use Xiri `b898a6c2` and the IRIX module from
+[NetBSD PR 31](https://github.com/salvogendut/NetBSD-xiri/pull/31)
+at `4fb6643ced2`, based on `a56d503e9ec`. They keep the previous IP30
+kernel, Xorg executable and wsfb driver. The local stream settings apply
+to the IRIX module. The private Mesa, GLX and catalog launcher changes
+are confined to the Octane lab. The [measurement record](results/2026-12-21-octane-submit.json)
+identifies the executable inputs and both disks. The December 21 fetch
+of `techomancer/iris` confirmed `6fdbccc3`, already included in
+[IRIS PR 22](https://github.com/salvogendut/iris/pull/22) at `54a7fb22`.
+The original IRIX and XiriBSD timing runs use the same earlier IRIS
+build at `6377124f`.
+
 The [next pair of Octane disks](results/2026-12-20-octane-raster.md#try-it)
 keeps the kernel, module, Xorg server and wsfb driver from the lighting
 tests below. Xiri `545aaf3e` updates the private GLX and Mesa modules

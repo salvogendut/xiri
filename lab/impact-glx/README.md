@@ -6,6 +6,8 @@ the server side of indirect GLX. The renderer submits eligible triangles
 through the emulated Octane's HQ4 interface. This is specific to the
 single-CPU IRIS Octane and its Solid and High IMPACT models.
 
+[Latest private disks, local display selection and repeat launches](../../docs/results/2026-12-21-octane-submit.md)
+
 [Shuttle and OctaneIntro timings and test disks](../../docs/results/2026-12-20-octane-raster.md)
  · [Strip grouping and clear costs](../../docs/results/2026-12-20-octane-motion.md)
  · [Scene submission and gamma](../../docs/results/2026-12-20-octane-pipeline.md)
@@ -113,12 +115,22 @@ require actual board replays.
 The object test changes the lighting between draws, deletes a display
 list, switches drawables and changes texture data and filtering. It
 compares displayed samples with the CPU reference and checks a full
-software readback in `objects.bin`. A separate mesh has 128 triangles.
-Exactly 64 cover a sample centre, some just 1/32 pixel wide. Read the
+software readback in `objects.bin`. It also switches repeatedly between
+two specialised vertex programs and the interpreter with new matrices.
+A separate mesh has 160 triangles. Exactly 64 cover a sample centre,
+some just 1/32 pixel wide. The last 32 miss diagonally even though the
+bounds in both directions contain a sample centre. Read the
 displayed image first, since reading the back buffer gives up private
 storage. Expect 496 lit triangles on Solid and 1,792 on High including
 these 64. High must retain one complete texture set across swaps.
 A displaced set must reload.
+
+The disconnect test starts ten clients. Each reads a green pixel back,
+swaps and exits while its GLX context is current. Every other client
+destroys its context before drawing, so the current tag must remain
+usable until the connection closes. Look for `IMPACT_DISCONNECT_PASS`.
+The private Xorg module releases the binding when the server removes
+the context resource, including when that happens before the drawable.
 
 The [native presentation test](../ip30-impact/present.c) checks every
 displayed pixel against the mapped framebuffer. On High IMPACT it packs
@@ -192,6 +204,24 @@ Octane disc they use 101 files each. The lab installs catalog links
 and a native [launcher](launch-demo.c) that sets the working directory
 and runs each SGI executable as the desktop user. The SGI executables,
 data, fonts and license file stay on private media.
+
+For a local Xiri xdm session on `127.0.0.1:0` or `127.0.0.1:0.0`, the
+launcher opens `unix/:0` using NetBSD Xlib and the current user's X
+authority. If that succeeds it closes the connection and sets
+`DISPLAY=unix:0` for the SGI executable. These two X libraries use
+different names for the same socket. A failed open, a different display, a session without
+`XIRI_SESSION_DIR` or a set `XIRI_GLX_KEEP_DISPLAY` preserves `DISPLAY`.
+The rest of the desktop keeps its existing connection. For a loopback
+comparison from a fresh winterm run the following command.
+
+```sh
+XIRI_GLX_KEEP_DISPLAY=1 /emul/irix/usr/demos/xiri/OctaneIntro
+```
+
+The matching `compat_irix_o32` module requests 128 KiB per direction on
+new local IRIX streams. The [socket probes](../irix-browser-network/)
+check the values against the original systems. No system-wide tuning
+is needed.
 
 ## Make a private test disk
 
@@ -327,6 +357,20 @@ older builds that rendered Shuttle in software. Add `--stock` to check
 that the same scenes still move with zero GE submissions. On Solid
 IMPACT the textured triangle counter must always stay at zero.
 
+For these disks, add `--require-local` to check the display selected
+by each client that Icon Catalog launched. The check runs after timing
+and records only the display type. Leave that flag off to compare older
+disks or the TCP fallback.
+
+On High IMPACT, replace `--octane-scenes` with
+`--reopen-intro 24 --require-ge --require-local` to test how Xorg
+handles disconnected GLX clients. In a single login the test opens
+OctaneIntro from Icon Catalog, checks for rotation, disconnects the
+client and waits for it to exit before repeating. The report includes
+Xorg's process ID, virtual size and resident memory in KiB before the
+first launch and with each window open and closed. A server restart
+fails the run.
+
 For a pixel comparison, replace `--octane-scenes` with
 `--shuttle-poses --require-ge` on each High IMPACT disk. Keep the
 board, gamma, emulator and mouse settings the same. Compare
@@ -385,9 +429,11 @@ python3 "$lab/compare-shuttle.py" "$work/control-poses" "$work/candidate-poses"
   these frames. It never uses the height hints to exclude pixels
   from the X server's copy. Mesa keeps the original shader parameters
   and triangle order for software replay, including obscured windows.
-  A [coverage check](impact-words.h) skips a lit triangle only if the
-  projected bounds miss all sample centres along at least one axis.
-  It requires matching matrix products and allows for board rounding.
+  The [coverage check](impact-words.h) bounds the possible sample
+  centres in both directions. It skips a lit triangle if that box is
+  empty or lies strictly outside one of its edges. Edge tests apply
+  only to small boxes. Matching matrix products, a 9/256 pixel margin
+  and keeping ties account for board rounding.
 * Unclipped, smoothly shaded textured strips and quads can share
   setup and a storage reservation. Each new strip resets winding and
   vertex reuse. If a triangle fails, softpipe resumes at that triangle.
@@ -427,6 +473,12 @@ python3 "$lab/compare-shuttle.py" "$work/control-poses" "$work/candidate-poses"
   early face rejection, the direct two-sided path and strip grouping.
   Use the material and pose tests to check those paths with auditing
   off. Leave it off for timing too.
+* Specialised programs use the current vertex inputs and constants
+  without rebinding the interpreter on every switch. Fallback, short
+  constant buffers and audit mode still bind the requested program.
+  Softpipe borrows caller-supplied constants directly for the lifetime
+  of the binding and retains references to actual resources. Updating
+  data at the same address still marks the binding dirty.
 * [impact-texture.h](impact-texture.h) matches specific fixed-function
   shader instructions for REPLACE and MODULATE. Version 2 accepts two
   level-zero images up to 256×256. Version 3 accepts up to 32, with

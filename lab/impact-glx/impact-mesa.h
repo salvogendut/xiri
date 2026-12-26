@@ -1007,8 +1007,7 @@ sp_impact_objects(struct setup_context *s, const struct hq4_lighting *l,
       if (!both && (det < 0) != reverse)
          continue;
       if (test_samples &&
-          (impact_unsampled((*v[0])[1], (*v[1])[1], (*v[2])[1]) ||
-           impact_unsampled((*v[0])[0], (*v[1])[0], (*v[2])[0])) &&
+          impact_misses_samples(*v[0], *v[1], *v[2]) &&
           (*v[0])[3] <= 65536 && (*v[1])[3] <= 65536 && (*v[2])[3] <= 65536)
          continue;
       if (!setup_sort_vertices(s, det, v[0], v[1], v[2]))

@@ -33,6 +33,14 @@ check(uint32_t word)
         assert(word == bits(v < -1 ? -1 : (v > 1 ? 1 : v)));
 }
 
+static bool
+impact_unsampled(float a, float b, float c)
+{
+    int lo, hi;
+    return !impact_sample_bounds(impact_subpixel(a), impact_subpixel(b),
+                                 impact_subpixel(c), &lo, &hi);
+}
+
 static void
 check_centres(void)
 {
@@ -69,10 +77,51 @@ check_centres(void)
     }
 }
 
+static int
+offset(uint32_t *seed, unsigned radius)
+{
+    *seed = *seed * 1664525u + 1013904223u;
+    return (int)((*seed >> 8) % (2 * radius + 1)) - (int)radius;
+}
+
+static void
+check_triangles(void)
+{
+    /* Both axes straddle 0.5. Only the diagonal edge separates the
+     * triangle from that pixel. Reversing the winding changes nothing. */
+    const float a[] = {0, 0}, b[] = {.875f, 0}, c[] = {0, .875f};
+    const float d[] = {0, 1.125f}, e[] = {1, 0}, f[] = {0, 1};
+    const float far[] = {1280, 1024};
+    assert(impact_misses_samples(a, b, c));
+    assert(impact_misses_samples(b, a, c));
+    assert(!impact_misses_samples(a, e, f));
+    assert(!impact_misses_samples(a, b, d));
+    assert(!impact_misses_samples(far, b, c));
+
+    /* Place a sample at the centroid, on an edge or at a vertex, then
+     * perturb every coordinate independently by up to 1/32 pixel.
+     * Include thin slivers and both windings. */
+    uint32_t seed = 0xa0185u;
+    for (unsigned i = 0; i < 100000; ++i) {
+        float p[3][2];
+        for (int k = 0; k < 2; ++k) {
+            float centre = 5.5f + (i % (k ? 1014 : 1270));
+            int x = offset(&seed, 2048), y = offset(&seed, 2048);
+            int z = i % 3 == 0 ? -x - y : i % 3 == 1 ? -x : 0;
+            p[0][k] = centre + (x + offset(&seed, 32)) / 1024.f;
+            p[1][k] = centre + (y + offset(&seed, 32)) / 1024.f;
+            p[2][k] = centre + (z + offset(&seed, 32)) / 1024.f;
+        }
+        assert(!impact_misses_samples(p[0], p[1], p[2]));
+        assert(!impact_misses_samples(p[1], p[0], p[2]));
+    }
+}
+
 int
 main(void)
 {
     check_centres();
+    check_triangles();
     for (unsigned p = 0; p < 65536; ++p) {
         unsigned r = (p >> 8 & 15) * 17, g = (p >> 4 & 15) * 17, b = (p & 15) * 17;
         assert(impact_expand_rgb444(p) == (r << 24 | g << 16 | b << 8 | 255));
