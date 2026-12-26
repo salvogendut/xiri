@@ -375,6 +375,20 @@ Xorg's process ID, virtual size and resident memory in KiB before the
 first launch and with each window open and closed. A server restart
 fails the run.
 
+Use `--reopen-shuttle 20 --require-lists --require-local` for the
+larger model. Each launch gets 32 mouse movements with the button
+held. The test checks the image and compiled geometry reuse on every
+launch. For either demo, add `--max-closed-growth-mib 16` to fail
+if any post-exit RSS exceeds the pre-launch sample by more than
+16 MiB. Omit the limit to collect results on an older disk.
+
+The private GLX driver links the NetBSD base system's `libjemalloc`.
+After it destroys an IMPACT context it queues one request for the
+dispatch thread to return unused pages from its arena to NetBSD.
+The work runs after client teardown. Multiple destroys in the same
+pass share a request. Queue or allocator failures leave ordinary
+allocator reclamation in effect.
+
 For a pixel comparison, replace `--octane-scenes` with
 `--shuttle-poses --require-ge` on each High IMPACT disk. Keep the
 board, gamma, emulator and mouse settings the same. Compare

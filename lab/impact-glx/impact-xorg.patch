@@ -1,6 +1,14 @@
 --- a/glx/glxdriswrast.c
 +++ b/glx/glxdriswrast.c
-@@ -45,6 +45,7 @@
+@@ -32,6 +32,7 @@
+ #include <stdio.h>
+ #include <string.h>
+ #include <errno.h>
++#include <malloc.h>
+ #include <sys/time.h>
+ #include <dlfcn.h>
+ 
+@@ -45,6 +46,7 @@
  #include "os.h"
  
  #include "glxserver.h"
@@ -8,7 +16,7 @@
  #include "glxutil.h"
  #include "glxdricommon.h"
  
-@@ -70,6 +71,7 @@
+@@ -70,6 +72,7 @@
      __DRIscreen		*driScreen;
      void		*driver;
  
@@ -16,7 +24,43 @@
      const __DRIcoreExtension *core;
      const __DRIswrastExtension *swrast;
      const __DRIcopySubBufferExtension *copySubBuffer;
-@@ -351,7 +353,7 @@
+@@ -129,6 +132,26 @@
+ 	(*copySubBuffer->copySubBuffer)(private->driDrawable, x, y, w, h);
+ }
+ 
++/* Mesa can free tens of MiB at once. Xorg dispatches the remaining
++ * drawable destructors in the same pass, so wait for the next work
++ * queue drain. No client, context or drawable survives in this request. */
++static Bool trimQueued;
++
++static Bool
++impactTrim(ClientPtr client, pointer closure)
++{
++    unsigned arena;
++    size_t len = sizeof(arena);
++    char key[48];
++
++    trimQueued = FALSE;
++    if (mallctl("thread.arena", &arena, &len, NULL, 0) == 0) {
++        snprintf(key, sizeof(key), "arena.%u.purge", arena);
++        (void)mallctl(key, NULL, NULL, NULL, 0);
++    }
++    return TRUE;
++}
++
+ static void
+ __glXDRIcontextDestroy(__GLXcontext *baseContext)
+ {
+@@ -138,6 +161,8 @@
+     (*screen->core->destroyContext)(context->driContext);
+     __glXContextDestroy(&context->base);
+     free(context);
++    if (screen->stream && !trimQueued)
++        trimQueued = QueueWorkProc(impactTrim, NULL, NULL);
+ }
+ 
+ static int
+@@ -351,7 +376,7 @@
      DrawablePtr pDraw = drawable->base.pDraw;
  
      *x = pDraw->x;
@@ -25,7 +69,7 @@
      *w = pDraw->width;
      *h = pDraw->height;
  }
-@@ -380,6 +382,9 @@
+@@ -380,6 +405,9 @@
  
      gc->ops->PutImage(pDraw, gc, pDraw->depth,
  		      x, y, w, h, 0, ZPixmap, data);
@@ -35,7 +79,7 @@
  }
  
  static void
-@@ -402,12 +407,57 @@
+@@ -401,12 +429,57 @@
      swrastGetImage
  };
  
@@ -93,7 +137,7 @@
  static void
  initializeExtensions(__GLXDRIscreen *screen)
  {
-@@ -417,6 +467,9 @@
+@@ -416,6 +489,9 @@
      extensions = screen->core->getExtensions(screen->driScreen);
  
      for (i = 0; extensions[i]; i++) {
@@ -103,7 +147,7 @@
  #ifdef __DRI_COPY_SUB_BUFFER
  	if (strcmp(extensions[i]->name, __DRI_COPY_SUB_BUFFER) == 0) {
  	    screen->copySubBuffer =
-@@ -458,8 +511,14 @@
+@@ -457,8 +533,14 @@
      screen->base.swapInterval   = NULL;
      screen->base.pScreen       = pScreen;
  
@@ -120,7 +164,7 @@
  
      screen->driver = dlopen(filename, RTLD_LAZY | RTLD_LOCAL);
      if (screen->driver == NULL) {
-@@ -494,7 +553,7 @@
+@@ -493,7 +575,7 @@
  
      screen->driScreen =
  	(*screen->swrast->createNewScreen)(pScreen->myNum,
@@ -129,7 +173,7 @@
  					   &driConfigs,
  					   screen);
  
-@@ -532,7 +591,7 @@
+@@ -531,7 +613,7 @@
      return NULL;
  }
  

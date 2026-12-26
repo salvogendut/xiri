@@ -455,7 +455,7 @@ class GraphicsDisplayTests(unittest.TestCase):
 
     def test_repeat_intro_rejects_an_xorg_restart_and_keeps_each_result(self):
         timing = self.timing()
-        reopen = timing['reopen_intro']
+        reopen = timing['reopen_demo']
         guest = Mock()
         memory = '4 67840 45670'
         guest.read_text.side_effect = [memory] * 3 + ['8 67840 45670']
@@ -463,12 +463,62 @@ class GraphicsDisplayTests(unittest.TestCase):
         with TemporaryDirectory() as work, patch.dict(
                 reopen.__globals__, measure_scene=Mock(side_effect=lambda *a, **k: run.copy())), \
                 patch('builtins.print'):
-            result = reopen(guest, Path(work), 0, 0, (0, 0), False, 2)
+            result = reopen(guest, Path(work), 0, 0, (0, 0), False, 2, 'OctaneIntro')
             self.assertEqual(list(result['scenes']), ['OctaneIntro-01', 'OctaneIntro-02'])
             self.assertEqual(result['scenes']['OctaneIntro-02']['closed']['virtual_kib'], 67840)
             with self.assertRaisesRegex(ValueError, 'Xorg restarted'):
                 guest.read_text.side_effect = [memory, '8 67840 45670']
-                reopen(guest, Path(work)/'OctaneIntro-01', 0, 0, (0, 0), False, 2)
+                reopen(guest, Path(work)/'OctaneIntro-01', 0, 0, (0, 0), False, 2, 'OctaneIntro')
+
+    def test_repeated_shuttle_uses_its_own_window_and_process(self):
+        reopen = self.timing()['reopen_demo']
+        guest = Mock()
+        guest.read_text.return_value = '7 57000 32840'
+        def draw(*args, **kwargs):
+            self.assertEqual(args[3], 'Shuttle')
+            self.assertTrue(kwargs['disconnect'])
+            return dict(open=dict(pid=7), display='unix')
+        with TemporaryDirectory() as work, patch.dict(
+                reopen.__globals__, measure_scene=draw), patch('builtins.print'):
+            result = reopen(guest, Path(work), 0, 0, (0, 0), False, 2, 'Shuttle')
+        self.assertEqual(list(result['scenes']), ['Shuttle-01', 'Shuttle-02'])
+        guest.wait_for.assert_called_with("! pgrep -u xiritest '^shuttle$'", 30)
+
+    def test_every_shuttle_launch_must_use_lists_when_requested(self):
+        check = self.timing()['check_scene_counters']
+        ge = dict(frames=20, triangles=24000, blended=12, textured=1722,
+                  builds=3, plays=17, listed=1024, lit=2048)
+        scenes = {f'Shuttle-{i:02}': dict(ge=ge.copy()) for i in range(1, 4)}
+        result = dict(board='highimpact', scenes=scenes)
+        check(result, True, require_lists=True)
+        scenes['Shuttle-02']['ge']['plays'] = 1
+        with self.assertRaisesRegex(ValueError, 'compiled geometry'):
+            check(result, True, require_lists=True)
+        check(result, True)
+        scenes['Shuttle-02']['ge']['lit'] = 0
+        with self.assertRaisesRegex(ValueError, 'Shuttle-02.*lighting'):
+            check(result, True)
+
+    def test_closed_rss_uses_baseline_and_checks_intermediate_peaks(self):
+        check = self.timing()['check_closed_rss']
+        result = dict(initial=dict(resident_kib=32000), scenes={
+            'Shuttle-01': dict(open=dict(resident_kib=90000), closed=dict(resident_kib=33024)),
+            'Shuttle-02': dict(open=dict(resident_kib=90000), closed=dict(resident_kib=32000))})
+        check(result, 1)
+        result['scenes']['Shuttle-01']['closed']['resident_kib'] += 1
+        with self.assertRaisesRegex(ValueError, '1025 KiB.*Shuttle-01'):
+            check(result, 1)
+
+    def test_shuttle_drag_releases_button_on_error(self):
+        drag = self.timing()['shuttle_drag']
+        guest = Mock()
+        with patch('time.sleep'):
+            drag(guest)
+            self.assertEqual(guest.monitor.call_count, 34)
+            guest.monitor.side_effect = [None, RuntimeError('interrupted'), None]
+            with self.assertRaisesRegex(RuntimeError, 'interrupted'):
+                drag(guest)
+        guest.monitor.assert_called_with('ps2 mouse 0 0 0')
 
     def test_scene_acceleration_is_checked_per_demo(self):
         check = self.timing()['check_scene_counters']
