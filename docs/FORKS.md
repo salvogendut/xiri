@@ -164,6 +164,18 @@ at `51eaa1a6044`. The December 21 recheck of `techomancer/iris` found
 Vulkan comparisons and `6377124f` for the native and three-boot checks.
 The geometry changes require no additional emulator patch.
 
+The [December 21 Octane motion checks](results/2026-12-21-octane-motion.md)
+started at Xiri `3bc440c2` and NetBSD `4279edb6`. A fresh check of
+[IRIS upstream](https://github.com/techomancer/iris/commit/6fdbccc3275e6532fbc7ee1d7e70e79a2e77b249)
+found the same `6fdbccc3` already included in
+[IRIS PR 22](https://github.com/salvogendut/iris/pull/22) at `54a7fb22`.
+That emulator ran both XiriBSD and the original IRIX 6.5.30f control.
+The standalone and combined Mesa checks on `6377124f` matched all ten
+stock Mesa readbacks on both boards. The paired desktops keep the local
+transport from [Xiri PR 44](https://github.com/salvogendut/xiri/pull/44)
+and [NetBSD PR 31](https://github.com/salvogendut/NetBSD-xiri/pull/31).
+No further emulator integration was needed.
+
 ## IRIS upstream updates
 
 The December 20 desktop lighting cycle rechecked

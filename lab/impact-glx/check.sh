@@ -141,7 +141,7 @@ for mode in stock legacy impact; do
         echo IMPACT_LIGHTING_PASS
         for path in 'cull ' 'face batch 0 ' 'face batch 1 ' 'strip group ' \
                     'strip restart active' 'shared strip setup active' \
-                    'shared quad setup active'; do
+                    'two-light strips active' 'shared quad setup active'; do
             grep -q "IMPACT GLX $path" server.out || {
                 echo "Missing IMPACT GLX $path"
                 grep 'IMPACT GLX' server.out

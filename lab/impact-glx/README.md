@@ -393,6 +393,24 @@ RGB level. Both modes report the number of differing pixels per view.
 python3 "$lab/compare-shuttle.py" "$work/control-poses" "$work/candidate-poses"
 ```
 
+### Comparing Shuttle gestures
+
+When comparing Shuttle builds, keep the same gesture on each disk.
+The default `--shuttle-path sweep` moves 48 pixels each way, reversing
+twice per second. `--shuttle-path slow` covers the same distance at half
+speed. `--shuttle-path orbit` traces a 15-pixel-radius circle each
+second. The circle keeps the model moving through a change in direction.
+Use it as a control for the [repeated views during horizontal drags](../../docs/results/2026-12-21-octane-motion.md#why-shuttle-sometimes-appears-to-pause).
+All three keep the pointer outside the observer. The menu and mouse
+actions in the desktop are unchanged.
+
+Each timed scene reports `gaps` when two or more changes were confirmed.
+Intervals run from the confirming sample of one change to the confirming
+sample of the next. The median, nearest-rank 95th percentile and maximum
+are in milliseconds. `over_250ms_end_us` gives the end of each interval
+longer than 250 ms, in microseconds from the start of the timed sample.
+The incomplete intervals at both ends are excluded.
+
 ## Rendering and fallback
 
 * [The private GLX decoder](impact-dispatch.h) handles native-order
@@ -515,6 +533,35 @@ python3 "$lab/compare-shuttle.py" "$work/control-poses" "$work/candidate-poses"
   restores the desktop outside the window and switches the visible
   page. No GLX client can program DMA or map registers through this
   interface.
+
+### Preparing textured strips
+
+For the matched two-directional-light program with a fixed viewer, vertex
+colour depends on the normal alone within one draw. The private Octane
+driver keeps 1,024 indices on the stack for the current batch. A hash hit
+requires matching all three original normal words. Reuse the projected
+position only when the XYZ words also match. Each corner keeps its own
+texture coordinates, even at a seam. A collision, a new normal or a
+different position recomputes the affected values. A clipped vertex
+returns the batch to the normal path. No new state survives the draw.
+
+`check.sh` requires the driver to report that it actually took this path.
+It compares the same material tests, including a mid-strip rejection,
+against stock Mesa. The [desktop measurements](../../docs/results/2026-12-21-octane-motion.md)
+separate this change from the earlier cross-frame mesh experiment.
+
+Inside a validated group, the first accepted textured triangle acquires
+the image. The other triangles use that reference until the end of the
+group. In a quad, (0,1,3) and (1,2,3) share two packed corners. If the
+first half is culled, the second has to pack all three. Any triangle
+that fails a check still takes the existing fallback. The motion test
+collapses each half in turn, including the first face in the list, then
+replays the list after changing the texture filter.
+
+Mesa still flushes the draw pipeline normally between display-list
+state changes. A [shortcut for an empty pipeline](../../docs/results/2026-12-21-octane-motion.md#display-list-playback)
+saved time in an instrumented driver, but slowed Shuttle on both
+desktop comparisons. It was removed before qualification.
 
 ### Submitting lit triangles
 

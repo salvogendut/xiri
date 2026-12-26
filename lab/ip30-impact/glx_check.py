@@ -3,6 +3,7 @@ import json
 import re
 import subprocess
 import time
+from statistics import median
 
 from PIL import Image, ImageChops
 
@@ -41,7 +42,10 @@ def visible_gears(path):
 
 
 def visible_rgb(path, *, seconds, minimum, warmup=0, report_span=False):
-    """Count RGB images that survive two host polls after the warmup."""
+    """Count RGB images that survive two host polls after the warmup.
+
+    For the Octane scenes, also report colour span and time between changes.
+    """
     lines = path.read_text().splitlines()
     if not lines or lines[0] != 'us hash red green blue':
         raise ValueError('expected an observe-window --gears trace')
@@ -49,6 +53,7 @@ def visible_rgb(path, *, seconds, minimum, warmup=0, report_span=False):
     stop = start + seconds * 1_000_000
     last_time, previous, stable = -1, None, None
     samples = changes = 0
+    times = []
     low, high = [150**2]*3, [0]*3
     for line in lines[1:]:
         stamp, digest, *channels = line.split()
@@ -66,18 +71,29 @@ def visible_rgb(path, *, seconds, minimum, warmup=0, report_span=False):
             raise ValueError(f'partial or missing RGB model at {t} us')
         if digest == previous and stable != digest:
             changes += stable is not None
-            stable = digest
             if report_span:
+                if stable is not None:
+                    times.append(t - start)
                 # The change in any one colour count is a lower bound on
                 # the number of sampled pixels that changed classification.
                 for i, count in enumerate(counts):
                     low[i] = min(low[i], count)
                     high[i] = max(high[i], count)
+            stable = digest
         samples += 1
         previous = digest
     if not changes or last_time < stop:
         raise ValueError(f'need {seconds} seconds of visible motion')
     result = dict(changes=changes, seconds=seconds, samples=samples, visible_fps=changes/seconds)
+    # Only use gaps between two confirmed changes. The first and last
+    # partial intervals cannot be timed from this observation.
+    if report_span and len(times) > 1:
+        intervals = [(b-a, b) for a, b in zip(times, times[1:])]
+        ordered = sorted(elapsed for elapsed, _ in intervals)
+        result['gaps'] = dict(count=len(ordered), median_ms=median(ordered)/1000,
+                              p95_ms=ordered[(95*len(ordered)-1)//100]/1000,
+                              longest_ms=ordered[-1]/1000,
+                              over_250ms_end_us=[end for dt, end in intervals if dt > 250000])
     if report_span:
         result['channel_span'] = max(b-a for a, b in zip(low, high))
     return result

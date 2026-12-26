@@ -574,11 +574,16 @@ impact_begin(struct setup_context *s, const float **uniform, int *coord,
    return batch;
 }
 
-/* reuse is zero for a fresh triangle, one for an odd continuation
- * and two for an even one. Only the strip walker can prove reuse. */
+/* Only the array walkers can prove that the previous triangle belongs
+ * to this draw. Across a culled face we can keep its texture alone. */
+enum impact_reuse {
+   IMPACT_NEW_DRAW, IMPACT_SAME_IMAGE, IMPACT_STRIP_ODD, IMPACT_STRIP_EVEN,
+   IMPACT_QUAD_SECOND
+};
+
 static ALWAYS_INLINE bool
 impact_append(struct setup_context *s, struct impact_batch *batch,
-              const float *uniform, int coord, unsigned reuse,
+              const float *uniform, int coord, enum impact_reuse reuse,
               const float (*a)[4], const float (*b)[4], const float (*c)[4])
 {
    struct softpipe_context *sp = s->softpipe;
@@ -595,8 +600,15 @@ impact_append(struct setup_context *s, struct impact_batch *batch,
    mat->texture = 0;
    for (unsigned i = 0; i < 3; i++) {
       struct hq4_vertex *out = &batch->vertices[3*n+i];
-      if (reuse && i < 2) {
-         unsigned j = reuse == 1 ? 2 - i : 2 * i;
+      unsigned j = 3;
+      if (reuse == IMPACT_QUAD_SECOND) {
+         /* (0,1,3) then (1,2,3). Only vertex 2 is new. */
+         if (i != 1)
+            j = i ? 2 : 1;
+      } else if (i < 2 && (reuse == IMPACT_STRIP_ODD || reuse == IMPACT_STRIP_EVEN)) {
+         j = reuse == IMPACT_STRIP_ODD ? 2 - i : 2 * i;
+      }
+      if (j < 3) {
          *out = batch->vertices[3 * (n - 1) + j];
          mat->alpha[i] = mat[-1].alpha[j];
          for (unsigned k = 0; k < 3; ++k)
@@ -638,7 +650,8 @@ impact_append(struct setup_context *s, struct impact_batch *batch,
    /* Acquire a reference only after all fallible vertex checks. A rejected
     * triangle must not leave an unused image in an otherwise valid batch. */
    if (coord >= 0) {
-      mat->texture = reuse ? mat[-1].texture : impact_snapshot(batch, sp);
+      mat->texture = reuse == IMPACT_NEW_DRAW ?
+                     impact_snapshot(batch, sp) : mat[-1].texture;
       if (!mat->texture)
          return false;
    }
@@ -677,7 +690,7 @@ impact_tri(struct setup_context *s, const float (*a)[4], const float (*b)[4],
    struct impact_batch *batch = impact_begin(s, &uniform, &coord, 0);
    if (!batch)
       return false;
-   return impact_append(s, batch, uniform, coord, 0, a, b, c);
+   return impact_append(s, batch, uniform, coord, IMPACT_NEW_DRAW, a, b, c);
 }
 
 static float calc_det(const float (*)[4], const float (*)[4], const float (*)[4]);
@@ -715,7 +728,9 @@ impact_array(struct setup_context *s, const void *base, unsigned stride,
             return i;
          }
       }
-      unsigned reuse = strip && last == i - 1 ? (flip ? 1 : 2) : 0;
+      enum impact_reuse reuse = last ? IMPACT_SAME_IMAGE : IMPACT_NEW_DRAW;
+      if (strip && last == i - 1)
+         reuse = flip ? IMPACT_STRIP_ODD : IMPACT_STRIP_EVEN;
       if (!impact_append(s, batch, NULL, coord, reuse, a, b, c))
          return i;
       last = i;
@@ -764,7 +779,10 @@ sp_impact_groups(struct setup_context *s, const float (*p)[4],
    if (!lengths) {
       /* Complete, unindexed quads. Follow sp_vbuf_draw_arrays and
        * keep vertex 3 last for triangles (0,1,3) and (1,2,3). */
+      bool have_image = false;
       for (unsigned i = 0; i < total; i += 4, p += 12) {
+         /* A culled first half cannot supply the shared edge. */
+         enum impact_reuse reuse = have_image ? IMPACT_SAME_IMAGE : IMPACT_NEW_DRAW;
          for (unsigned k = 0; k < 2; ++k) {
             const float (*a)[4] = p + 3 * k;
             const float (*b)[4] = a + 3;
@@ -772,8 +790,11 @@ sp_impact_groups(struct setup_context *s, const float (*p)[4],
             if (batch) {
                if (!setup_sort_vertices(s, calc_det(a, b, c), a, b, c))
                   continue;
-               if (impact_append(s, batch, NULL, coord, 0, a, b, c))
+               if (impact_append(s, batch, NULL, coord, reuse, a, b, c)) {
+                  have_image = true;
+                  reuse = IMPACT_QUAD_SECOND;
                   continue;
+               }
                batch = NULL;
             }
             sp_setup_tri(s, a, b, c);
