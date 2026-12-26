@@ -244,17 +244,54 @@ def xorg_memory(guest):
     return dict(pid=pid, virtual_kib=size, resident_kib=rss)
 
 
-def reopen_intro(guest, out, x, y, position, stock, count):
+def check_closed_rss(result, max_growth_mib):
+    """A later reclamation must not hide an earlier post-exit high point."""
+    start = result['initial']['resident_kib']
+    for name, run in result['scenes'].items():
+        growth = run['closed']['resident_kib'] - start
+        if growth > max_growth_mib * 1024:
+            raise ValueError(f'Xorg RSS grew by {growth} KiB after closing {name}')
+
+
+def disconnect_motion(name, initial, snapshot, left, top, stock):
+    """Allow a queued software frame to finish before killing its client."""
+    deadline = time.monotonic() + 45
+    while True:
+        current = snapshot('after')
+        try:
+            return check_motion(name, initial, current, left, top)
+        except ValueError:
+            if not stock or time.monotonic() >= deadline:
+                raise
+            time.sleep(.5)
+
+
+def shuttle_drag(guest):
+    """Use the same 32-step drag for every disconnect, independent of frame rate."""
+    try:
+        guest.monitor('ps2 mouse 0 0 1')
+        time.sleep(.65)
+        for step in range(32):
+            dx, dy = shuttle_step('orbit', step)
+            guest.monitor(f'ps2 mouse {dx} {dy} 1')
+            time.sleep(.13)
+        time.sleep(.85)
+    finally:
+        guest.monitor('ps2 mouse 0 0 0')
+
+
+def reopen_demo(guest, out, x, y, position, stock, count, name):
     """Model loss of a GLX client while its context is still current."""
+    process = {'OctaneIntro': 'octane_intro', 'Shuttle': 'shuttle'}[name]
     initial = xorg_memory(guest)
     runs = {}
     for trial in range(1, count + 1):
-        key = f'OctaneIntro-{trial:02d}'
+        key = f'{name}-{trial:02d}'
         folder = out/key
         folder.mkdir()
-        run = measure_scene(guest, folder, None, 'OctaneIntro', x, y, position,
+        run = measure_scene(guest, folder, None, name, x, y, position,
                             stock, disconnect=True)
-        guest.wait_for("! pgrep -u xiritest '^octane_intro$'", 30)
+        guest.wait_for(f"! pgrep -u xiritest '^{process}$'", 30)
         run['closed'] = xorg_memory(guest)
         if any(run[state]['pid'] != initial['pid'] for state in ('open', 'closed')):
             raise ValueError(f'Xorg restarted during {key}')
@@ -294,9 +331,12 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
         time.sleep(.5)
     before = counters(guest)
     if disconnect:
+        if name == 'Shuttle':
+            shuttle_drag(guest)
+        else:
+            time.sleep(2)
         motion = {'open': xorg_memory(guest)}
-        time.sleep(2)
-        motion['changed_pixels'] = check_motion(name, initial, snapshot('after'), left, top)
+        motion['changed_pixels'] = disconnect_motion(name, initial, snapshot, left, top, stock)
     elif poses:
         motion = shuttle_poses(guest, snapshot, ox, oy)
     else:
@@ -351,8 +391,9 @@ def exercise(lab, out, record, observer, stock, scenes=(), poses=False, reopens=
     guest.wait_for('xwininfo -root -tree | grep -q "Icon Catalog: Demos"', 60)
     time.sleep(3)
     if reopens:
-        position = catalog(record['components'])['OctaneIntro']
-        result = reopen_intro(guest, out, x, y, position, stock, reopens)
+        name, = scenes
+        position = catalog(record['components'])[name]
+        result = reopen_demo(guest, out, x, y, position, stock, reopens, name)
     elif scenes:
         positions = catalog(record['components'])
         result = {'scenes': {name: measure_scene(guest, out, observer, name, x, y,
@@ -390,7 +431,7 @@ def measure_texture(guest, out, record, observer, stock, x, y):
     return dict(origin=[left, top], **delta, **result)
 
 
-def check_scene_counters(result, require_ge, require_local=False):
+def check_scene_counters(result, require_ge, require_local=False, require_lists=False):
     """Keep earlier software-only demo disks usable as comparison runs."""
     for name, scene in result['scenes'].items():
         if require_local and scene.get('display') != 'unix':
@@ -400,8 +441,11 @@ def check_scene_counters(result, require_ge, require_local=False):
             raise ValueError(f'{name} submitted textures without TRAM: {delta}')
         if require_ge and any(delta[k] <= 0 for k in ('frames', 'triangles', 'blended', 'textured')):
             raise ValueError(f'{name} did not use the High IMPACT scene path: {delta}')
-        if require_ge and name == 'Shuttle' and 'lit' in delta and delta['lit'] <= 0:
-            raise ValueError(f'Shuttle did not use GE lighting: {delta}')
+        if name.partition('-')[0] == 'Shuttle':
+            if require_ge and 'lit' in delta and delta['lit'] <= 0:
+                raise ValueError(f'{name} did not use GE lighting: {delta}')
+            if require_lists:
+                check_lists(delta)
 
 
 def check_lists(shuttle):
@@ -458,9 +502,13 @@ def main():
     selection.add_argument('--scene', choices=OCTANE_SCENES,
                            help='time one Octane demo on a fresh desktop')
     selection.add_argument('--reopen-intro', type=int, metavar='COUNT',
-                           help='check repeated Icon Catalog launches in one Xorg session')
+                           help='close and reopen OctaneIntro in one Xorg session')
+    selection.add_argument('--reopen-shuttle', type=int, metavar='COUNT',
+                           help='drag, close and reopen Shuttle in one Xorg session')
     selection.add_argument('--shuttle-poses', action='store_true',
                            help='record exact interior pixels at fixed Shuttle positions')
+    parser.add_argument('--max-closed-growth-mib', type=int, metavar='MIB',
+                        help='bound Xorg RSS after every exit relative to the pre-launch sample')
     parser.add_argument('--shuttle-path', choices=('sweep', 'slow', 'orbit'),
                         help='24 Hz horizontal sweep (default), half speed or continuous circle')
     parser.add_argument('--board', choices=BOARDS,
@@ -470,6 +518,12 @@ def main():
     parser.add_argument('--require-resident', action='store_true',
                         help='require GE draws and more replaced bands than downloads per demo')
     args = parser.parse_args()
+    reopens = args.reopen_intro if args.reopen_intro is not None else args.reopen_shuttle
+    if reopens is not None and reopens < 2:
+        parser.error('the reopen test needs at least two launches')
+    if args.max_closed_growth_mib is not None:
+        if reopens is None or args.max_closed_growth_mib < 0:
+            parser.error('--max-closed-growth-mib needs a reopen test and a nonnegative limit')
     if args.shuttle_path and not (args.octane_scenes or args.scene == 'Shuttle'):
         parser.error('--shuttle-path needs --scene Shuttle or --octane-scenes')
     if args.require_resident:
@@ -501,10 +555,8 @@ def main():
         scenes = (args.scene,)
     if args.shuttle_poses:
         scenes = ('Shuttle',)
-    if args.reopen_intro is not None:
-        if args.reopen_intro < 2:
-            parser.error('--reopen-intro needs at least two launches')
-        scenes = ('OctaneIntro',)
+    if reopens is not None:
+        scenes = ('OctaneIntro',) if args.reopen_intro is not None else ('Shuttle',)
     if args.require_local and not scenes:
         parser.error('--require-local needs an Octane scene')
     if args.require_ge and (not scenes or args.stock or
@@ -536,7 +588,7 @@ def main():
     try:
         active = dict(record, board=args.board or record['board'])
         result = exercise(lab, out, active, args.observer, args.stock, scenes,
-                          args.shuttle_poses, args.reopen_intro)
+                          args.shuttle_poses, reopens)
         result['default_board'] = record['board']
         if args.cursor_motion:
             result['cursor'] = lab.cursor_results
@@ -550,14 +602,14 @@ def main():
         result['raster'] = args.raster
         result['iris_sha256'] = sha256(probe.IRIS)
         result['iris_ci_sha256'] = sha256(probe.CI)
+    if args.max_closed_growth_mib is not None:
+        check_closed_rss(result, args.max_closed_growth_mib)
     if args.require_strips:
         check_strips(result['scenes']['OctaneIntro']['ge'])
-    if args.require_lists:
-        check_lists(result['scenes']['Shuttle']['ge'])
     if args.require_resident:
         check_resident(result['scenes'])
     if scenes:
-        check_scene_counters(result, args.require_ge, args.require_local)
+        check_scene_counters(result, args.require_ge, args.require_local, args.require_lists)
     (out/'result.json').write_text(json.dumps(result, indent=2) + '\n')
     print(result)
 

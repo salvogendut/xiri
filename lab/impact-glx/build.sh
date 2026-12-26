@@ -52,7 +52,7 @@ export MKUNPRIVED=yes MAKE_OBJDIR_CHECK_WRITABLE=no HOST_SH=/bin/sh
 CPPFLAGS="-D__GLX_ALIGN64" "$TOOLDIR/bin/nbmake" -m "$NETBSDSRCDIR/share/mk" \
     -C "$NETBSDSRCDIR/external/mit/xorg/server/xorg-server.old/hw/xfree86/dixmods/glx" \
     -j "${JOBS:-6}" X11SRCDIR="$tmp/xsrc" DESTDIR="$sdk" MKX11=yes MKDEBUG=no \
-    MKPROFILE=no MKPICLIB=no MKLINT=no DPADD= LDFLAGS.libglx=-Wl,-Bsymbolic \
+    MKPROFILE=no MKPICLIB=no MKLINT=no DPADD= LDADD.libglx=-ljemalloc LDFLAGS.libglx=-Wl,-Bsymbolic \
     COPTS.glxcmds.c="-Werror=implicit-function-declaration -O3 -march=r10000 -mtune=r10000 -mno-madd4 -mabi=32 -ffp-contract=off" \
     libglx.so.0
 "$TOOLDIR/bin/mipseb--netbsd-readelf" -d "$tmp/glx/libglx.so.0" | grep -q SYMBOLIC
