@@ -509,6 +509,21 @@ class GraphicsDisplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '1025 KiB.*Shuttle-01'):
             check(result, 1)
 
+    def test_stock_reopen_waits_for_a_real_frame_but_still_rejects_stalls(self):
+        sample = self.timing()['disconnect_motion']
+        snapshot = Mock(side_effect=['same', 'moved', 'same', 'same'])
+        check = Mock(side_effect=[ValueError('static'), 2345,
+                                  ValueError('timeout'), ValueError('static')])
+        with patch.dict(sample.__globals__, check_motion=check), patch('time.sleep') as wait, \
+                patch('time.monotonic', side_effect=[0, 5, 10, 56, 70]):
+            self.assertEqual(sample('Shuttle', 'first', snapshot, 32, 32, True), 2345)
+            check.assert_called_with('Shuttle', 'first', 'moved', 32, 32)
+            with self.assertRaisesRegex(ValueError, 'timeout'):
+                sample('Shuttle', 'first', snapshot, 32, 32, True)
+            with self.assertRaisesRegex(ValueError, 'static'):
+                sample('Shuttle', 'first', snapshot, 32, 32, False)
+            wait.assert_called_once_with(.5)
+
     def test_shuttle_drag_releases_button_on_error(self):
         drag = self.timing()['shuttle_drag']
         guest = Mock()

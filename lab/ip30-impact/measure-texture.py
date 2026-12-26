@@ -253,6 +253,19 @@ def check_closed_rss(result, max_growth_mib):
             raise ValueError(f'Xorg RSS grew by {growth} KiB after closing {name}')
 
 
+def disconnect_motion(name, initial, snapshot, left, top, stock):
+    """Allow a queued software frame to finish before killing its client."""
+    deadline = time.monotonic() + 45
+    while True:
+        current = snapshot('after')
+        try:
+            return check_motion(name, initial, current, left, top)
+        except ValueError:
+            if not stock or time.monotonic() >= deadline:
+                raise
+            time.sleep(.5)
+
+
 def shuttle_drag(guest):
     """Use the same 32-step drag for every disconnect, independent of frame rate."""
     try:
@@ -323,7 +336,7 @@ def measure_scene(guest, out, observer, name, x, y, position, stock, poses=False
         else:
             time.sleep(2)
         motion = {'open': xorg_memory(guest)}
-        motion['changed_pixels'] = check_motion(name, initial, snapshot('after'), left, top)
+        motion['changed_pixels'] = disconnect_motion(name, initial, snapshot, left, top, stock)
     elif poses:
         motion = shuttle_poses(guest, snapshot, ox, oy)
     else:
